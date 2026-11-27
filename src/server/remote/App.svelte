@@ -34,8 +34,8 @@
             --primary-darkest: #12121c;
             --text: #f0f0ff;
             --textInvert: #131313;
-            --secondary: #f0008c;
-            --secondary-opacity: rgba(240, 0, 140, 0.5);
+            --secondary: #3f73bd;
+            --secondary-opacity: rgba(63, 115, 189, 0.5);
             --secondary-text: #f0f0ff;
             --transparent: #232530;
 

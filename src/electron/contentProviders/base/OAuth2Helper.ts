@@ -212,7 +212,7 @@ export class OAuth2Helper<TAuthData extends BaseAuthData = BaseAuthData> {
             <title>Success!</title>
         </head>
         <body style="padding: 80px;background: #242832;color: #f0f0ff;font-family: system-ui;font-size: 1.2em;">
-            <h1 style="color: #f0008c;">Success!</h1>
+            <h1 style="color: #3f73bd;">Success!</h1>
             <p>You can close this page</p>
         </body>`
     }
