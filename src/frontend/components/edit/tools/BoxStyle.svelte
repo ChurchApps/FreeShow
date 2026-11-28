@@ -53,6 +53,8 @@
 
     onDestroy(() => {
         if (selectionChangeListener) document.removeEventListener("selectionchange", selectionChangeListener)
+        clearTimeout(paintTimeout)
+        highlights?.delete(SELECTION_HIGHLIGHT)
     })
 
     const hasRange = (sel: typeof selection) => !!sel?.some((a) => a?.start !== undefined && a.start !== a.end)
@@ -160,24 +162,32 @@
         return false
     }
 
-    function restoreTextSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false) {
+    function getSavedRange(editElem: Element, savedSelection: { start: number; end: number }[]) {
         const selectedLines = savedSelection.map((line, i) => ({ ...line, line: i })).filter((line) => line.start !== undefined && line.end !== undefined)
 
-        if (!selectedLines.length) return false
+        if (!selectedLines.length) return null
 
         const first = selectedLines[0]
         const last = selectedLines[selectedLines.length - 1]
         const startPoint = getSelectionPoint(editElem, first.line, first.start)
         const endPoint = getSelectionPoint(editElem, last.line, last.end)
-        if (!startPoint || !endPoint) return false
+        if (!startPoint || !endPoint) return null
 
         const range = document.createRange()
         try {
             range.setStart(startPoint.node, startPoint.offset)
             range.setEnd(endPoint.node, endPoint.offset)
         } catch {
-            return false
+            return null
         }
+
+        return { range, startPoint, endPoint }
+    }
+
+    function restoreTextSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false) {
+        const saved = getSavedRange(editElem, savedSelection)
+        if (!saved) return false
+        const { range, startPoint, endPoint } = saved
 
         const sel = window.getSelection()
         if (!sel) return false
@@ -231,6 +241,28 @@
 
             selection = selectionSnapshot.map((line) => ({ ...line }))
         })
+    }
+
+    const SELECTION_HIGHLIGHT = "edit-tools-selection"
+    let paintTimeout: NodeJS.Timeout | undefined
+    const highlights: Map<string, unknown> | undefined = typeof CSS !== "undefined" ? (CSS as any).highlights : undefined
+    function paintSelection() {
+        if (!highlights) return
+        highlights.delete(SELECTION_HIGHLIGHT)
+        if (!hasRange(selection) || !$activeEdit.items.length) return
+
+        const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
+        if (!editElem) return
+
+        const sel = window.getSelection()
+        if (sel && !sel.isCollapsed && sel.anchorNode && editElem.contains(sel.anchorNode)) return
+
+        const saved = getSavedRange(editElem, selection!)
+        if (saved) highlights.set(SELECTION_HIGHLIGHT, new (window as any).Highlight(saved.range))
+    }
+    $: if (selection !== undefined && item !== undefined) {
+        clearTimeout(paintTimeout)
+        paintTimeout = setTimeout(paintSelection, 50)
     }
 
     // -----
