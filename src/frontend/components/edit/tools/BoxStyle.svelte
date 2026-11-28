@@ -55,6 +55,11 @@
         if (selectionChangeListener) document.removeEventListener("selectionchange", selectionChangeListener)
     })
 
+    const hasRange = (sel: typeof selection) => !!sel?.some((a) => a?.start !== undefined && a.start !== a.end)
+
+    let lastToolUpdate = 0
+    const isRestyleReset = (e: any) => !e && hasRange(selection) && Date.now() - lastToolUpdate < 500
+
     function getTextSelection(e: any = null) {
         if (e) {
             if (e.target.closest(".menus") || e.target.closest(".popup") || e.target.closest(".drawer") || e.target.closest(".chords") || e.target.closest(".contextMenu") || e.target.closest(".editTools")) return
@@ -66,7 +71,7 @@
         let sel = window.getSelection()
 
         if (sel?.type === "None") {
-            if (activeEl === document.body) return
+            if (activeEl === document.body || isRestyleReset(e)) return
             selection = null
             activeRowIdx = -1
             activeColIdx = -1
@@ -85,7 +90,9 @@
         activeRowIdx = td ? parseInt(td.getAttribute("data-row") || "") : -1
         activeColIdx = td ? parseInt(td.getAttribute("data-col") || "") : -1
 
-        selection = getSelectionRange() // range
+        const newSelection = getSelectionRange() // range
+        if (isRestyleReset(e) && !hasRange(newSelection)) return
+        selection = newSelection
     }
 
     function mousedown(e: any) {
@@ -507,6 +514,7 @@
     }
 
     function updateValue(e: any) {
+        lastToolUpdate = Date.now()
         let input = e.detail
         console.log("BOX INPUT:", input)
 
