@@ -410,7 +410,20 @@
         "secondary-text": "Selections",
         "secondary": "Secondary",
         "hover": "Hover",
-        "focus": "Focus"
+        "focus": "Focus",
+        "interface": "Interface",
+        "scheme": "Color scheme",
+        "scheme_auto": "Automatic",
+        "scheme_dark": "Dark",
+        "scheme_light": "Light",
+        "density": "Density",
+        "density_comfortable": "Comfortable",
+        "density_compact": "Compact",
+        "radius": "Corner radius",
+        "state_colors": "Status colors",
+        "live": "Live",
+        "standby": "Standby",
+        "danger": "Stop"
     },
     "inputs": {
         "name": "Name",

@@ -1,0 +1,119 @@
+/* ----- FreeShow modern interface tokens -----
+   Loaded before modern.css. Only active while <html data-ui="modern">.
+   Raw theme colors (--primary, --secondary, --text) come from the theme store.
+   Everything here derives from them and from data-scheme, so light and dark
+   themes resolve to the same token names with sane values. */
+
+html[data-ui="modern"] {
+    /* shape */
+    --ui-radius-xs: 3px;
+    --ui-radius-sm: 5px;
+    --ui-radius: 7px;
+    --ui-radius-lg: 10px;
+
+    /* spacing */
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+
+    /* density */
+    --ui-row: 28px;
+    --ui-control: 30px;
+    --ui-control-sm: 26px;
+    --ui-topbar: 46px;
+
+    /* chrome type scale, fixed so a theme font size cannot break the layout */
+    --ui-fs-xs: 10px;
+    --ui-fs-sm: 11px;
+    --ui-fs-md: 12px;
+    --ui-fs-lg: 13px;
+    --ui-fs-xl: 15px;
+
+    --ui-weight: 500;
+    --ui-weight-strong: 600;
+
+    --ui-transition: 120ms ease;
+
+    /* live, standby and status colors are semantic and do not follow the theme */
+    --ui-live: #e5484d;
+    --ui-live-soft: color-mix(in srgb, var(--ui-live) 16%, transparent);
+    --ui-standby: #e5a13a;
+    --ui-standby-soft: color-mix(in srgb, var(--ui-standby) 16%, transparent);
+    --ui-ok: #3db47a;
+    --ui-ok-soft: color-mix(in srgb, var(--ui-ok) 16%, transparent);
+    --ui-danger: #d92d4b;
+
+    --ui-font: var(--font-family), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* a theme can tighten the layout without changing colors */
+html[data-ui="modern"][data-density="compact"] {
+    --ui-row: 24px;
+    --ui-control: 26px;
+    --ui-control-sm: 23px;
+    --ui-topbar: 42px;
+    --ui-fs-xs: 9.5px;
+    --ui-fs-sm: 10.5px;
+    --ui-fs-md: 11.5px;
+    --ui-fs-lg: 12.5px;
+}
+
+/* dark themes: chrome is lighter than the canvas */
+html[data-ui="modern"][data-scheme="dark"] {
+    --ui-chrome: var(--primary);
+    --ui-canvas: var(--primary-darker);
+    --ui-sunken: var(--primary-darkest);
+    --ui-panel: color-mix(in srgb, var(--primary) 42%, var(--primary-darker));
+    --ui-panel-deep: var(--primary-darkest);
+    --ui-panel-raised: color-mix(in srgb, var(--primary) 72%, var(--text) 5%);
+
+    --ui-border: color-mix(in srgb, var(--text) 8%, transparent);
+    --ui-border-strong: color-mix(in srgb, var(--text) 15%, transparent);
+    --ui-hover: color-mix(in srgb, var(--text) 5%, transparent);
+    --ui-active: color-mix(in srgb, var(--text) 9%, transparent);
+
+    --ui-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.7);
+    --ui-shadow-sm: 0 4px 14px -10px rgb(0 0 0 / 0.55);
+
+    --ui-switch-track: color-mix(in srgb, var(--text) 18%, transparent);
+    --ui-switch-thumb: #f2f2f7;
+}
+
+/* light themes: chrome is darker than the canvas, which is the lightest surface */
+html[data-ui="modern"][data-scheme="light"] {
+    --ui-chrome: var(--primary);
+    --ui-canvas: var(--primary-darkest);
+    --ui-sunken: color-mix(in srgb, var(--primary-darkest) 55%, var(--primary));
+    --ui-panel: color-mix(in srgb, var(--primary-darkest) 78%, var(--primary));
+    --ui-panel-deep: var(--primary-darkest);
+    --ui-panel-raised: color-mix(in srgb, var(--primary-darkest) 92%, var(--text) 4%);
+
+    --ui-border: color-mix(in srgb, var(--text) 11%, transparent);
+    --ui-border-strong: color-mix(in srgb, var(--text) 20%, transparent);
+    --ui-hover: color-mix(in srgb, var(--text) 5%, transparent);
+    --ui-active: color-mix(in srgb, var(--text) 9%, transparent);
+
+    --ui-shadow: 0 16px 36px -22px rgb(16 20 30 / 0.4);
+    --ui-shadow-sm: 0 4px 12px -8px rgb(16 20 30 / 0.28);
+
+    --ui-switch-track: color-mix(in srgb, var(--text) 16%, transparent);
+    --ui-switch-thumb: #ffffff;
+}
+
+/* theme independent: text, accent and selection */
+html[data-ui="modern"] {
+    --ui-text: var(--text);
+    --ui-muted: color-mix(in srgb, var(--text) 68%, transparent);
+    --ui-subtle: color-mix(in srgb, var(--text) 45%, transparent);
+
+    --ui-accent: var(--secondary);
+    --ui-accent-text: var(--secondary-text);
+    --ui-accent-soft: color-mix(in srgb, var(--secondary) 12%, transparent);
+    --ui-accent-border: color-mix(in srgb, var(--secondary) 40%, transparent);
+
+    --ui-selection: color-mix(in srgb, var(--secondary) 24%, var(--ui-canvas));
+    --ui-selection-hover: color-mix(in srgb, var(--secondary) 28%, var(--ui-canvas));
+    --ui-selection-border: color-mix(in srgb, var(--secondary) 55%, transparent);
+}

@@ -79,7 +79,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 38px;
+        gap: 32px;
 
         min-height: 100%;
         padding: 48px 24px;
@@ -97,11 +97,11 @@
         align-items: center;
         justify-content: center;
 
-        width: 48px;
-        height: 48px;
-        margin-bottom: 16px;
+        width: 40px;
+        height: 40px;
+        margin-bottom: 14px;
 
-        border-radius: 13px;
+        border-radius: 9px;
         overflow: hidden;
     }
     .mark img {
@@ -113,9 +113,9 @@
     h1 {
         margin: 0;
         font-family: var(--ui-font);
-        font-size: clamp(2.6em, 5vw, 3.6em);
-        font-weight: 700;
-        letter-spacing: -0.02em;
+        font-size: clamp(2.1em, 4vw, 2.8em);
+        font-weight: var(--ui-weight-strong);
+        letter-spacing: -0.025em;
         line-height: 1;
         color: var(--ui-text);
     }
@@ -137,15 +137,15 @@
     }
 
     .version {
-        padding: 3px 8px;
+        padding: 2px 7px;
 
         font-family: var(--ui-font);
-        font-size: 0.7em;
+        font-size: var(--ui-fs-xs);
         color: var(--ui-subtle);
 
-        background: var(--ui-panel-raised);
+        background: var(--ui-hover);
         border: 1px solid var(--ui-border);
-        border-radius: 999px;
+        border-radius: var(--ui-radius-xs);
     }
 
     .actions {
@@ -159,9 +159,9 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 10px;
+        gap: 8px;
 
-        padding: 15px;
+        padding: 13px 14px;
 
         font-family: inherit;
         text-align: start;
@@ -169,24 +169,20 @@
 
         background: var(--ui-panel);
         border: 1px solid var(--ui-border);
-        border-radius: 14px;
-        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
+        border-radius: var(--ui-radius);
 
         cursor: pointer;
         transition:
-            transform 0.15s ease,
-            border-color 0.15s ease,
-            box-shadow 0.15s ease;
+            border-color var(--ui-transition),
+            background-color var(--ui-transition);
     }
     .tile:hover {
-        transform: translateY(-2px);
-        border-color: var(--ui-accent-border);
+        border-color: var(--ui-border-strong);
+        background: var(--ui-panel-raised);
     }
     .tile:focus-visible {
         outline: none;
-        box-shadow:
-            0 0 0 2px var(--ui-panel-deep),
-            0 0 0 4px var(--ui-accent-border);
+        box-shadow: 0 0 0 2px var(--ui-accent-border);
     }
 
     .tileTop {
@@ -201,24 +197,24 @@
         align-items: center;
         justify-content: center;
 
-        width: 32px;
-        height: 32px;
+        width: 28px;
+        height: 28px;
 
         color: var(--ui-accent);
         background: var(--ui-accent-soft);
         border: 1px solid var(--ui-accent-border);
-        border-radius: 9px;
+        border-radius: var(--ui-radius-sm);
     }
 
     .tileLabel {
         font-family: var(--ui-font);
-        font-size: 0.9em;
-        font-weight: 600;
-        letter-spacing: 0.01em;
+        font-size: var(--ui-fs-lg);
+        font-weight: var(--ui-weight-strong);
+        letter-spacing: 0;
     }
 
     .tileMeta {
-        font-size: 0.8em;
+        font-size: var(--ui-fs-sm);
         line-height: 1.45;
         color: var(--ui-muted);
     }

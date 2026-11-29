@@ -1,12 +1,26 @@
 import type { MediaFit } from "./Main"
 import type { Transition } from "./Show"
 
+export type ThemeScheme = "dark" | "light"
+export type ThemeDensity = "compact" | "comfortable"
+
+export interface ThemeUI {
+    scheme?: ThemeScheme
+    density?: ThemeDensity
+    radius?: number
+    selection?: string
+    live?: string
+    standby?: string
+    danger?: string
+}
+
 export interface Themes {
     name: string
     default?: boolean
     font: { family: string; size: string }
     colors: { [key: string]: string | null }
     border?: { radius?: string }
+    ui?: ThemeUI
 }
 
 type StyleLayers = "background" | "slide" | "overlays"

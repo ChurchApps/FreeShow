@@ -49,6 +49,8 @@
         "test:unit": "vitest run --config config/testing/vitest.config.ts",
         "test:playwright": "npx playwright test --config config/testing/playwright.config.ts",
         "test:outputs": "npm run build && npx playwright test --config config/testing/outputs/playwright.config.ts",
+        "screenshots:modern": "npm run build:frontend:prod && node scripts/modern-screenshots.mjs docs/modern-ui/review/after",
+        "screenshots:modern:light": "node scripts/modern-screenshots.mjs docs/modern-ui/review/light --reuse --light",
         "test:format": "npx prettier --config config/formatting/.prettierrc.yaml --check src scripts",
         "test:svelte": "svelte-check",
         "format:prettier": "npx prettier --config config/formatting/.prettierrc.yaml --write src scripts",

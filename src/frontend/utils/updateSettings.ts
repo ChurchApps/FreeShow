@@ -12,6 +12,7 @@ import { checkFFmpeg, checkWindowCapture, setOutput, startScene, toggleOutputs }
 import { migrateOutputsRtmp } from "../components/helpers/rtmpDestinations"
 import { defaultThemes } from "../components/settings/tabs/defaultThemes"
 import { sendMain } from "../IPC/main"
+import { applyThemeScheme, applyThemeUI } from "./theme"
 import {
     actionTags,
     actions,
@@ -261,6 +262,9 @@ export function restartOutputs(specificId = "") {
 
 export function updateThemeValues(themeValues: Themes) {
     if (!themeValues?.colors) return
+
+    applyThemeScheme(themeValues)
+    applyThemeUI(themeValues)
 
     Object.entries(themeValues.colors || {}).forEach(([key, value]) => document.documentElement.style.setProperty("--" + key, value))
     Object.entries(themeValues.font || {}).forEach(([key, value]) => {

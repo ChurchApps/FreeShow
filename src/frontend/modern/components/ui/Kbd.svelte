@@ -8,19 +8,19 @@
         align-items: center;
         justify-content: center;
 
-        min-width: 20px;
-        height: 20px;
-        padding: 0 5px;
+        min-width: 18px;
+        height: 17px;
+        padding: 0 4px;
         white-space: nowrap;
         flex-shrink: 0;
 
         font-family: inherit;
-        font-size: 0.7em;
-        font-weight: 500;
+        font-size: var(--ui-fs-xs);
+        font-weight: var(--ui-weight);
         color: var(--ui-subtle);
 
-        background: var(--ui-panel-raised);
+        background: var(--ui-hover);
         border: 1px solid var(--ui-border);
-        border-radius: 5px;
+        border-radius: var(--ui-radius-xs);
     }
 </style>

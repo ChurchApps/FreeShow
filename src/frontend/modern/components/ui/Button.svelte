@@ -27,16 +27,16 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 7px;
+        gap: 6px;
 
-        height: 32px;
-        padding: 0 13px;
+        height: var(--ui-control);
+        padding: 0 11px;
 
         font-family: inherit;
-        font-size: 0.85em;
-        font-weight: 500;
+        font-size: var(--ui-fs-md);
+        font-weight: var(--ui-weight);
         line-height: 1;
-        letter-spacing: 0.01em;
+        letter-spacing: 0;
         white-space: nowrap;
 
         color: var(--ui-text);
@@ -48,23 +48,22 @@
         user-select: none;
 
         transition:
-            background-color 0.15s ease,
-            border-color 0.15s ease,
-            color 0.15s ease,
-            box-shadow 0.15s ease,
-            transform 0.06s ease;
+            background-color var(--ui-transition),
+            border-color var(--ui-transition),
+            color var(--ui-transition),
+            box-shadow var(--ui-transition);
     }
 
     .ui-button.sm {
-        height: 28px;
-        padding: 0 9px;
+        height: var(--ui-control-sm);
+        padding: 0 8px;
         gap: 5px;
-        font-size: 0.8em;
+        font-size: var(--ui-fs-sm);
     }
 
     .ui-button.icon {
-        width: 32px;
-        min-width: 32px;
+        width: var(--ui-control);
+        min-width: var(--ui-control);
         padding: 0;
     }
 
@@ -77,23 +76,16 @@
         pointer-events: none;
     }
 
-    .ui-button:active:not(:disabled) {
-        transform: translateY(0.5px);
-    }
-
     .ui-button:focus-visible {
         outline: none;
-        box-shadow:
-            0 0 0 2px var(--ui-panel),
-            0 0 0 4px var(--ui-accent-border);
+        box-shadow: 0 0 0 2px var(--ui-accent-border);
     }
 
     /* variants */
 
     .ui-button.primary {
-        color: var(--secondary-text);
+        color: var(--ui-accent-text);
         background: var(--ui-accent);
-        box-shadow: var(--ui-shadow-sm);
     }
     .ui-button.primary:hover:not(:disabled) {
         filter: brightness(1.08);
@@ -104,7 +96,7 @@
         border-color: var(--ui-border);
     }
     .ui-button.secondary:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--ui-text) 10%, var(--ui-panel-raised));
+        background: color-mix(in srgb, var(--ui-text) 8%, var(--ui-panel-raised));
         border-color: var(--ui-border-strong);
     }
 
@@ -121,15 +113,14 @@
 
     .ui-button.danger {
         color: #fff;
-        background: #d92d4b;
-        box-shadow: var(--ui-shadow-sm);
+        background: var(--ui-danger);
     }
     .ui-button.danger:hover:not(:disabled) {
         filter: brightness(1.08);
     }
 
     .ui-button.active {
-        background: var(--ui-accent-soft);
+        background: var(--ui-selection);
         color: var(--ui-text);
     }
 

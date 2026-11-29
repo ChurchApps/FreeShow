@@ -69,6 +69,7 @@
 
     {#if firstOverflowIndex > -1 && overflowHidden}
         <MaterialButton
+            class="overflow"
             on:click={() => {
                 active = Object.keys(tabs)[firstOverflowIndex]
                 setTimeout(() => (overflowHidden = false))

@@ -1,36 +1,7 @@
 /* ----- FreeShow modern interface -----
    Loaded for every theme, but only active while <html data-ui="modern">.
-   The classic layout is intentionally left untouched. */
-
-html[data-ui="modern"] {
-    /* Every surface, border, text and accent token below derives from the active
-       theme, so Settings > Theme updates the modern layout without a reload.
-       Live, standby and success colors are semantic and stay fixed. */
-    --ui-rail: color-mix(in srgb, var(--primary-darkest) 62%, var(--primary-darker));
-    --ui-panel: var(--primary);
-    --ui-panel-deep: var(--primary-darker);
-    --ui-panel-raised: color-mix(in srgb, var(--primary) 45%, var(--primary-darkest));
-
-    --ui-text: var(--text);
-    --ui-muted: color-mix(in srgb, var(--text) 64%, transparent);
-    --ui-subtle: color-mix(in srgb, var(--text) 42%, transparent);
-
-    --ui-border: color-mix(in srgb, var(--text) 9%, transparent);
-    --ui-border-strong: color-mix(in srgb, var(--text) 16%, transparent);
-    --ui-hover: color-mix(in srgb, var(--text) 6%, transparent);
-    --ui-active: color-mix(in srgb, var(--text) 10%, transparent);
-
-    --ui-accent: var(--secondary);
-    --ui-accent-soft: color-mix(in srgb, var(--secondary) 11%, transparent);
-    --ui-accent-border: color-mix(in srgb, var(--secondary) 45%, transparent);
-    --ui-selection: color-mix(in srgb, var(--secondary) 22%, var(--primary));
-
-    --ui-font: var(--font-family), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
-    --ui-radius: 10px;
-    --ui-radius-sm: 7px;
-    --ui-shadow: 0 22px 50px -24px rgb(0 0 0 / 0.65);
-    --ui-shadow-sm: 0 6px 18px -12px rgb(0 0 0 / 0.5);
-}
+   Tokens live in theme.css. This file only restyles legacy components and
+   legacy selectors. The classic layout is left untouched. */
 
 /* ---------- base ---------- */
 
@@ -51,13 +22,16 @@ html[data-ui="modern"] h6 {
 }
 
 html[data-ui="modern"] h3 {
-    font-weight: 600;
-    letter-spacing: 0.07em;
+    font-size: var(--ui-fs-sm) !important;
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ui-muted);
 }
 
 html[data-ui="modern"] ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
 }
 html[data-ui="modern"] ::-webkit-scrollbar-track,
 html[data-ui="modern"] ::-webkit-scrollbar-corner {
@@ -85,7 +59,7 @@ html[data-ui="modern"] .panel::after {
 /* ---------- buttons ---------- */
 
 html[data-ui="modern"] button {
-    letter-spacing: 0.01em;
+    letter-spacing: 0.005em;
 }
 
 html[data-ui="modern"] button:not(.contained) {
@@ -98,12 +72,25 @@ html[data-ui="modern"] button.isActive {
     color: var(--ui-text) !important;
 }
 
+/* list rows: one strong edge and a tinted fill so the selection is readable at
+   a glance, without the 4px legacy border shifting the content */
+html[data-ui="modern"] button.tab.isActive {
+    background-color: var(--ui-selection) !important;
+    border-inline-start-width: 0 !important;
+    border-radius: 0 !important;
+    color: var(--ui-text) !important;
+    font-weight: var(--ui-weight-strong);
+    box-shadow:
+        inset 3px 0 0 var(--ui-accent),
+        inset 0 0 0 1px var(--ui-selection-border);
+}
+
 html[data-ui="modern"] button:not(.contained):not(.isActive):not(:disabled):hover {
     background-color: var(--ui-hover) !important;
 }
 
 html[data-ui="modern"] button.contained:not(:disabled) {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
+    box-shadow: none;
 }
 
 html[data-ui="modern"] button.tab:not(.outlined) {
@@ -114,18 +101,18 @@ html[data-ui="modern"] button.tab:not(.outlined) {
 /* ---------- input fields ---------- */
 
 html[data-ui="modern"] .textfield {
-    margin: 3px 0;
+    margin: 2px 0;
     background: var(--ui-panel-deep);
     border: 1px solid var(--ui-border);
-    border-radius: 9px;
+    border-radius: var(--ui-radius-sm);
     overflow: hidden;
     transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease;
+        border-color var(--ui-transition),
+        box-shadow var(--ui-transition);
 }
 html[data-ui="modern"] .textfield:focus-within {
     border-color: var(--ui-accent-border);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    box-shadow: 0 0 0 2px var(--ui-accent-soft);
 }
 html[data-ui="modern"] .textfield .background {
     background: transparent;
@@ -170,7 +157,7 @@ html[data-ui="modern"] .popup {
 html[data-ui="modern"] .popup .card {
     background: var(--ui-panel);
     border: 1px solid var(--ui-border-strong);
-    border-radius: 15px;
+    border-radius: var(--ui-radius-lg);
     box-shadow: var(--ui-shadow);
 }
 html[data-ui="modern"] .popup .card h2 {
@@ -181,38 +168,39 @@ html[data-ui="modern"] .popup .card h2 {
 /* ---------- context menus & tooltips ---------- */
 
 html[data-ui="modern"] .contextMenu {
-    background-color: color-mix(in srgb, var(--primary) 92%, var(--primary-darkest)) !important;
+    background-color: color-mix(in srgb, var(--ui-panel) 96%, var(--ui-canvas)) !important;
     border: 1px solid var(--ui-border-strong);
-    border-radius: 11px;
+    border-radius: var(--ui-radius);
     box-shadow: var(--ui-shadow);
-    padding: 6px 0;
+    padding: 4px 0;
 }
 html[data-ui="modern"] .contextMenu hr {
     background-color: var(--ui-border);
 }
 
 html[data-ui="modern"] .tooltip {
-    background-color: color-mix(in srgb, var(--primary) 94%, var(--primary-darkest));
+    background-color: color-mix(in srgb, var(--ui-panel) 97%, var(--ui-canvas));
     border: 1px solid var(--ui-border-strong);
-    border-radius: 8px;
+    border-radius: var(--ui-radius-sm);
     box-shadow: var(--ui-shadow-sm);
-    padding: 7px 10px;
+    padding: 6px 9px;
+    font-size: var(--ui-fs-md);
 }
 
 /* ---------- quick search ---------- */
 
 html[data-ui="modern"] .quicksearch .box {
-    background-color: color-mix(in srgb, var(--primary) 82%, transparent) !important;
+    background-color: color-mix(in srgb, var(--ui-panel) 88%, transparent) !important;
     border: 1px solid var(--ui-border-strong);
-    border-radius: 16px;
+    border-radius: var(--ui-radius-lg);
     box-shadow: var(--ui-shadow);
-    padding: 10px;
+    padding: 6px;
 }
 
 /* ---------- bottom drawer ---------- */
 
 html[data-ui="modern"] section.drawer {
-    background: var(--ui-panel);
+    background: var(--ui-chrome);
     border-top: 1px solid var(--ui-border);
 }
 html[data-ui="modern"] section.drawer .top {
@@ -220,54 +208,71 @@ html[data-ui="modern"] section.drawer .top {
     padding-top: 0;
 }
 html[data-ui="modern"] section.drawer .top::after {
-    height: 3px;
+    height: 1px;
+    inset-inline: 0;
+    width: auto;
     background-color: var(--ui-border);
+}
+
+/* the search and its clear buttons stay inside the padding */
+html[data-ui="modern"] section.drawer .clearSearch {
+    inset-inline-end: 6px;
+}
+html[data-ui="modern"] section.drawer .clearSearch.options {
+    inset-inline-end: 46px;
+}
+html[data-ui="modern"] section.drawer .clearSearch.autocomplete {
+    inset-inline-end: 96px;
 }
 
 html[data-ui="modern"] section.drawer .top .tabs button {
     position: relative;
-    height: 40px;
+    height: 34px;
     margin: 0;
-    padding: 0 12px !important;
+    padding: 0 10px !important;
     border: none !important;
     border-radius: 0 !important;
     color: var(--ui-muted) !important;
     font-family: var(--ui-font);
-    letter-spacing: 0.015em;
+    font-size: var(--ui-fs-md);
+    letter-spacing: 0.005em;
 }
 html[data-ui="modern"] section.drawer .top .tabs button.isActive {
     color: var(--ui-text) !important;
-    background-color: var(--ui-accent-soft) !important;
+    background-color: transparent !important;
 }
 html[data-ui="modern"] section.drawer .top .tabs button.isActive::after {
     content: "";
     position: absolute;
-    inset-inline: 0;
+    inset-inline: 8px;
     bottom: 0;
     height: 2px;
     background: var(--ui-accent);
 }
 
 html[data-ui="modern"] section.drawer .search {
-    height: 32px;
+    height: 26px;
+    margin: 0 6px;
+    align-self: center;
     border: 1px solid var(--ui-border) !important;
-    border-radius: 8px;
+    border-radius: var(--ui-radius-sm);
     background-color: var(--ui-panel-deep);
     border-inline-start-width: 1px !important;
+    font-size: var(--ui-fs-md);
 }
 html[data-ui="modern"] section.drawer .search:focus {
     outline: none;
     border-color: var(--ui-accent-border) !important;
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    box-shadow: 0 0 0 2px var(--ui-accent-soft);
 }
 
 /* ---------- projects & show lists ---------- */
 
 html[data-ui="modern"] .projects .listSection {
-    margin: 6px 8px;
-    background-color: var(--ui-panel);
-    border: 1px solid var(--ui-border);
-    border-radius: 10px;
+    margin: 0 4px;
+    background-color: transparent;
+    border: none;
+    border-radius: var(--ui-radius-sm);
 }
 
 html[data-ui="modern"] .projects button,
@@ -279,72 +284,78 @@ html[data-ui="modern"] #projectArea button {
 html[data-ui="modern"] .projects .header,
 html[data-ui="modern"] .showHeader .header,
 html[data-ui="modern"] .header.sticky {
-    background-color: color-mix(in srgb, var(--primary-darker) 78%, transparent);
+    background-color: var(--ui-chrome);
     border-radius: 0;
 }
 
 /* ---------- slide grid ---------- */
 
 html[data-ui="modern"] .slide {
-    border-radius: 7px;
+    border-radius: var(--ui-radius-xs);
     overflow: hidden;
 }
 html[data-ui="modern"] .slide + .label {
-    border-radius: 0 0 7px 7px;
+    border-radius: 0 0 var(--ui-radius-xs) var(--ui-radius-xs);
 }
 
 /* ---------- settings & draw navigation ---------- */
 
 html[data-ui="modern"] .main > button#button {
     margin: 1px 0;
-    padding: 8px 12px !important;
+    padding: 6px 10px !important;
     background-color: transparent !important;
-    border-radius: 0;
+    border-radius: var(--ui-radius-sm);
+    font-size: var(--ui-fs-lg);
 }
 html[data-ui="modern"] .main > button#button.active {
     background-color: var(--ui-selection) !important;
-    box-shadow: inset 3px 0 0 var(--ui-accent);
+    color: var(--ui-text) !important;
+    font-weight: var(--ui-weight-strong);
+    box-shadow:
+        inset 3px 0 0 var(--ui-accent),
+        inset 0 0 0 1px var(--ui-selection-border);
 }
 
 /* ---------- workspace surface ---------- */
 
 html[data-ui="modern"] .workspace > .body > .center {
-    background-color: var(--ui-panel-deep);
+    background-color: var(--ui-canvas);
 }
 
 /* ---------- panel headers ---------- */
 
 html[data-ui="modern"] #showArea .header {
-    height: 36px;
-    padding: 0 6px 0 14px;
+    height: 30px;
+    padding: 0 6px 0 12px;
     justify-content: flex-start;
-    background-color: color-mix(in srgb, var(--primary-darker) 80%, transparent);
+    background-color: var(--ui-chrome);
     border-radius: 0;
     box-shadow: none !important;
 }
 html[data-ui="modern"] .topbar .context {
     font-family: var(--ui-font);
-    letter-spacing: 0.01em;
+    font-size: var(--ui-fs-md);
+    letter-spacing: 0;
 }
 html[data-ui="modern"] #showArea .header .title,
 html[data-ui="modern"] #showArea .header .name {
     font-family: var(--ui-font);
-    font-size: 0.9em;
-    font-weight: 600;
-    letter-spacing: 0.005em;
+    font-size: var(--ui-fs-md);
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: 0;
     color: var(--ui-text);
 }
 html[data-ui="modern"] .projects .header {
-    height: 34px;
+    height: 28px;
     justify-content: flex-start;
-    padding: 0 8px 0 14px;
-    background-color: var(--ui-panel);
+    padding: 0 8px 0 12px;
+    background-color: var(--ui-chrome);
     border-radius: 0;
     box-shadow: none !important;
 }
 html[data-ui="modern"] .projects .header p {
-    font-size: 0.7em !important;
-    font-weight: 650;
+    font-size: var(--ui-fs-xs) !important;
+    font-weight: var(--ui-weight-strong);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ui-muted);
@@ -357,19 +368,22 @@ html[data-ui="modern"] .projects .header .right {
 /* project list rows */
 
 html[data-ui="modern"] #projectArea .listSection {
-    margin: 6px 8px;
-    background-color: var(--ui-panel);
-    border: 1px solid var(--ui-border);
-    border-radius: 10px;
+    margin: 0 4px;
+    background-color: transparent;
+    border: none;
+    border-radius: var(--ui-radius-sm);
     overflow: hidden;
 }
 html[data-ui="modern"] #projectArea .listSection button.tab {
     width: 100% !important;
+    height: var(--ui-row);
     margin: 1px 0;
-    border-radius: 0 !important;
+    border-radius: var(--ui-radius-xs) !important;
 }
 html[data-ui="modern"] #projectArea .listSection button.tab.isActive {
-    box-shadow: inset 3px 0 0 var(--ui-accent);
+    box-shadow:
+        inset 3px 0 0 var(--ui-accent),
+        inset 0 0 0 1px var(--ui-selection-border);
 }
 html[data-ui="modern"] #projectArea .listSection button.section {
     margin: 0;
@@ -377,7 +391,7 @@ html[data-ui="modern"] #projectArea .listSection button.section {
     border-radius: 0 !important;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    font-size: 0.68em !important;
+    font-size: var(--ui-fs-xs) !important;
     background-color: transparent !important;
     border-top: 1px solid var(--ui-border) !important;
     border-bottom: 1px solid var(--ui-border) !important;
@@ -388,21 +402,24 @@ html[data-ui="modern"] #projectArea .listSection button.section {
 
 html[data-ui="modern"] .categories .selectElem button {
     width: 100% !important;
+    height: var(--ui-row);
     margin: 1px 0;
-    border-radius: 0 !important;
+    border-radius: var(--ui-radius-xs) !important;
     border-inline-start: 0 !important;
 }
 html[data-ui="modern"] .categories .selectElem button.isActive {
     background-color: var(--ui-selection) !important;
-    box-shadow: inset 3px 0 0 var(--ui-accent);
+    box-shadow:
+        inset 3px 0 0 var(--ui-accent),
+        inset 0 0 0 1px var(--ui-selection-border);
 }
 html[data-ui="modern"] .categories .title {
-    font-size: 0.65em;
-    font-weight: 650;
-    letter-spacing: 0.09em;
+    font-size: var(--ui-fs-xs);
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.5;
-    padding: 10px 14px 4px;
+    opacity: 0.6;
+    padding: 8px 12px 3px;
 }
 
 /* ---------- slide thumbnails ---------- */
@@ -412,14 +429,13 @@ html[data-ui="modern"] #showArea .grid {
 }
 html[data-ui="modern"] #showArea .grid > .main {
     padding: 4px;
-    transition: transform 0.14s ease;
 }
 html[data-ui="modern"] #showArea .grid > .main:hover {
-    transform: translateY(-1px);
+    transform: none;
 }
 html[data-ui="modern"] #showArea .slide {
     border: 1px solid var(--ui-border);
-    border-radius: 8px;
+    border-radius: var(--ui-radius-xs);
     overflow: hidden;
 }
 html[data-ui="modern"] #showArea .main.active .slide {
@@ -432,21 +448,21 @@ html[data-ui="modern"] #showArea .main.active {
 /* left panel headers (projects list, project content) */
 
 html[data-ui="modern"] .panelCard .header {
-    height: 34px;
+    height: 30px;
     justify-content: flex-start;
-    padding: 0 8px 0 14px;
-    background-color: var(--ui-panel);
+    padding: 0 8px 0 12px;
+    background-color: var(--ui-chrome);
     border-radius: 0;
     box-shadow: none !important;
 }
 html[data-ui="modern"] .panelCard .header:has(.left) {
-    padding-inline-start: 46px;
+    padding-inline-start: 40px;
 }
 html[data-ui="modern"] .panelCard .header p {
-    font-size: 0.7em !important;
+    font-size: var(--ui-fs-xs) !important;
     font-family: var(--ui-font);
-    font-weight: 650;
-    letter-spacing: 0.09em;
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ui-muted);
     text-align: start;
@@ -460,18 +476,74 @@ html[data-ui="modern"] .panelCard .header .right {
 
 html[data-ui="modern"] .panelCard,
 html[data-ui="modern"] .toolsCard {
-    box-shadow:
-        inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent),
-        var(--ui-shadow-sm);
+    box-shadow: none;
 }
 
 /* ---------- right panel tools ---------- */
 
-html[data-ui="modern"] .tools .section {
-    margin: 3px 6px;
-    background-color: var(--ui-panel-deep);
+/* segmented control: one group shape, filled segments, square inner corners */
+html[data-ui="modern"] .toolsCard .tabs {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    margin: 4px 0;
+    background: var(--ui-panel-deep);
     border: 1px solid var(--ui-border);
-    border-radius: 9px;
+    border-radius: var(--ui-radius-sm);
+    overflow: hidden;
+}
+html[data-ui="modern"] .toolsCard .tabs button {
+    flex: 1;
+    height: var(--ui-control);
+    margin: 0 !important;
+    padding: 0 10px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent;
+    color: var(--ui-muted) !important;
+    font-size: var(--ui-fs-md);
+    line-height: 1;
+}
+html[data-ui="modern"] .toolsCard .tabs button svg {
+    position: relative;
+    top: -1px;
+    fill: currentColor !important;
+}
+html[data-ui="modern"] .toolsCard .tabs button svg g {
+    fill: currentColor !important;
+}
+/* the overflow arrow floats on the right instead of taking width from the tabs */
+html[data-ui="modern"] .toolsCard .tabs button.overflow {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 30px;
+    flex: 0 0 auto;
+    padding: 0 !important;
+    border: none !important;
+    border-inline-start: 1px solid var(--ui-border) !important;
+    background: var(--ui-panel-deep) !important;
+}
+html[data-ui="modern"] .toolsCard .tabs:has(> button.overflow) button:nth-last-child(2) {
+    padding-inline-end: 34px !important;
+}
+html[data-ui="modern"] .toolsCard .tabs button + button {
+    border-inline-start: 1px solid var(--ui-border) !important;
+}
+html[data-ui="modern"] .toolsCard .tabs button.isActive {
+    background: var(--ui-selection) !important;
+    color: var(--ui-text) !important;
+}
+html[data-ui="modern"] .toolsCard .tabs button:not(.isActive):not(:disabled):hover {
+    background: var(--ui-hover) !important;
+}
+
+html[data-ui="modern"] .tools .section {
+    margin: 2px 6px;
+    background-color: var(--ui-panel);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
     overflow: hidden;
 }
 html[data-ui="modern"] .tools .section .title {
@@ -479,37 +551,42 @@ html[data-ui="modern"] .tools .section .title {
 }
 html[data-ui="modern"] .tools .section .title p {
     font-family: var(--ui-font);
-    font-size: 0.85em;
-    font-weight: 500;
-    letter-spacing: 0.015em;
+    font-size: var(--ui-fs-md);
+    font-weight: var(--ui-weight);
+    letter-spacing: 0;
 }
 html[data-ui="modern"] .tools .section .title button {
-    padding: 8px 10px !important;
+    padding: 7px 9px !important;
 }
 html[data-ui="modern"] .tools .section .row {
-    padding: 2px 3px;
+    padding: 1px 2px;
 }
 html[data-ui="modern"] .tools .section .textfield {
-    margin: 3px 0;
+    margin: 2px 0;
 }
 
 /* ---------- settings content ---------- */
 
+/* the tab strip at the bottom of settings should not touch the window edges */
+html[data-ui="modern"] .center > main > .tabs {
+    margin: 0 8px 8px;
+}
+
 html[data-ui="modern"] .center > main {
-    --padding: 34px !important;
+    --padding: 24px !important;
 }
 html[data-ui="modern"] .center > main > .title {
-    padding-block: 12px;
+    padding-block: 10px;
     border-bottom: 1px solid var(--ui-border);
 }
 html[data-ui="modern"] .center > main > .title h2 {
-    font-size: 1.1em;
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-size: var(--ui-fs-xl);
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: -0.01em;
     margin: 0;
 }
 html[data-ui="modern"] .center > main > .scroll {
-    padding-block: 14px;
+    padding-block: 12px;
 }
 
 /* ---------- slide / layout grids ---------- */
@@ -519,7 +596,7 @@ html[data-ui="modern"] .grid > .main {
 }
 html[data-ui="modern"] .grid > .main .slide {
     border: 1px solid var(--ui-border);
-    border-radius: 8px;
+    border-radius: var(--ui-radius-xs);
     overflow: hidden;
 }
 html[data-ui="modern"] .grid > .main.active .slide {
@@ -533,13 +610,13 @@ html[data-ui="modern"] .grid > .main.active {
 
 html[data-ui="modern"] .toolsCard .bottom {
     gap: 4px;
-    padding: 8px;
+    padding: 6px;
 }
 html[data-ui="modern"] .toolsCard .bottom button {
     justify-content: flex-start;
-    background-color: var(--ui-panel-deep) !important;
+    background-color: var(--ui-panel) !important;
     border: 1px solid var(--ui-border) !important;
-    border-radius: 8px !important;
+    border-radius: var(--ui-radius-sm) !important;
     box-shadow: none;
 }
 
@@ -560,4 +637,141 @@ html[data-ui="modern"] #previewArea .section:not(.float) {
 }
 html[data-ui="modern"] #previewArea .section button {
     border-radius: 0 !important;
+}
+
+/* ---------- settings rows ---------- */
+
+/* floating field labels: muted, not accent, so a settings page does not turn
+   into a wall of brand color */
+html[data-ui="modern"] .textfield label {
+    color: var(--ui-muted) !important;
+    font-size: var(--ui-fs-xs) !important;
+    letter-spacing: 0.02em;
+}
+html[data-ui="modern"] .textfield:focus-within label {
+    color: var(--ui-accent) !important;
+}
+
+html[data-ui="modern"] .togglefield {
+    min-height: 32px;
+}
+html[data-ui="modern"] .togglefield .toggle-label .label-text {
+    font-size: var(--ui-fs-lg);
+    color: var(--ui-text);
+}
+html[data-ui="modern"] .togglefield .label {
+    font-size: var(--ui-fs-lg);
+}
+
+/* the interface style switch is a choice, not a primary action */
+html[data-ui="modern"] .interfaceStyle button.contained {
+    background: var(--ui-selection) !important;
+    color: var(--ui-text) !important;
+    border-color: var(--ui-accent-border) !important;
+}
+
+/* ---------- selected segments ---------- */
+
+/* filled selection blocks read as buttons; keep them flat with one cue */
+html[data-ui="modern"] .tools .tabs button.isActive,
+html[data-ui="modern"] .center .tabs button.isActive {
+    border-block-end-color: var(--ui-accent) !important;
+}
+
+/* ---------- chrome bars ---------- */
+
+/* the legacy project header paints a black overlay, which turns into a dark bar
+   on light themes; use the chrome color and a hairline instead */
+html[data-ui="modern"] .tabs .header,
+html[data-ui="modern"] .tabs .header.shadow {
+    background-color: var(--ui-chrome) !important;
+    backdrop-filter: none;
+    border-radius: 0;
+    border-bottom: 1px solid var(--ui-border);
+    box-shadow: none !important;
+}
+
+/* outlined actions stay visible on light themes without a saturated ring */
+html[data-ui="modern"] button.showOutline {
+    outline-color: var(--ui-accent-border) !important;
+}
+
+/* ---------- toggle switches ---------- */
+
+html[data-ui="modern"] .togglefield .switch {
+    width: 32px;
+    height: 18px;
+    background-color: var(--ui-switch-track);
+}
+html[data-ui="modern"] .togglefield .switch .thumb {
+    width: 14px;
+    height: 14px;
+    background-color: var(--ui-switch-thumb);
+}
+html[data-ui="modern"] .togglefield:has(.hidden-input:checked) .switch {
+    background-color: var(--ui-accent);
+}
+html[data-ui="modern"] .togglefield:has(.hidden-input:checked) .switch .thumb {
+    transform: translateX(14px);
+    background-color: var(--ui-accent-text);
+}
+html[data-ui="modern"] .togglefield:not(.disabled) .switch:hover .thumb {
+    filter: none;
+}
+
+/* ---------- inspector rows ---------- */
+
+html[data-ui="modern"] .togglefield {
+    height: 34px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--ui-border);
+}
+html[data-ui="modern"] .togglefield .background {
+    background-color: transparent !important;
+}
+
+/* ---------- drawer navigation ---------- */
+
+/* flat sections with one selection cue, instead of stacked cards */
+html[data-ui="modern"] .tabSection {
+    gap: 0;
+    padding: 2px 0;
+}
+html[data-ui="modern"] .tabSection .section {
+    margin: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+}
+html[data-ui="modern"] .tabSection .section .title {
+    padding: 6px 12px;
+    background: transparent;
+    border-bottom: 1px solid var(--ui-border);
+    color: var(--ui-muted);
+    font-size: var(--ui-fs-xs);
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 1;
+}
+html[data-ui="modern"] .tabSection button.tab {
+    height: var(--ui-row);
+    padding: 0 10px !important;
+    border: none !important;
+    border-radius: 0 !important;
+}
+html[data-ui="modern"] .tabSection button.tab.isActive {
+    background: var(--ui-selection) !important;
+    color: var(--ui-text) !important;
+    font-weight: var(--ui-weight-strong);
+    box-shadow:
+        inset 3px 0 0 var(--ui-accent),
+        inset 0 0 0 1px var(--ui-selection-border);
+}
+html[data-ui="modern"] .tabSection .separator hr {
+    background-color: var(--ui-border);
+}
+html[data-ui="modern"] .tabSection .add_button button {
+    border: 1px solid var(--ui-border) !important;
 }

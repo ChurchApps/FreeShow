@@ -148,8 +148,9 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: var(--ui-panel-deep);
+        background: var(--ui-canvas);
         font-family: var(--ui-font);
+        font-size: var(--ui-fs-lg);
     }
 
     .workspace {
@@ -178,10 +179,10 @@
     }
 
     .side.left {
-        background: var(--ui-panel-deep);
+        background: var(--ui-chrome);
     }
     .side.right {
-        background: var(--ui-panel);
+        background: var(--ui-chrome);
         overflow-y: auto;
     }
     .side.right.row {
@@ -194,14 +195,14 @@
         flex: 1;
         min-height: 0;
         overflow: hidden;
-        background: var(--ui-panel-deep);
+        background: var(--ui-chrome);
     }
 
     .center {
         position: relative;
         flex: 1;
         min-width: 0;
-        background: var(--ui-panel-deep);
+        background: var(--ui-canvas);
         overflow: auto;
         scroll-behavior: smooth;
     }
@@ -215,33 +216,32 @@
     .previewBar {
         display: flex;
         align-items: center;
-        gap: 7px;
+        gap: 6px;
 
-        height: 27px;
+        height: 24px;
         padding: 0 10px;
 
         font-family: var(--ui-font);
-        font-size: 0.65em;
-        font-weight: 600;
-        letter-spacing: 0.15em;
+        font-size: var(--ui-fs-xs);
+        font-weight: var(--ui-weight-strong);
+        letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--ui-muted);
+        border-bottom: 1px solid var(--ui-border);
     }
 
     .led {
         width: 5px;
         height: 5px;
         border-radius: 50%;
-        background: #e3a94a;
-        box-shadow: 0 0 7px rgb(227 169 74 / 0.65);
+        background: var(--ui-standby);
     }
     .previewBar.live {
-        color: #ffb3c1;
+        color: var(--ui-live);
     }
     .previewBar.live .led {
-        background: #ff5570;
-        box-shadow: 0 0 8px #ff5570;
-        animation: pulse 1.5s ease-in-out infinite;
+        background: var(--ui-live);
+        animation: pulse 1.8s ease-in-out infinite;
     }
 
     @keyframes pulse {
@@ -261,6 +261,6 @@
         min-height: 0;
         overflow: hidden;
         border-top: 1px solid var(--ui-border);
-        background: var(--ui-panel);
+        background: var(--ui-chrome);
     }
 </style>
