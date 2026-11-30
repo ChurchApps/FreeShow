@@ -73,22 +73,24 @@ export class VideoPlayer {
     private static replayGainCache: Map<string, number> = new Map()
 
     private static isStarting = new Set<string>()
+    private static isCancelled = new Set<string>()
+
     static async start(id: string, options: VideoOptions = {}, linkedOutputIds?: string[]): Promise<boolean> {
         if (!id) return false
 
-        const ref = `${id}_${linkedOutputIds?.join(",")}`
-        if (this.isStarting.has(ref)) return true
-        this.isStarting.add(ref)
+        if (this.isStarting.has(id)) return true
+        this.isStarting.add(id)
+        this.removeCancelled(id, linkedOutputIds?.[0])
 
         // stop fading out if playing again
-        if (this.isFadingOut.includes(id)) {
-            this.isFadingOut.splice(this.isFadingOut.indexOf(id), 1)
+        if (this.isFadingOutKey(id, linkedOutputIds?.[0])) {
+            this.removeFadingOut(id, linkedOutputIds?.[0])
             this.updateVolume(id)
         }
 
         const isVideo = options.isOnline || getMediaType(getExtension(id)) === "video"
         if (!isVideo) {
-            this.isStarting.delete(ref)
+            this.isStarting.delete(id)
             return false
         }
 
@@ -99,12 +101,17 @@ export class VideoPlayer {
             } else {
                 const located = await locateMediaFile(audioPath)
                 if (!located) {
-                    this.isStarting.delete(ref)
+                    this.isStarting.delete(id)
                     return false
                 }
 
                 audioPath = located.path
             }
+        }
+
+        if (this.isCancelledKey(id, linkedOutputIds?.[0])) {
+            this.isStarting.delete(id)
+            return false
         }
 
         // check if already playing
@@ -113,13 +120,19 @@ export class VideoPlayer {
             if (options.paused) this.pause(id, linkedOutputIds?.[0])
             else this.play(id, linkedOutputIds?.[0])
 
-            this.isStarting.delete(ref)
+            this.isStarting.delete(id)
             return true
         }
 
         const audio = await this.createAudio(audioPath, id, linkedOutputIds, options.isOnline)
         if (!audio) {
-            this.isStarting.delete(ref)
+            this.isStarting.delete(id)
+            return false
+        }
+
+        if (this.isCancelledKey(id, linkedOutputIds?.[0])) {
+            this.destroyAudio(audio)
+            this.isStarting.delete(id)
             return false
         }
 
@@ -177,6 +190,8 @@ export class VideoPlayer {
         if (!options.paused) (audio as any).isPlayPending = true
 
         const startPlayback = () => {
+            if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
+
             delete (audio as any).isPlayPending
             if (audio instanceof HTMLAudioElement) this.attachToAnalyser(id, audio, linkedOutputIds || [])
 
@@ -195,9 +210,7 @@ export class VideoPlayer {
         const type = options.muted && options.loop ? "background" : !options.muted && !options.loop ? "foreground" : null
         videoStarting(type)
 
-        // AudioAnalyser.attach(path, audio)
-
-        this.isStarting.delete(ref)
+        this.isStarting.delete(id)
         return true
     }
 
@@ -435,10 +448,50 @@ export class VideoPlayer {
         return get(playingVideos).filter((v) => v.path === path && (!outputId || v.linkedOutputIds.includes(outputId)))
     }
 
+    private static getKey(path: string, outputId?: string) {
+        return outputId ? `${path}_${outputId}` : path
+    }
+
+    private static isCancelledKey(path: string, outputId?: string): boolean {
+        const key = this.getKey(path, outputId)
+        return this.isCancelled.has(key) || this.isCancelled.has(path)
+    }
+
+    private static removeCancelled(path: string, outputId?: string): void {
+        const key = this.getKey(path, outputId)
+        this.isCancelled.delete(key)
+        this.isCancelled.delete(path)
+    }
+
+    private static destroyAudio(audio: HTMLAudioElement | VirtualAudioElement | null | undefined) {
+        if (!audio) return
+
+        if (audio instanceof HTMLAudioElement) {
+            try {
+                audio.pause()
+                audio.src = ""
+                audio.removeAttribute("src")
+                audio.load()
+            } catch {}
+        } else if ("timeTick" in audio) {
+            audio.paused = true
+            audio.timeTick.pause()
+        }
+    }
+
+    private static isFadingOutKey(path: string, outputId?: string): boolean {
+        const key = this.getKey(path, outputId)
+        return this.isFadingOut.some((k) => k === key || k === path || k.startsWith(`${path}_`))
+    }
+
+    private static removeFadingOut(path: string, outputId?: string): void {
+        const key = this.getKey(path, outputId)
+        this.isFadingOut = this.isFadingOut.filter((k) => k !== key && k !== path && !k.startsWith(`${path}_`))
+    }
+
     static play(path: string, outputId?: string) {
-        if (this.isFadingOut.includes(path)) {
-            const fadeIndex = this.isFadingOut.indexOf(path)
-            if (fadeIndex !== -1) this.isFadingOut.splice(fadeIndex, 1)
+        if (this.isFadingOutKey(path, outputId)) {
+            this.removeFadingOut(path, outputId)
             this.updateVolume(path)
         }
 
@@ -500,22 +553,20 @@ export class VideoPlayer {
         this.initSyncClock()
     }
 
-    private static getKey(path: string, outputId?: string) {
-        return outputId ? `${path}_${outputId}` : path
-    }
-
     static isFadingOut: string[] = []
     static isStopping = new Set<string>()
     static async stop(path: string, outputId?: string, reachedEnd = false) {
         const key = this.getKey(path, outputId)
-        if (!this.audioExists(path, outputId ? [outputId] : undefined) || this.isFadingOut.includes(key) || this.isFadingOut.includes(path)) return
+        this.isCancelled.add(key)
+
+        const playing = get(playingVideos).find((v) => v.path === path && (!outputId || v.linkedOutputIds.includes(outputId)))
+        if (!this.audioExists(path, outputId ? [outputId] : undefined)) return
 
         if (this.isStopping.has(key)) return
         this.isStopping.add(key)
         setTimeout(() => this.isStopping.delete(key), 20)
 
         const audio = this.getAudio(path, outputId)
-        const playing = get(playingVideos).find((v) => v.path === path && (!outputId || v.linkedOutputIds.includes(outputId)))
 
         const nonActiveOutputs = getAllOutputs()
             .filter((a) => !a.enabled || !a.active)
@@ -525,7 +576,10 @@ export class VideoPlayer {
         const remainingOutputIds = linkedOutputIds.filter((id) => !stopInOutputIds.includes(id))
         const shouldStop = remainingOutputIds.length === 0
 
-        if (shouldStop && audio && !reachedEnd && !audio.paused) {
+        const isItem = playing?.type === "item"
+        const alreadyFading = this.isFadingOutKey(path, outputId)
+
+        if (shouldStop && audio && !reachedEnd && !audio.paused && !isItem && !alreadyFading) {
             const durationMs = get(transitionData)?.media?.duration ?? 800
             if (durationMs > 0) {
                 if (audio instanceof HTMLAudioElement) {
@@ -534,15 +588,16 @@ export class VideoPlayer {
                 } else if ("timeTick" in audio) {
                     this.isFadingOut.push(key)
                     await new Promise<void>((resolve) => setTimeout(resolve, durationMs))
-                    const fadeIndex = this.isFadingOut.indexOf(key)
-                    if (fadeIndex === -1) return
+                    if (!this.isFadingOutKey(path, outputId)) return
 
-                    this.isFadingOut.splice(fadeIndex, 1)
+                    this.removeFadingOut(path, outputId)
                 }
             }
         }
 
         if (shouldStop) this.pause(path, outputId)
+
+        this.removeFadingOut(path, outputId)
 
         const detachOutputIds = Array.from(new Set(shouldStop ? [...stopInOutputIds, ...(outputId ? [outputId] : [])] : stopInOutputIds))
         detachOutputIds.forEach((outId) => AudioAnalyser.detach(path, outId))
@@ -553,10 +608,10 @@ export class VideoPlayer {
 
             // reset
             if (shouldStop) {
-                if (a[index].audio instanceof HTMLAudioElement) a[index].audio.src = ""
+                this.destroyAudio(a[index].audio)
                 a.splice(index, 1)
             } else {
-                a[index].linkedOutputIds = linkedOutputIds.filter((id) => nonActiveOutputs.includes(id))
+                a[index].linkedOutputIds = remainingOutputIds
             }
 
             return a
@@ -564,7 +619,10 @@ export class VideoPlayer {
 
         playingVideoState.update((state) => {
             const targets = outputId && !shouldStop ? [outputId, ...stopInOutputIds] : stopInOutputIds
-            targets.forEach((outId) => delete state[`${path}_${outId}`])
+            targets.forEach((outId) => {
+                delete state[`${path}_${outId}`]
+                if (playing?.path) delete state[`${playing.path}_${outId}`]
+            })
             return state
         })
 
