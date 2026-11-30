@@ -604,6 +604,14 @@ export class AudioRoutingManager {
                     setTimeout(() => AudioInputCapture.getInstance().captureInput("icecast", icecastNode, 2))
                 }
             }
+
+            // any output destination without a network_sub_ route gets main (only used for recording non-network outputs)
+            if (id === "main") {
+                const routed = new Set([...connectionsByFrom.values()].flat().map((c) => c.to))
+                for (const [targetId, destNode] of this.destinationNodes.entries()) {
+                    if (targetId !== "speaker_default" && targetId !== "icecast" && !routed.has(`network_sub_${targetId}`)) this.connect(outNode, destNode)
+                }
+            }
         }
     }
 
