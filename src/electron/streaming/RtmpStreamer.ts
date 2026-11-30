@@ -547,10 +547,13 @@ export class RtmpStreamer {
             console.warn(`[RtmpStreamer:relay ${relay.destination.url}] ${message}`)
         })
 
-        relay.liveTimer = setTimeout(() => {
-            if (relay.process !== child || relay.stopped) return
-            this.setRelayState(streamer, relay, "live")
-        }, RELAY_LIVE_AFTER_MS)
+        // a file relay is "live" once its first keyframe is written (in the FLV write loop), not after a delay
+        if (!relay.destination.file) {
+            relay.liveTimer = setTimeout(() => {
+                if (relay.process !== child || relay.stopped) return
+                this.setRelayState(streamer, relay, "live")
+            }, RELAY_LIVE_AFTER_MS)
+        }
 
         // spawn failures surface asynchronously and emit no "exit", so this must schedule its own retry
         child.on("error", (err) => {
@@ -613,7 +616,8 @@ export class RtmpStreamer {
 
         const child = relay.process
         this.clearRelayProcess(relay)
-        killGracefully(child)
+        // file relays need time to flush and finalize the container (SIGTERM is a hard kill on Windows)
+        killGracefully(child, relay.destination.file ? 15000 : 2000)
     }
 
     /** Reconnect one relay without touching the encoder or the other destinations. */
@@ -653,6 +657,7 @@ export class RtmpStreamer {
                     if (!isKeyframe) continue
                     stdin.write(streamer.flv.header())
                     relay.waitingForKeyframe = false
+                    if (relay.destination.file) this.setRelayState(streamer, relay, "live")
                 }
                 stdin.write(buf)
             }

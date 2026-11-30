@@ -389,8 +389,16 @@ export class OutputLifecycle {
 
         output.captureWindow = window
         output.osr = true
-        // the on-screen window now draws the capture instead of rendering
-        if (this.presenterCanDraw()) OutputPresenter.start(id, output.window)
+        // wait for the capture surface to load and paint before switching the on-screen window over
+        if (this.presenterCanDraw()) {
+            window.webContents.once("did-finish-load", () => {
+                if (window.isDestroyed()) return
+                window.webContents.once("paint", () => {
+                    if (!window.isDestroyed() && output.captureWindow === window) OutputPresenter.start(id, output.window)
+                })
+                this.requestRepaint(id)
+            })
+        }
         if (RenderGroups.isRegistered(id)) RenderGroups.setRenderable(id, true)
         CaptureHelper.updateRenderRate(id)
         return window

@@ -3,10 +3,11 @@ import { OUTPUT } from "../../../../types/Channels"
 import { Main } from "../../../../types/IPC/Main"
 import { AudioAnalyser } from "../../../audio/audioAnalyser"
 import { sendMain } from "../../../IPC/main"
-import { activeRecording, currentRecordingStream, outputs, special } from "../../../stores"
+import { activeRecording, currentRecordingStream, outputs, rtmpStatus, special } from "../../../stores"
 import { newToast } from "../../../utils/common"
 import { send } from "../../../utils/request"
 import { checkFFmpeg } from "../../helpers/output"
+import { formatToFileName } from "../../helpers/show"
 
 let mediaRecorder: MediaRecorder | null = null
 let recordedChunks: Blob[] = []
@@ -15,7 +16,21 @@ let activeLabel = ""
 let stopResolver: (() => void) | null = null
 
 // Output recordings encoded in capture worker (keyed by outputId)
-const outputRecordings = new Map<string, { outputId: string; label: string; part: number; paused: boolean; startedAt: number }>()
+const outputRecordings = new Map<string, { outputId: string; label: string; part: number; paused: boolean; startedAt: number; live?: boolean }>()
+
+// the recording timer starts when the file actually begins (first keyframe written), not when requested
+rtmpStatus.subscribe((status) => {
+    let changed = false
+    outputRecordings.forEach((rec, outputId) => {
+        const live = status[outputId]?.recording?.state === "live"
+        if (live && !rec.live && rec.part === 1) {
+            rec.startedAt = Date.now()
+            changed = true
+        }
+        rec.live = live
+    })
+    if (changed) updateActiveRecordingStore()
+})
 
 function recordOutput(rec: { outputId: string; label: string; part: number; paused: boolean }, state: boolean) {
     const { outputId, label, part } = rec
@@ -137,7 +152,8 @@ export function stopMediaRecorder(outputId?: string): Promise<void> {
 }
 
 export function getRecordingFileName(label = "", extension = "webm"): string {
-    const formattedLabel = label ? `${label.replace(/[\\/:*?"<>|]/g, "_")}_` : ""
+    const cleanLabel = formatToFileName(label)
+    const formattedLabel = cleanLabel ? `${cleanLabel}_` : ""
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)
     return `FreeShow_${formattedLabel}${timestamp}.${extension}`
 }
