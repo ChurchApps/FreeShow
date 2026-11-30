@@ -31,6 +31,7 @@
     const unsubscribe = activeEdit.subscribe((a) => {
         if (!a.items.length) {
             selection = null
+            paintHighlight()
         }
     })
     onDestroy(unsubscribe)
@@ -53,7 +54,29 @@
 
     onDestroy(() => {
         if (selectionChangeListener) document.removeEventListener("selectionchange", selectionChangeListener)
+        highlights?.delete("selection")
     })
+
+    // restore text selection visually
+    const highlights: Map<string, unknown> | undefined = typeof CSS !== "undefined" ? (CSS as any).highlights : undefined
+    function paintHighlight() {
+        if (!highlights) return
+        const activeEl = document.activeElement as HTMLElement | null
+        if (activeEl?.closest?.(".edit") || !selection?.some((a) => a?.start !== undefined && a.start !== a.end) || !$activeEdit.items.length) {
+            highlights.delete("selection")
+            return
+        }
+
+        const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
+        if (!editElem) {
+            highlights.delete("selection")
+            return
+        }
+
+        const saved = getSavedRange(editElem, selection)
+        if (saved?.range) highlights.set("selection", new (window as any).Highlight(saved.range))
+        else highlights.delete("selection")
+    }
 
     function getTextSelection(e: any = null) {
         if (e) {
@@ -70,6 +93,7 @@
             selection = null
             activeRowIdx = -1
             activeColIdx = -1
+            paintHighlight()
             return
         }
 
@@ -77,6 +101,7 @@
         if (!anchorElem?.closest?.(".edit")) {
             activeRowIdx = -1
             activeColIdx = -1
+            paintHighlight()
             return
         }
 
@@ -86,6 +111,7 @@
         activeColIdx = td ? parseInt(td.getAttribute("data-col") || "") : -1
 
         selection = getSelectionRange() // range
+        paintHighlight()
     }
 
     function mousedown(e: any) {
@@ -153,24 +179,32 @@
         return false
     }
 
-    function restoreTextSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false) {
+    function getSavedRange(editElem: Element, savedSelection: { start: number; end: number }[]) {
         const selectedLines = savedSelection.map((line, i) => ({ ...line, line: i })).filter((line) => line.start !== undefined && line.end !== undefined)
 
-        if (!selectedLines.length) return false
+        if (!selectedLines.length) return null
 
         const first = selectedLines[0]
         const last = selectedLines[selectedLines.length - 1]
         const startPoint = getSelectionPoint(editElem, first.line, first.start)
         const endPoint = getSelectionPoint(editElem, last.line, last.end)
-        if (!startPoint || !endPoint) return false
+        if (!startPoint || !endPoint) return null
 
         const range = document.createRange()
         try {
             range.setStart(startPoint.node, startPoint.offset)
             range.setEnd(endPoint.node, endPoint.offset)
         } catch {
-            return false
+            return null
         }
+
+        return { range, startPoint, endPoint }
+    }
+
+    function restoreTextSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false) {
+        const saved = getSavedRange(editElem, savedSelection)
+        if (!saved) return false
+        const { range, startPoint, endPoint } = saved
 
         const sel = window.getSelection()
         if (!sel) return false
@@ -183,6 +217,7 @@
             sel.addRange(range)
         }
 
+        paintHighlight()
         return true
     }
 
@@ -510,6 +545,17 @@
         let input = e.detail
         console.log("BOX INPUT:", input)
 
+        // restore text selection visually
+        const selectionSnapshot = selection?.map((line) => ({ ...line }))
+        const backwardSelection = window.getSelection() ? isSelectionBackward(window.getSelection()!) : false
+        const scheduleRestore = () => {
+            if (!selectionSnapshot?.length) return
+            requestAnimationFrame(() => {
+                const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
+                if (editElem) restoreTextSelection(editElem, selectionSnapshot, backwardSelection)
+            })
+        }
+
         const sel = window.getSelection()
         const anchorNode = sel?.anchorNode
         const cellEditElem = anchorNode && (anchorNode.nodeType === Node.ELEMENT_NODE ? (anchorNode as Element) : anchorNode.parentElement)?.closest(".cell-content.edit")
@@ -524,6 +570,7 @@
             cellStyle = addStyleString(cellStyle, [input.key, input.value])
             item.table.rows[rowIdx].cells[colIdx].style = cellStyle
             setValue({ id: "table", value: item.table }, allItems)
+            scheduleRestore()
             return
         }
 
@@ -550,6 +597,7 @@
 
         if (input.id !== "style" && !input.id.includes("CSS")) {
             setValue(input, allItems)
+            scheduleRestore()
             return
         }
 
@@ -609,18 +657,20 @@
                 })
             }
 
+            let val = input.values?.value ?? input.value
+
             if (input.key === "text-align") {
                 let newAligns: any[] = []
                 currentSlideItem.lines?.forEach((line, linePos) => {
-                    if (!selection?.length || selection[linePos]?.start !== undefined) newAligns.push(`${input.key}: ${input.value};`)
+                    if (!selection?.length || selection[linePos]?.start !== undefined) newAligns.push(`${input.key}: ${val};`)
                     else newAligns.push(line.align)
                 })
                 values[slideId].push(newAligns)
             } else if (currentSlideItem.lines) {
                 if (input.id.includes("CSS")) {
-                    values[slideId].push(addStyle(selected, currentSlideItem, input.value).lines!.map((a) => a.text))
+                    values[slideId].push(addStyle(selected, currentSlideItem, val).lines!.map((a) => a.text))
                 } else {
-                    values[slideId].push(aligns ? addStyleString(currentSlideItem.align || "", [input.key, input.value]) : addStyle(selected, clone(currentSlideItem), [input.key, input.value]).lines!.map((a) => a.text))
+                    values[slideId].push(aligns ? addStyleString(currentSlideItem.align || "", [input.key, val]) : addStyle(selected, clone(currentSlideItem), [input.key, val]).lines!.map((a) => a.text))
                 }
             } else {
                 if (input.id.includes("CSS")) {
@@ -636,7 +686,7 @@
         if (aligns && item?.type && item.type !== "text") {
             input.id = "align"
             setValue(input, allItems)
-
+            scheduleRestore()
             return
         }
 
@@ -687,7 +737,7 @@
                 newData: { key: "items", data: currentItems, indexes: allItems },
                 location: { page: "edit", id: $activeEdit.type + "_items", override }
             })
-
+            scheduleRestore()
             return
         }
 
@@ -702,7 +752,7 @@
                     location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
                 })
             })
-
+            scheduleRestore()
             return
         }
 
@@ -716,6 +766,7 @@
                 location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
             })
         })
+        scheduleRestore()
     }
 
     $: boxSections = box?.sections || {}
