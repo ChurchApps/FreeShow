@@ -25,6 +25,7 @@
     // -----
 
     // selection
+    const highlights: Map<string, unknown> | undefined = typeof CSS !== "undefined" ? (CSS as any).highlights : undefined
     let selection: null | { start: number; end: number }[] = null
     let activeRowIdx = -1
     let activeColIdx = -1
@@ -58,7 +59,6 @@
     })
 
     // restore text selection visually
-    const highlights: Map<string, unknown> | undefined = typeof CSS !== "undefined" ? (CSS as any).highlights : undefined
     function paintHighlight() {
         if (!highlights) return
         const activeEl = document.activeElement as HTMLElement | null
