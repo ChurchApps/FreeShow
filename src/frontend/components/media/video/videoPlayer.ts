@@ -189,16 +189,16 @@ export class VideoPlayer {
 
         if (!options.paused) (audio as any).isPlayPending = true
 
-        const startPlayback = () => {
+        const startPlayback = async () => {
             if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
 
             delete (audio as any).isPlayPending
-            if (audio instanceof HTMLAudioElement) this.attachToAnalyser(id, audio, linkedOutputIds || [])
+            if (audio instanceof HTMLAudioElement) await this.attachToAnalyser(id, audio, linkedOutputIds || [])
 
             if (!options.paused) this.play(id)
 
-            if (!audio.muted && audio instanceof HTMLAudioElement && durationMs > 0) {
-                this.fadeIn(id, audio, durationMs)
+            if (!audio.muted && audio instanceof HTMLAudioElement && durationMs > 0 && options.hasActiveBg) {
+                await this.fadeIn(id, audio, durationMs)
             }
 
             this.initSyncClock()
@@ -245,13 +245,15 @@ export class VideoPlayer {
     }
 
     static updateVolume(specificVideoPath: string | null = null, fadeDuration = 0) {
-        const videos = (specificVideoPath ? get(playingVideos).filter((v) => v.path === specificVideoPath) : get(playingVideos)).filter((v) => !this.isFadingOut.includes(v.path))
+        const videos = (specificVideoPath ? get(playingVideos).filter((v) => v.path === specificVideoPath) : get(playingVideos)).filter((v) => !this.isFadingOutKey(v.path) && !this.isFadingInKey(v.path))
         videos.forEach((v) => {
             const vol = this.getVolume(v.path) * (v.replayGainMultiplier || 1)
             const audio = this.getAudio(v.path)
             if (audio && "volume" in audio) audio.volume = Math.min(1, Math.max(0, vol))
 
             v.linkedOutputIds.forEach((outputId) => {
+                if (this.isFadingOutKey(v.path, outputId) || this.isFadingInKey(v.path, outputId)) return
+
                 const outputVol = this.isOutputMuted(outputId) ? 0 : vol
                 if (fadeDuration > 0) {
                     AudioAnalyser.rampSourceVolume(v.path, Math.max(0, outputVol), fadeDuration, outputId)
@@ -391,13 +393,12 @@ export class VideoPlayer {
         // if video has a custom end time less than duration, fade out and pause on the new end time
         if (endingTime < audio.duration) {
             const durationMs = get(transitionData)?.media?.duration ?? 800
-            if (durationMs > 0 && audio instanceof HTMLAudioElement && !this.isFadingOut.includes(path) && !audio.paused) {
-                this.fadeOut(path, audio, durationMs).then(() => {
+            if (durationMs > 0 && audio instanceof HTMLAudioElement && !this.isFadingOutKey(path, outputIds?.[0]) && !audio.paused) {
+                this.fadeOut(path, audio, durationMs, outputIds?.[0]).then(() => {
                     this.pause(path, outputIds?.[0])
                     audio.currentTime = endingTime
                     if ("timeTick" in audio) (audio as any).timeTick.update(endingTime)
-                    const fadeIndex = this.isFadingOut.indexOf(path)
-                    if (fadeIndex !== -1) this.isFadingOut.splice(fadeIndex, 1)
+                    this.removeFadingOut(path, outputIds?.[0])
                 })
                 return finish()
             }
@@ -487,6 +488,16 @@ export class VideoPlayer {
     private static removeFadingOut(path: string, outputId?: string): void {
         const key = this.getKey(path, outputId)
         this.isFadingOut = this.isFadingOut.filter((k) => k !== key && k !== path && !k.startsWith(`${path}_`))
+    }
+
+    private static isFadingInKey(path: string, outputId?: string): boolean {
+        const key = this.getKey(path, outputId)
+        return this.isFadingIn.some((k) => k === key || k === path || k.startsWith(`${path}_`))
+    }
+
+    private static removeFadingIn(path: string, outputId?: string): void {
+        const key = this.getKey(path, outputId)
+        this.isFadingIn = this.isFadingIn.filter((k) => k !== key && k !== path && !k.startsWith(`${path}_`))
     }
 
     static play(path: string, outputId?: string) {
@@ -632,7 +643,7 @@ export class VideoPlayer {
     private static async fadeOut(path: string, audio: HTMLAudioElement, durationMs: number, outputId?: string): Promise<boolean> {
         if (!audio) return true
         const key = this.getKey(path, outputId)
-        if (!this.isFadingOut.includes(key)) this.isFadingOut.push(key)
+        if (!this.isFadingOutKey(path, outputId)) this.isFadingOut.push(key)
 
         // WIP account for transition offset
         // if (!clearOutput) duration /= 2.4 // a little less than half the time
@@ -644,8 +655,8 @@ export class VideoPlayer {
         await new Promise<void>((resolve) => setTimeout(resolve, durationMs))
 
         const fadeIndex = this.isFadingOut.indexOf(key)
-        if (fadeIndex === -1) return false
-        this.isFadingOut.splice(fadeIndex, 1)
+        if (fadeIndex === -1 && !this.isFadingOutKey(path, outputId)) return false
+        this.removeFadingOut(path, outputId)
 
         try {
             audio.volume = 0
@@ -656,12 +667,11 @@ export class VideoPlayer {
 
     static isFadingIn: string[] = []
     private static async fadeIn(path: string, audio: HTMLAudioElement, durationMs: number): Promise<void> {
-        if (!this.isFadingIn.includes(path)) this.isFadingIn.push(path)
+        if (!this.isFadingInKey(path)) this.isFadingIn.push(path)
         const targetVolume = this.getVolume(path) * (this.getPlaying(path)?.replayGainMultiplier ?? 1)
         const playing = this.getPlaying(path)
         const linkedOutputIds = playing?.linkedOutputIds || []
 
-        AudioAnalyser.setSourceVolume(path, 0)
         try {
             audio.volume = Math.min(1, Math.max(0, targetVolume))
         } catch {}
@@ -669,17 +679,19 @@ export class VideoPlayer {
         if (linkedOutputIds.length) {
             linkedOutputIds.forEach((outputId) => {
                 const vol = this.isOutputMuted(outputId) ? 0 : targetVolume
-                if (vol > 0) AudioAnalyser.rampSourceVolume(path, vol, durationMs, outputId)
+                if (vol > 0) AudioAnalyser.rampSourceVolume(path, vol, durationMs, outputId, 0)
                 else AudioAnalyser.setSourceVolume(path, 0, outputId)
             })
         } else {
-            AudioAnalyser.rampSourceVolume(path, targetVolume, durationMs)
+            AudioAnalyser.rampSourceVolume(path, targetVolume, durationMs, undefined, 0)
         }
 
         await new Promise<void>((resolve) => setTimeout(resolve, durationMs))
 
-        const fadeIndex = this.isFadingIn.indexOf(path)
-        if (fadeIndex !== -1) this.isFadingIn.splice(fadeIndex, 1)
+        this.removeFadingIn(path)
+        try {
+            audio.volume = Math.min(1, Math.max(0, targetVolume))
+        } catch {}
 
         this.updateVolume(path)
     }
@@ -724,7 +736,7 @@ export class VideoPlayer {
     static isAudible(video: VideoAudioData | null | undefined): boolean {
         if (!video || !video.audio) return false
         if (video.audio.paused || video.audio.muted) return false
-        if (this.isFadingOut.includes(video.path) || this.isStopping.has(video.path)) return false
+        if (this.isFadingOutKey(video.path) || this.isStopping.has(video.path)) return false
         if (this.getVolume(video.path) <= 0) return false
         if (video.linkedOutputIds?.length && video.linkedOutputIds.every((outId) => this.isOutputMuted(outId))) return false
         return true
@@ -950,7 +962,7 @@ export class VideoPlayer {
                         softLoop,
                         softLoopOpacity,
                         type: video.type || "background",
-                        isFadingOut: this.isFadingOut.includes(video.path)
+                        isFadingOut: this.isFadingOutKey(video.path, outputId)
                     }
                 })
 
@@ -983,7 +995,7 @@ export class VideoPlayer {
                 } catch {}
                 delete video.crossfadeAudio
             }
-            if (audio instanceof HTMLAudioElement && !this.isFadingOut.includes(video.path) && !this.isFadingIn.includes(video.path)) {
+            if (audio instanceof HTMLAudioElement && !this.isFadingOutKey(video.path) && !this.isFadingInKey(video.path)) {
                 this.updateVolume(video.path)
             }
             return 0
@@ -1001,7 +1013,7 @@ export class VideoPlayer {
                 } catch {}
                 delete video.crossfadeAudio
             }
-            if (audio instanceof HTMLAudioElement && !this.isFadingOut.includes(video.path) && !this.isFadingIn.includes(video.path)) {
+            if (audio instanceof HTMLAudioElement && !this.isFadingOutKey(video.path) && !this.isFadingInKey(video.path)) {
                 this.updateVolume(video.path)
             }
             return 0

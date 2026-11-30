@@ -179,7 +179,7 @@ export class AudioAnalyser {
         }
     }
 
-    static rampSourceVolume(id: string, targetVolume: number, durationMs: number, outputId?: string) {
+    static rampSourceVolume(id: string, targetVolume: number, durationMs: number, outputId?: string, startVolume?: number) {
         if (this.ac.state === "suspended") this.ac.resume().catch(() => {})
         if (outputId) this.sourceVolumes[`${id}_${outputId}`] = targetVolume
         else this.sourceVolumes[id] = targetVolume
@@ -196,9 +196,11 @@ export class AudioAnalyser {
                 if (node) {
                     try {
                         node.gain.cancelScheduledValues(this.ac.currentTime)
-                        node.gain.setValueAtTime(node.gain.value, this.ac.currentTime)
+                        const fromVal = startVolume !== undefined ? startVolume : node.gain.value
+                        node.gain.setValueAtTime(fromVal, this.ac.currentTime)
                         node.gain.linearRampToValueAtTime(targetVolume, endTime)
-                    } catch {
+                    } catch (err) {
+                        console.warn("[AudioAnalyser.rampSourceVolume] failed:", err)
                         node.gain.setValueAtTime(targetVolume, this.ac.currentTime)
                     }
                 }
