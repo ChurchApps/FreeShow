@@ -59,22 +59,21 @@
     })
 
     // restore text selection visually
-    function paintHighlight() {
+    function paintHighlight(customRange?: Range | null) {
         if (!highlights) return
+
+        const sel = window.getSelection()
         const activeEl = document.activeElement as HTMLElement | null
-        if (activeEl?.closest?.(".edit") || !selection?.some((a) => a?.start !== undefined && a.start !== a.end) || !$activeEdit.items.length) {
+        const isNativeSelectionActive = !!(sel && !sel.isCollapsed && sel.anchorNode && activeEl?.closest?.(".edit"))
+
+        if (isNativeSelectionActive || !selection?.some((a) => a?.start !== undefined && a.start !== a.end) || !$activeEdit.items.length) {
             highlights.delete("selection")
             return
         }
 
         const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
-        if (!editElem) {
-            highlights.delete("selection")
-            return
-        }
-
-        const saved = getSavedRange(editElem, selection)
-        if (saved?.range) highlights.set("selection", new (window as any).Highlight(saved.range))
+        const range = customRange ?? (editElem ? getSavedRange(editElem, selection)?.range : null)
+        if (range) highlights.set("selection", new (window as any).Highlight(range))
         else highlights.delete("selection")
     }
 
@@ -99,6 +98,8 @@
 
         const anchorElem = (sel?.anchorNode as Element)?.nodeType === Node.ELEMENT_NODE ? (sel?.anchorNode as Element) : sel?.anchorNode?.parentElement
         if (!anchorElem?.closest?.(".edit")) {
+            if (activeEl === document.body) return
+            selection = null
             activeRowIdx = -1
             activeColIdx = -1
             paintHighlight()
@@ -135,39 +136,35 @@
     }
 
     function getSelectionPoint(editElem: Element, line: number, pos: number) {
-        const lineElem = editElem.childNodes[line]
+        const lineElem = editElem.querySelectorAll(".break")[line] || editElem.children[line] || editElem.childNodes[line]
         if (!lineElem) return null
 
         let count = 0
-        const lineChildren = Array.from(lineElem.childNodes)
-        for (const [childIndex, child] of lineChildren.entries()) {
-            const textLength = (child as HTMLElement).innerText?.replaceAll("\n", "")?.length ?? child.textContent?.length ?? 0
-            const isLastChild = childIndex === lineChildren.length - 1
-            if (pos <= count + textLength || isLastChild) {
+        let lastNode: Node | null = null
+        let lastLen = 0
+
+        const walker = document.createTreeWalker(lineElem, NodeFilter.SHOW_TEXT)
+        let currentNode: Node | null = walker.nextNode()
+
+        while (currentNode) {
+            const textLength = currentNode.textContent?.replaceAll("\n", "")?.length ?? 0
+            lastNode = currentNode
+            lastLen = textLength
+
+            if (pos <= count + textLength) {
                 const localOffset = Math.max(0, pos - count)
-
-                // child can be a raw #text node or an element containing text.
-                if (child.nodeType === Node.TEXT_NODE) {
-                    const nodeLength = child.textContent?.length ?? 0
-                    return { node: child, offset: Math.min(nodeLength, localOffset) }
-                }
-
-                const textNode = child.childNodes?.[0]
-                if (!textNode || textNode.nodeName === "BR") return { node: child, offset: 0 }
-
-                if (textNode.nodeType === Node.TEXT_NODE) {
-                    const nodeLength = textNode.textContent?.length ?? 0
-                    return { node: textNode, offset: Math.min(nodeLength, localOffset) }
-                }
-
-                const nodeLength = textNode.textContent?.length ?? 0
-                return { node: textNode, offset: Math.min(nodeLength, localOffset) }
+                return { node: currentNode, offset: Math.min(textLength, localOffset) }
             }
 
             count += textLength
+            currentNode = walker.nextNode()
         }
 
-        return null
+        if (lastNode) {
+            return { node: lastNode, offset: lastLen }
+        }
+
+        return { node: lineElem, offset: 0 }
     }
 
     function isSelectionBackward(sel: Selection) {
@@ -206,18 +203,25 @@
         if (!saved) return false
         const { range, startPoint, endPoint } = saved
 
-        const sel = window.getSelection()
-        if (!sel) return false
+        const activeEl = document.activeElement as HTMLElement | null
+        const isFocusedInEdit = !!activeEl?.closest?.(".edit")
 
-        if (sel.setBaseAndExtent) {
-            if (keepBackwardSelection) sel.setBaseAndExtent(endPoint.node, endPoint.offset, startPoint.node, startPoint.offset)
-            else sel.setBaseAndExtent(startPoint.node, startPoint.offset, endPoint.node, endPoint.offset)
-        } else {
-            sel.removeAllRanges()
-            sel.addRange(range)
+        const sel = window.getSelection()
+        if (sel) {
+            if (isFocusedInEdit) {
+                if (sel.setBaseAndExtent) {
+                    if (keepBackwardSelection) sel.setBaseAndExtent(endPoint.node, endPoint.offset, startPoint.node, startPoint.offset)
+                    else sel.setBaseAndExtent(startPoint.node, startPoint.offset, endPoint.node, endPoint.offset)
+                } else {
+                    sel.removeAllRanges()
+                    sel.addRange(range)
+                }
+            } else {
+                sel.removeAllRanges()
+            }
         }
 
-        paintHighlight()
+        paintHighlight(range)
         return true
     }
 
@@ -552,7 +556,10 @@
             if (!selectionSnapshot?.length) return
             requestAnimationFrame(() => {
                 const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
-                if (editElem) restoreTextSelection(editElem, selectionSnapshot, backwardSelection)
+                if (editElem) {
+                    selection = selectionSnapshot.map((line) => ({ ...line }))
+                    restoreTextSelection(editElem, selectionSnapshot, backwardSelection)
+                }
             })
         }
 
