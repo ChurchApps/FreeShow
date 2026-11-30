@@ -1574,7 +1574,7 @@ const clickActions = {
     remove_layers: (obj: ObjData) => {
         if (!obj.sel || !obj.menu.id) return
 
-        const type: null | "image" | "overlays" | "music" | "microphone" | "action" = obj.menu.type || (obj.menu.icon as any) || null
+        const type: null | "image" | "overlays" | "effects" | "music" | "microphone" | "action" = obj.menu.type || (obj.menu.icon as any) || null
         const slide: number = obj.sel.data[0]?.index
         const indexes: number[] = obj.sel.data.map(({ index }) => index)
         let newData: any = null
@@ -1589,6 +1589,11 @@ const clickActions = {
             // remove clicked
             ol.splice(ol.indexOf(obj.menu.id), 1)
             newData = { key: "overlays", data: ol, dataIsArray: true, indexes: [slide] }
+        } else if (type === "effects") {
+            const fx = layoutSlide.effects || []
+            // remove clicked
+            fx.splice(fx.indexOf(obj.menu.id), 1)
+            newData = { key: "effects", data: fx, dataIsArray: true, indexes: [slide] }
         } else if (type === "music") {
             const audio = layoutSlide.audio || []
             // remove clicked
