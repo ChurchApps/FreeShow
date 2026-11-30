@@ -302,7 +302,7 @@ export function getSlidesText(slides: { [key: string]: Slide }) {
 }
 
 // get text of slide
-export function getSlideText(slide: Slide) {
+export function getSlideText(slide: Slide | null) {
     if (!slide?.items?.length) return ""
     return slide.items.reduce((value, item) => (value += getItemText(item)), "")
 }

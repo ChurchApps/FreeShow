@@ -4,7 +4,7 @@
     import { activeEdit, activeShow, activeStage, overlays, popupData, showsCache, stageShows, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { checkConditionValue, isConditionMet } from "../../edit/scripts/itemHelpers"
-    import { getItemText } from "../../edit/scripts/textStyle"
+    import { getItemText, getSlideText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
     import { getLayoutRef } from "../../helpers/show"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
@@ -34,7 +34,7 @@
     let itemIndex = isStage ? stageElem.id || $activeStage.items[0] : Number(edit.items[0] || 0)
     let slide = isStage ? $stageShows[$activeStage.id || ""] : isOverlay ? $overlays[edit.id!] : isTemplate ? $templates[edit.id!] : $showsCache[showId]?.slides?.[slideId]
     let item = slide?.items[itemIndex]
-    let itemText = getItemText(item)
+    let itemText = (item.type || "text") === "text" || isStage || isTemplate ? getItemText(item) : getSlideText(slide as any)
 
     let conditions = item?.conditions || clone(DEFAULT_CONDITIONS)
 
