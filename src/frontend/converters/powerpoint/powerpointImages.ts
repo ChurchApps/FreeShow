@@ -11,6 +11,7 @@ import { createCategory, setTempShows } from "../importHelpers"
 
 // PowerPoint (getrouw) import: one slide per PowerPoint slide, showing the rendered slide image,
 // with speaker notes (stage display) and embedded videos positioned on top of the image.
+// Click steps (appearing/disappearing elements) are child slides with their own image, videos start in the step of their click.
 export function convertPowerpointImages(files: { name?: string; content: PptImagesResult }[]) {
     // use selected category (or Presentation if no specific is selected)
     let categoryId = get(drawerTabsData).shows?.activeSubTab
@@ -39,43 +40,65 @@ function createShow(name: string, data: PptImagesResult, categoryId: string) {
     data.slides.forEach((slide) => {
         // hidden slides that LibreOffice did not export (older versions) are skipped,
         // exported hidden slides are added as disabled slides
-        if (!slide.image) return
+        const steps = slide.steps?.length ? slide.steps : slide.image ? [{ image: slide.image }] : []
+        if (!steps.length) return
 
-        const items: Item[] = []
-        items.push({ type: "media", src: slide.image, fit: "fill", style: getStyle(frame) })
+        // the first click step is the slide itself, the other steps (appearing/disappearing elements) are child slides
+        const parentId = uid()
+        const children: string[] = []
+        const childrenLayout: { [key: string]: SlideData } = {}
+        let parentLayout: SlideData = { id: parentId }
 
-        const layoutSlide: SlideData = { id: uid() }
-        slide.media.forEach((media) => {
-            if (!media.path) return
+        steps.forEach((step, stepIndex) => {
+            const slideId = stepIndex === 0 ? parentId : uid()
+            const items: Item[] = [{ type: "media", src: step.image, fit: "fill", style: getStyle(frame) }]
+            const layoutSlide: SlideData = { id: slideId }
 
-            if (media.type === "audio") {
-                const audioId = uid()
-                show.media[audioId] = { name: removeExtension(getFileName(media.path)), path: media.path, type: "audio" }
-                layoutSlide.audio = [...(layoutSlide.audio || []), audioId]
-                return
+            // video/audio only in the step they start playing (a click for videos that start on click)
+            slide.media.forEach((media) => {
+                if (!media.path || (media.step || 0) !== stepIndex) return
+
+                if (media.type === "audio") {
+                    const audioId = uid()
+                    show.media[audioId] = { name: removeExtension(getFileName(media.path)), path: media.path, type: "audio" }
+                    layoutSlide.audio = [...(layoutSlide.audio || []), audioId]
+                    return
+                }
+
+                // EMU position relative to the slide -> pixels inside the slide image frame
+                const position = {
+                    left: frame.left + media.position.left * frame.width,
+                    top: frame.top + media.position.top * frame.height,
+                    width: media.position.width * frame.width,
+                    height: media.position.height * frame.height
+                }
+                items.push({ type: "media", src: media.path, fit: "contain", loop: false, muted: false, style: getStyle(position) })
+            })
+
+            slides[slideId] = {
+                group: stepIndex === 0 ? slide.title || `${translateText("preview.slide")} ${slide.slideNumber}` : null,
+                color: null,
+                settings: {},
+                notes: slide.notes || "",
+                items
             }
 
-            // EMU position relative to the slide -> pixels inside the slide image frame
-            const position = {
-                left: frame.left + media.position.left * frame.width,
-                top: frame.top + media.position.top * frame.height,
-                width: media.position.width * frame.width,
-                height: media.position.height * frame.height
+            if (slide.hidden) layoutSlide.disabled = true
+
+            if (stepIndex === 0) {
+                parentLayout = layoutSlide
+            } else {
+                children.push(slideId)
+                const { id: _id, ...layoutData } = layoutSlide
+                childrenLayout[slideId] = layoutData
             }
-            items.push({ type: "media", src: media.path, fit: "contain", loop: false, muted: false, style: getStyle(position) })
         })
 
-        const slideId = layoutSlide.id
-        slides[slideId] = {
-            group: slide.title || `${translateText("preview.slide")} ${slide.slideNumber}`,
-            color: null,
-            settings: {},
-            notes: slide.notes || "",
-            items
+        if (children.length) {
+            slides[parentId].children = children
+            parentLayout.children = childrenLayout
         }
-
-        if (slide.hidden) layoutSlide.disabled = true
-        layoutSlides.push(layoutSlide)
+        layoutSlides.push(parentLayout)
     })
 
     show.slides = slides

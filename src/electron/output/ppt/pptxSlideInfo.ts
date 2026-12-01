@@ -3,10 +3,11 @@
 // NOTE: this module must not import "electron", so it can be tested in plain Node.
 
 import crypto from "crypto"
-import { XMLParser } from "fast-xml-parser"
 import fs from "fs"
 import path from "path"
 import yauzl from "yauzl"
+import { readSlideAnimation, type PptxSlideAnimation } from "./pptxAnimation"
+import { attr, childrenNamed, findDeep, findPath, kids, parseXml, tag, textContent, type XNode } from "./pptxXml"
 
 export type PptxMediaType = "video" | "audio"
 
@@ -20,6 +21,10 @@ export interface PptxSlideMedia {
     // shape position relative to the slide (0-1)
     position: { left: number; top: number; width: number; height: number }
     name?: string
+    // shape id (p:cNvPr id), used to link animation commands to the media
+    shapeId?: string
+    // click step (0-based) in which the media starts playing (0: automatically when the slide is shown)
+    step?: number
 }
 
 export interface PptxSlideInfo {
@@ -29,6 +34,8 @@ export interface PptxSlideInfo {
     title: string
     notes: string
     media: PptxSlideMedia[]
+    // click animation steps (only used while converting, not stored in the import manifest)
+    animation?: PptxSlideAnimation
 }
 
 export interface PptxInfo {
@@ -119,7 +126,13 @@ export async function readPptxInfo(filePath: string, mediaOutputFolder?: string)
                 }
             }
 
-            slides.push({ slideNumber: i + 1, part, hidden, title, notes, media })
+            // click steps (appear/disappear effects) & the step in which media starts
+            const animation = readSlideAnimation(sld)
+            media.forEach((item) => {
+                item.step = Math.min((item.shapeId && animation.mediaSteps[item.shapeId]) || 0, animation.stepCount - 1)
+            })
+
+            slides.push({ slideNumber: i + 1, part, hidden, title, notes, media, animation })
         }
 
         return { slideSize, slides }
@@ -233,8 +246,10 @@ function getSlideMedia(spTree: XNode | undefined, rels: Map<string, Relationship
             height: box.cy / slideSize.height
         }
 
-        const name = attr(findPath(kids(shape), "p:nvPicPr", "p:cNvPr"), "name")
-        media.push({ type, source: rel.target, external: rel.external, position, ...(name ? { name } : {}) })
+        const cNvPr = findPath(kids(shape), "p:nvPicPr", "p:cNvPr")
+        const name = attr(cNvPr, "name")
+        const shapeId = attr(cNvPr, "id")
+        media.push({ type, source: rel.target, external: rel.external, position, ...(name ? { name } : {}), ...(shapeId ? { shapeId } : {}) })
     })
 
     return media
@@ -313,87 +328,16 @@ async function readRels(readXml: (partName: string) => Promise<XNode[]>, part: s
     return rels
 }
 
-function resolvePartPath(fromPart: string, target: string) {
+export function resolvePartPath(fromPart: string, target: string) {
     if (target.startsWith("/")) return target.slice(1)
     return path.posix.normalize(path.posix.join(path.posix.dirname(fromPart), target))
 }
 
-/// // XML /////
-
-// fast-xml-parser "preserveOrder" output: [{ "tag": [children], ":@": { attributes } }, { "#text": "" }]
-type XNode = Record<string, any>
-
-const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: "",
-    preserveOrder: true,
-    allowBooleanAttributes: true,
-    ignoreDeclaration: true,
-    trimValues: false,
-    parseTagValue: false,
-    parseAttributeValue: false
-})
-
-function parseXml(xml: string): XNode[] {
-    try {
-        return parser.parse(xml)
-    } catch (err) {
-        console.error("Could not parse PowerPoint XML", err)
-        return []
-    }
-}
-
-function tag(node: XNode | undefined) {
-    if (!node) return ""
-    return Object.keys(node).find((key) => key !== ":@") || ""
-}
-
-function kids(node: XNode | undefined): XNode[] {
-    const name = tag(node)
-    const value = name ? node![name] : null
-    return Array.isArray(value) ? value : []
-}
-
-function attr(node: XNode | undefined, name: string): string {
-    return node?.[":@"]?.[name] ?? ""
-}
-
-function childrenNamed(nodes: XNode[], name: string) {
-    return nodes.filter((node) => tag(node) === name)
-}
-
-function findPath(nodes: XNode[], ...names: string[]): XNode | undefined {
-    let current: XNode | undefined
-    let list = nodes
-    for (const name of names) {
-        current = list.find((node) => tag(node) === name)
-        if (!current) return undefined
-        list = kids(current)
-    }
-    return current
-}
-
-function findDeep(nodes: XNode[], name: string): XNode | undefined {
-    for (const node of nodes) {
-        if (tag(node) === name) return node
-        const found = findDeep(kids(node), name)
-        if (found) return found
-    }
-    return undefined
-}
-
-function textContent(node: XNode | undefined): string {
-    if (!node) return ""
-    return kids(node)
-        .map((child) => (child["#text"] !== undefined ? String(child["#text"]) : textContent(child)))
-        .join("")
-}
-
 /// // ZIP /////
 
-type OpenedZip = { file: yauzl.ZipFile; entries: Map<string, yauzl.Entry> }
+export type OpenedZip = { file: yauzl.ZipFile; entries: Map<string, yauzl.Entry> }
 
-function openZip(filePath: string): Promise<OpenedZip> {
+export function openZip(filePath: string): Promise<OpenedZip> {
     return new Promise((resolve, reject) => {
         yauzl.open(filePath, { lazyEntries: true, autoClose: false }, (err, zipfile) => {
             if (err || !zipfile) return reject(err || new Error("Invalid or unsupported zip format"))
@@ -410,7 +354,7 @@ function openZip(filePath: string): Promise<OpenedZip> {
     })
 }
 
-function readEntry(zipfile: yauzl.ZipFile, entry: yauzl.Entry): Promise<Buffer> {
+export function readEntry(zipfile: yauzl.ZipFile, entry: yauzl.Entry): Promise<Buffer> {
     return new Promise((resolve, reject) => {
         zipfile.openReadStream(entry, (err, stream) => {
             if (err || !stream) return reject(err || new Error("Could not read zip entry"))
@@ -423,7 +367,7 @@ function readEntry(zipfile: yauzl.ZipFile, entry: yauzl.Entry): Promise<Buffer> 
 }
 
 // stream to disk (videos can be large)
-function extractEntry(zipfile: yauzl.ZipFile, entry: yauzl.Entry, outputPath: string): Promise<void> {
+export function extractEntry(zipfile: yauzl.ZipFile, entry: yauzl.Entry, outputPath: string): Promise<void> {
     return new Promise((resolve, reject) => {
         zipfile.openReadStream(entry, (err, stream) => {
             if (err || !stream) return reject(err || new Error("Could not read zip entry"))

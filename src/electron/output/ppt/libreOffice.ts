@@ -35,7 +35,15 @@ export function getLibreOfficePdfOutputPath(inputPath: string, outputFolder: str
     return path.join(outputFolder, `${path.basename(inputPath, path.extname(inputPath))}.pdf`)
 }
 
-export async function convertWithLibreOffice(inputPath: string, outputPath: string, outputFolder: string, options: LibreOfficeOptions = {}): Promise<boolean> {
+export type LibreOfficeResult = {
+    ok: boolean
+    // soffice could not be started (not installed / not found)
+    notFound?: boolean
+    // reason when the conversion failed (stderr or error message)
+    message?: string
+}
+
+export async function runLibreOffice(inputPath: string, outputPath: string, outputFolder: string, options: LibreOfficeOptions = {}): Promise<LibreOfficeResult> {
     try {
         const sofficePath = getSofficePath()
 
@@ -45,9 +53,16 @@ export async function convertWithLibreOffice(inputPath: string, outputPath: stri
         const args = ["--headless", "--norestore", "--convert-to", filter, "--outdir", outputFolder, inputPath]
         if (options.userProfileFolder) args.unshift(`-env:UserInstallation=${pathToFileURL(options.userProfileFolder).href}`)
 
-        await execFileAsync(sofficePath, args, { timeout: options.timeout || 120000 })
-        return fs.existsSync(outputPath)
-    } catch (err) {
-        return false
+        const { stderr } = await execFileAsync(sofficePath, args, { timeout: options.timeout || 120000 })
+        if (fs.existsSync(outputPath)) return { ok: true }
+        return { ok: false, message: String(stderr || "").trim() || "LibreOffice did not create a PDF file" }
+    } catch (err: any) {
+        if (err?.code === "ENOENT") return { ok: false, notFound: true, message: "LibreOffice (soffice) was not found" }
+        if (err?.killed) return { ok: false, message: "LibreOffice took too long to convert the file" }
+        return { ok: false, message: String(err?.stderr || err?.message || err).trim() }
     }
+}
+
+export async function convertWithLibreOffice(inputPath: string, outputPath: string, outputFolder: string, options: LibreOfficeOptions = {}): Promise<boolean> {
+    return (await runLibreOffice(inputPath, outputPath, outputFolder, options)).ok
 }

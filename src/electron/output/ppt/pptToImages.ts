@@ -40,11 +40,14 @@ export async function pptToImages(data: { resolution?: { width: number; height: 
         if ("error" in result) {
             sendProgress(0, "error", result.message || `PowerPoint import failed: ${result.error}`)
 
-            if (result.error === "convert_failed") {
+            if (result.error === "libreoffice_missing") {
                 sendToMain(ToMain.ALERT, isWindows ? "LibreOffice is not installed or not found in default location.<br>Upon LibreOffice installation, it's recommended to enable the 'Add to PATH' option." : "LibreOffice is not installed or not found")
                 setTimeout(() => openURL(LIBREOFFICE_DOWNLOAD_URL), 500)
                 return
             }
+
+            // LibreOffice was found, but it could not convert this file
+            if (result.error === "convert_failed") sendToMain(ToMain.ALERT, `LibreOffice could not convert "${name}".${result.message ? `<br><br>${escapeHtml(result.message.slice(0, 500))}` : ""}`)
             continue
         }
 
@@ -54,6 +57,10 @@ export async function pptToImages(data: { resolution?: { width: number; height: 
 
     if (!results.length) return
     sendToMain(ToMain.IMPORT2, { channel: "powerpoint_images", data: results.map((result) => ({ name: result.name, content: result })) })
+}
+
+function escapeHtml(text: string) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 // the frontend can pass an aspect ratio (e.g. 16:9) instead of pixels: slides are 1920 px wide
