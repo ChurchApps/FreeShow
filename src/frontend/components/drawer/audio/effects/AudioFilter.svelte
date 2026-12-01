@@ -2,177 +2,169 @@
     import { onDestroy, onMount } from "svelte"
     import { subscribeEffect } from "../../../../audio/effects/audioEffectsHelpers"
     import { GAIN_FILTER_TYPES, updateFilterConfig, type FilterConfig, type FilterType } from "../../../../audio/effects/audioFilter"
-    import InputRow from "../../../input/InputRow.svelte"
-    import MaterialDropdown from "../../../inputs/MaterialDropdown.svelte"
-    import MaterialNumberInput from "../../../inputs/MaterialNumberInput.svelte"
 
     export let effectId: string = ""
     export let channelId: string = ""
 
-    let config: FilterConfig = {
-        enabled: false,
-        type: "lowpass",
-        frequency: 1000,
-        q: 1.0,
-        gain: 0
-    }
-
+    let config: FilterConfig = { enabled: false, type: "lowpass", frequency: 1000, q: 1.0, gain: 0 }
     let unsubscribe: (() => void) | null = null
 
     onMount(() => {
-        unsubscribe = subscribeEffect(
-            "filter",
-            (c: FilterConfig) => {
-                config = { ...c }
-            },
-            channelId,
-            effectId
-        )
+        unsubscribe = subscribeEffect("filter", (c: FilterConfig) => (config = { ...c }), channelId, effectId)
     })
 
     onDestroy(() => {
         unsubscribe?.()
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
     })
 
-    function handleTypeChange(e: any) {
-        updateFilterConfig({ type: e.detail as FilterType }, channelId, effectId)
-    }
-
-    function handleChange(key: keyof FilterConfig, raw: number) {
-        updateFilterConfig({ [key]: raw }, channelId, effectId)
-    }
-
-    // ---- filter type options ----
-    const filterTypeOptions = [
-        { label: "Low Pass", value: "lowpass" },
-        { label: "High Pass", value: "highpass" },
-        { label: "Band Pass", value: "bandpass" },
-        { label: "Notch", value: "notch" },
-        { label: "Peaking", value: "peaking" },
-        { label: "Low Shelf", value: "lowshelf" },
-        { label: "High Shelf", value: "highshelf" }
+    const filterTypes: { short: string; value: FilterType }[] = [
+        { short: "LP", value: "lowpass" },
+        { short: "HP", value: "highpass" },
+        { short: "BP", value: "bandpass" },
+        { short: "Notch", value: "notch" },
+        { short: "Peak", value: "peaking" },
+        { short: "L-Shelf", value: "lowshelf" },
+        { short: "H-Shelf", value: "highshelf" }
     ]
 
     $: showGain = GAIN_FILTER_TYPES.includes(config.type)
 
-    // ---- frequency response visualisation ----
-
     let canvasW = 300
-    const canvasH = 100
+    const canvasH = 150
     const F_MIN = 20
     const F_MAX = 20000
     const DB_MIN = -24
     const DB_MAX = 24
+    let svgWrapEl: HTMLElement | null = null
+    let isDragging = false
 
-    function freqToX(f: number, w: number): number {
-        const safeW = w || 300
-        const safeF = Math.max(F_MIN, Math.min(F_MAX, f || F_MIN))
-        return (Math.log10(safeF / F_MIN) / Math.log10(F_MAX / F_MIN)) * safeW
-    }
+    const freqToX = (f: number, w: number) => (Math.log10(Math.max(F_MIN, Math.min(F_MAX, f || F_MIN)) / F_MIN) / Math.log10(F_MAX / F_MIN)) * (w || 300)
+    const xToFreq = (x: number, w: number) => Math.round(F_MIN * Math.pow(F_MAX / F_MIN, Math.max(0, Math.min(1, x / (w || 300)))))
+    const dbToY = (db: number) => canvasH - ((Math.max(DB_MIN, Math.min(DB_MAX, isNaN(db) ? 0 : db)) - DB_MIN) / (DB_MAX - DB_MIN)) * canvasH
+    const yToDb = (y: number) => Math.round((DB_MIN + Math.max(0, Math.min(1, (canvasH - y) / canvasH)) * (DB_MAX - DB_MIN)) * 2) / 2
+    const qToY = (q: number) => canvasH - (0.12 + (Math.log(Math.max(0.1, Math.min(30, q)) / 0.1) / Math.log(300)) * 0.76) * canvasH
+    const yToQ = (y: number) => Math.round(0.1 * Math.pow(300, Math.max(0, Math.min(1, ((canvasH - y) / canvasH - 0.12) / 0.76))) * 10) / 10
 
-    function dbToY(db: number): number {
-        const safeDb = isNaN(db) ? 0 : Math.max(DB_MIN, Math.min(DB_MAX, db))
-        return canvasH - ((safeDb - DB_MIN) / (DB_MAX - DB_MIN)) * canvasH
-    }
-
-    /** Compute approximate frequency response for a biquad filter using an OfflineAudioContext */
     function buildResponsePath(type: FilterType, frequency: number, q: number, gain: number, w: number): string {
         const safeW = w || 300
         try {
             const ac = new OfflineAudioContext(1, 128, 48000)
             const node = ac.createBiquadFilter()
             node.type = type || "lowpass"
-            node.frequency.value = Math.max(20, Math.min(20000, frequency || 1000))
+            node.frequency.value = Math.max(F_MIN, Math.min(F_MAX, frequency || 1000))
             node.Q.value = Math.max(0.0001, q || 1.0)
             node.gain.value = isNaN(gain) ? 0 : gain
 
-            const N = 200
+            const N = 160
             const freqs = new Float32Array(N)
-            for (let i = 0; i < N; i++) {
-                freqs[i] = F_MIN * Math.pow(F_MAX / F_MIN, i / (N - 1))
-            }
-            const magResp = new Float32Array(N)
-            const phaseResp = new Float32Array(N)
-            node.getFrequencyResponse(freqs, magResp, phaseResp)
+            for (let i = 0; i < N; i++) freqs[i] = F_MIN * Math.pow(F_MAX / F_MIN, i / (N - 1))
+            const mag = new Float32Array(N)
+            node.getFrequencyResponse(freqs, mag, new Float32Array(N))
 
-            const path = Array.from(magResp)
-                .map((mag, i) => {
-                    const safeMag = isNaN(mag) || mag <= 0 ? 0.00001 : mag
-                    const db = 20 * Math.log10(safeMag)
-                    const x = (i / (N - 1)) * safeW
-                    const y = dbToY(db)
-                    if (isNaN(x) || isNaN(y)) return null
-                    return `${i === 0 ? "M" : "L"} ${x.toFixed(1)},${y.toFixed(1)}`
-                })
-                .filter(Boolean)
+            return Array.from(mag)
+                .map((m, i) => `${i === 0 ? "M" : "L"} ${((i / (N - 1)) * safeW).toFixed(1)},${dbToY(20 * Math.log10(Math.max(0.00001, m || 0.00001))).toFixed(1)}`)
                 .join(" ")
-
-            return path || `M 0,${canvasH / 2} L ${safeW},${canvasH / 2}`
         } catch {
             return `M 0,${canvasH / 2} L ${safeW},${canvasH / 2}`
         }
     }
 
+    function handleMouseDown(e: MouseEvent) {
+        if (e.button === 1) {
+            e.preventDefault()
+            updateFilterConfig({ frequency: 1000, q: 1.0, gain: 0 }, channelId, effectId)
+            return
+        }
+        if (e.button !== 0) return
+        e.preventDefault()
+        isDragging = true
+        updateFromPointer(e)
+        document.addEventListener("mousemove", handleMouseMove)
+        document.addEventListener("mouseup", handleMouseUp)
+    }
+
+    function handleMouseMove(e: MouseEvent) {
+        if (isDragging) updateFromPointer(e)
+    }
+
+    function handleMouseUp() {
+        isDragging = false
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
+    }
+
+    function updateFromPointer(e: MouseEvent) {
+        if (!svgWrapEl) return
+        const rect = svgWrapEl.getBoundingClientRect()
+        const freq = xToFreq(e.clientX - rect.left, canvasW)
+        const y = e.clientY - rect.top
+        updateFilterConfig(showGain ? { frequency: freq, gain: yToDb(y) } : { frequency: freq, q: yToQ(y) }, channelId, effectId)
+    }
+
+    function handleWheel(e: WheelEvent) {
+        e.preventDefault()
+        updateFilterConfig({ q: Math.max(0.1, Math.min(30, +(config.q + (e.deltaY < 0 ? 0.25 : -0.25)).toFixed(1))) }, channelId, effectId)
+    }
+
     $: responsePath = buildResponsePath(config.type, config.frequency, config.q, config.gain, canvasW)
-    $: freqX = freqToX(config.frequency, canvasW)
     $: zeroY = dbToY(0)
-    $: freqDisplay = config.frequency >= 1000 ? `${(config.frequency / 1000).toFixed(1)}kHz` : `${Math.round(config.frequency)}Hz`
+    $: fillPath = `${responsePath} L ${canvasW},${zeroY} L 0,${zeroY} Z`
+    $: freqX = freqToX(config.frequency, canvasW)
+    $: handleY = showGain ? dbToY(config.gain) : qToY(config.q)
+    $: freqText = config.frequency >= 1000 ? `${(config.frequency / 1000).toFixed(1)}kHz` : `${Math.round(config.frequency)}Hz`
 </script>
 
 <div class="filter-container" style="--accent: #ad8652;">
-    <!-- Frequency response visualisation -->
-    <div class="viz-wrap">
-        <div class="viz-svg-wrap" bind:clientWidth={canvasW}>
+    <div class="viz-wrap" class:dragging={isDragging}>
+        <div
+            class="viz-svg-wrap"
+            bind:this={svgWrapEl}
+            bind:clientWidth={canvasW}
+            on:mousedown={handleMouseDown}
+            on:wheel={handleWheel}
+            role="presentation"
+            title="Drag for frequency & {showGain ? 'gain' : 'Q'} • Scroll for Q • Middle-click to reset"
+        >
             <svg width={canvasW} height={canvasH} class="viz-svg">
-                <!-- dB grid lines -->
                 {#each [-24, -12, 0, 12, 24] as db}
                     <line x1="0" y1={dbToY(db)} x2={canvasW} y2={dbToY(db)} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.2" />
-                    <text x="3" y={dbToY(db) - 2} fill="var(--text)" font-size="8" opacity="0.4">{db}dB</text>
                 {/each}
-
-                <!-- Frequency grid -->
                 {#each [100, 1000, 10000] as f}
                     <line x1={freqToX(f, canvasW)} y1="0" x2={freqToX(f, canvasW)} y2={canvasH} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.2" />
                     <text x={freqToX(f, canvasW) + 2} y={canvasH - 3} fill="var(--text)" font-size="8" opacity="0.35">{f >= 1000 ? `${f / 1000}k` : f}</text>
                 {/each}
 
-                <!-- Zero-dB line -->
-                <line x1="0" y1={zeroY} x2={canvasW} y2={zeroY} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.4" stroke-dasharray="4,4" />
+                <line x1="0" y1={zeroY} x2={canvasW} y2={zeroY} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.45" stroke-dasharray="4,4" />
+                <path d={fillPath} fill="var(--accent)" opacity="0.14" />
+                <path d={responsePath} fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.95" />
 
-                <!-- Response curve -->
-                <path d={responsePath} fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.9" />
+                <line x1={freqX} y1="0" x2={freqX} y2={canvasH} stroke="var(--accent)" stroke-width="1" opacity="0.45" stroke-dasharray="3,3" />
+                <text x={Math.min(canvasW - 95, freqX + 6)} y="12" fill="var(--accent)" font-size="9" opacity="0.9">
+                    {freqText} • Q:{config.q.toFixed(1)}{showGain ? ` • ${config.gain > 0 ? "+" : ""}${config.gain}dB` : ""}
+                </text>
 
-                <!-- Frequency marker -->
-                <line x1={freqX} y1="0" x2={freqX} y2={canvasH} stroke="var(--accent)" stroke-width="1" opacity="0.5" stroke-dasharray="3,3" />
-                <text x={freqX + 3} y="12" fill="var(--accent)" font-size="9" opacity="0.9">{freqDisplay}</text>
+                <circle cx={freqX} cy={handleY} r={isDragging ? 11 : 9} fill="var(--accent)" opacity="0.22" />
+                <circle cx={freqX} cy={handleY} r="5" fill="var(--primary-darker)" stroke="var(--accent)" stroke-width="2" />
             </svg>
         </div>
     </div>
 
-    <div style="height: 8px;" />
-
-    <InputRow>
-        <MaterialDropdown label="audio.filter_type" value={config.type} options={filterTypeOptions} on:change={handleTypeChange} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.frequency" value={config.frequency} min={20} max={20000} step={1} maxDecimals={0} showSlider sliderValues={{ min: 20, max: 20000, step: 1 }} on:change={(e) => handleChange("frequency", e.detail)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.q_factor" value={config.q} min={0.1} max={30} step={0.1} maxDecimals={1} showSlider sliderValues={{ min: 0.1, max: 30, step: 0.1 }} on:change={(e) => handleChange("q", e.detail)} />
-    </InputRow>
-
-    {#if showGain}
-        <InputRow>
-            <MaterialNumberInput label="audio.gain" value={config.gain} min={-24} max={24} step={0.5} maxDecimals={1} showSlider sliderValues={{ min: -24, max: 24, step: 0.5 }} on:change={(e) => handleChange("gain", e.detail)} />
-        </InputRow>
-    {/if}
+    <div class="mode-bar">
+        {#each filterTypes as opt}
+            <button type="button" class="mode-btn" class:active={config.type === opt.value} on:click={() => updateFilterConfig({ type: opt.value }, channelId, effectId)}>
+                {opt.short}
+            </button>
+        {/each}
+    </div>
 </div>
 
 <style>
     .filter-container {
-        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         user-select: none;
     }
 
@@ -181,15 +173,56 @@
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
         overflow: hidden;
-        transition: opacity 0.2s ease;
         font-family: monospace;
     }
 
     .viz-svg-wrap {
         width: 100%;
+        cursor: crosshair;
+    }
+
+    .viz-wrap.dragging .viz-svg-wrap {
+        cursor: grabbing;
     }
 
     .viz-svg {
         display: block;
+    }
+
+    .mode-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        background: var(--primary-darker);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        padding: 4px;
+    }
+
+    .mode-btn {
+        flex: 1;
+        min-width: 42px;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        color: var(--text);
+        opacity: 0.6;
+        font-family: monospace;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 6px;
+        cursor: pointer;
+    }
+
+    .mode-btn:hover {
+        opacity: 0.9;
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .mode-btn.active {
+        opacity: 1;
+        color: var(--accent);
+        background: rgba(173, 134, 82, 0.16);
+        border-color: var(--accent);
     }
 </style>
