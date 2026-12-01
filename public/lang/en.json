@@ -257,6 +257,7 @@
         "equalizer": "Equalizer",
         "gate": "Gate",
         "compressor": "Compressor",
+        "de_esser": "De-Esser",
         "limiter": "Limiter",
         "reverb": "Reverb",
         "delay": "Delay",

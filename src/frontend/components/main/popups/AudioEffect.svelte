@@ -3,6 +3,7 @@
     import type { EffectType } from "../../../audio/effects/audioEffectsHelpers"
     import { activeAudioEffects, popupData } from "../../../stores"
     import AudioCompressor from "../../drawer/audio/effects/AudioCompressor.svelte"
+    import AudioDeEsser from "../../drawer/audio/effects/AudioDeEsser.svelte"
     import AudioDelay from "../../drawer/audio/effects/AudioDelay.svelte"
     import AudioEffectPresets from "../../drawer/audio/effects/AudioEffectPresets.svelte"
     import AudioEqualizer from "../../drawer/audio/effects/AudioEqualizer.svelte"
@@ -18,6 +19,7 @@
         filter: AudioFilter,
         noiseGate: AudioNoiseGate,
         compressor: AudioCompressor,
+        deEsser: AudioDeEsser,
         reverb: AudioReverb,
         delay: AudioDelay,
         limiter: AudioLimiter,

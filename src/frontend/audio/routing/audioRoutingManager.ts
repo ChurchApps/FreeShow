@@ -5,6 +5,7 @@ import { audioChannelsData, audioEffects, audioRouting, outputs } from "../../st
 import { AudioAnalyser } from "../audioAnalyser"
 import { AudioSidechain } from "../audioSidechain"
 import { AudioCompressor } from "../effects/audioCompressor"
+import { AudioDeEsser } from "../effects/audioDeEsser"
 import { AudioDelay } from "../effects/audioDelay"
 import { AudioEqualizer } from "../effects/audioEqualizer"
 import { AudioFilter } from "../effects/audioFilter"
@@ -51,6 +52,7 @@ const EFFECT_CLASSES: Record<string, any> = {
     filter: AudioFilter,
     noiseGate: AudioNoiseGate,
     compressor: AudioCompressor,
+    deEsser: AudioDeEsser,
     reverb: AudioReverb,
     delay: AudioDelay,
     limiter: AudioLimiter,

@@ -6,7 +6,7 @@ import { uid } from "uid"
 import { clone } from "../../components/helpers/array"
 import { activeAudioEffects, audioEffects, type AudioEffectInstance, type AudioEffectsConfig } from "../../stores"
 
-export const ALL_EFFECT_KEYS = ["equalizer", "filter", "noiseGate", "compressor", "limiter", "reverb", "delay", "stereoShaper"] as const
+export const ALL_EFFECT_KEYS = ["equalizer", "filter", "noiseGate", "compressor", "deEsser", "limiter", "reverb", "delay", "stereoShaper"] as const
 export type EffectType = (typeof ALL_EFFECT_KEYS)[number]
 export type EffectKey = EffectType
 
@@ -24,6 +24,7 @@ export const EFFECTS_LIST: EffectMetaItem[] = [
     { id: "filter", label: "audio.filter", description: "Lowpass, Highpass & Notch filters", color: "#52ad7a" },
     { id: "noiseGate", label: "audio.gate", description: "Mute noise below threshold", color: "#ad9a52" },
     { id: "compressor", label: "audio.compressor", description: "Dynamic range compression", color: "#ad6852" },
+    { id: "deEsser", label: "audio.de_esser", description: "Reduce harsh vocal sibilance", color: "#ad528a" },
     { id: "reverb", label: "audio.reverb", description: "Room & hall reverberation", color: "#9152ad" },
     { id: "delay", label: "audio.delay", description: "Echo & time delay", color: "#5273ad" },
     { id: "limiter", label: "audio.limiter", description: "Peak & clipping limiter", color: "#ad5252" },
@@ -45,6 +46,7 @@ export const DEFAULT_EFFECT_CONFIGS: Record<EffectType, any> = {
     filter: { enabled: true, type: "lowpass", frequency: 1000, q: 1.0, gain: 0 },
     noiseGate: { enabled: true, threshold: -40, hysteresis: -6, attack: 0.005, hold: 0.05, release: 0.1 },
     compressor: { enabled: true, threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25 },
+    deEsser: { enabled: true, frequency: 6000, threshold: -24, ratio: 6 },
     reverb: { enabled: true, roomSize: 0.7, dampening: 0.3, wet: 0.3, width: 1.0 },
     delay: { enabled: true, delayTime: 0.35, feedback: 0.35, wet: 0.4 },
     limiter: { enabled: true, ceiling: -3, release: 0.05 },
