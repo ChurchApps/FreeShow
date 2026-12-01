@@ -18,8 +18,6 @@
             <ScriptureTabs />
         {:else if id === "calendar"}
             <CalendarTabs />
-        {:else if id === "functions"}
-            <FunctionsTabs />
         {:else}
             <DropArea id="navigation" selectChildren>
                 {#if id === "shows"}
@@ -32,6 +30,8 @@
                     <OverlaysTabs />
                 {:else if id === "templates"}
                     <TemplatesTabs />
+                {:else if id === "functions"}
+                    <FunctionsTabs />
                 {/if}
             </DropArea>
         {/if}
