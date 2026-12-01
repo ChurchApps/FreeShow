@@ -24,7 +24,8 @@ export async function detectBibleVersion(textChunk: string, isCancelled?: () => 
 
     // Pre-calculate chunk metrics for normalized search
     const normalizedChunk = normalizeAlphaNum(textChunk)
-    const activeBibleId = get(drawerTabsData)?.scripture?.activeSubTab
+    const activeSubTab = get(drawerTabsData)?.scripture?.activeSubTab
+    const activeBibleId = (activeSubTab && get(scriptures)[activeSubTab]?.collection?.versions?.[0]) || activeSubTab
 
     // 2. Evaluate candidates against input chunk
     for (const candidate of candidates) {

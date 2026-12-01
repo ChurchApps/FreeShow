@@ -74,11 +74,18 @@ export class AiManager {
 
     private static scriptureAlerted: boolean = false
     private static async globalBibleDetection(textChunk: string, isCancelled?: () => boolean) {
-        const activeBibleId = get(drawerTabsData)?.scripture?.activeSubTab
+        let activeBibleId = get(drawerTabsData)?.scripture?.activeSubTab
         if (!activeBibleId) return null
 
-        const scriptureData = get(scriptures)[activeBibleId]
-        if (scriptureData?.api) {
+        let scriptureData = get(scriptures)[activeBibleId]
+        // if it's a collection, use the first version only for detection
+        if (scriptureData?.collection?.versions?.length) {
+            activeBibleId = scriptureData.collection.versions[0]
+            scriptureData = get(scriptures)[activeBibleId]
+        }
+        if (!scriptureData || scriptureData.collection) return null
+
+        if (scriptureData.api) {
             if (!this.scriptureAlerted) newToast("Please use a local Bible instead of an API Bible for the auto detection!")
             this.scriptureAlerted = true
             return null
