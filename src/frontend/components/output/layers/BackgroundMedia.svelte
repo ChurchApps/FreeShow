@@ -35,7 +35,7 @@
     $: layerable = $mediaLayersEnabled && !mirror && !!outputId && fadeOnly && !animationStyle && !$outputs[outputId]?.transparent
 
     let mediaStyle: MediaStyle = {}
-    $: if (data && currentStyle) mediaStyle = getMediaStyle({ ...$media[id], ...data }, currentStyle)
+    $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
 </script>
 
 <OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} on:outrostart={() => (fadingOut = true)}>
