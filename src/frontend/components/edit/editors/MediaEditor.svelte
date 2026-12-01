@@ -77,6 +77,10 @@
             <MaterialButton title="media._loop" disabled>
                 <Icon id="loop" size={1.2} />
             </MaterialButton>
+
+            <MaterialButton title="actions.muted" disabled>
+                <Icon id="muted" size={1.2} white />
+            </MaterialButton>
         </FloatingInputs>
     {/if}
 </div>

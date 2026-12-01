@@ -189,7 +189,9 @@
             <Icon id={"stop"} white={paused} size={1.2} />
         </MaterialButton>
 
-        <div style="display: flex;align-items: center;gap: 10px;flex: 1;margin: 0 10px;font-size: 1.1em;">
+        <div class="divider" />
+
+        <div style="display: flex;align-items: center;gap: 10px;flex: 1;margin: 0 15px;font-size: 1em;">
             {#if sliderValue !== null}
                 <span>
                     {joinTime(secondsToTime(sliderValue))}
@@ -212,6 +214,8 @@
         </div>
 
         {#if !isMic}
+            <div class="divider" />
+
             <MaterialButton
                 title="media.back10"
                 on:click={() => {
@@ -227,21 +231,6 @@
                 }}
             >
                 <Icon id="forward_10" white size={1.3} />
-            </MaterialButton>
-
-            <MaterialButton
-                title={"media._loop" + ($media[path]?.loop ? ": settings.enabled" : "")}
-                on:click={() => {
-                    let loop = !$media[path]?.loop
-                    media.update((a) => {
-                        if (!a[path]) a[path] = {}
-                        a[path].loop = loop
-
-                        return a
-                    })
-                }}
-            >
-                <Icon id="loop" white={!$media[path]?.loop} size={1.2} />
             </MaterialButton>
         {/if}
 
@@ -265,22 +254,24 @@
 
         display: flex;
         width: 100%;
-        /* height: fit-content; */
-        /* gap: 10px; */
+        height: var(--size);
         align-items: center;
 
-        background-color: var(--primary-darker);
+        background-color: rgba(25, 25, 35, 0.85);
+        backdrop-filter: blur(3px);
+        box-shadow: 1px 1px 6px rgb(0 0 0 / 0.4);
         z-index: 1;
 
         border: 1px solid var(--primary-lighter);
-        border-radius: 10px;
-        margin: 10px;
-        min-height: var(--size);
+        border-radius: var(--size);
+        margin: 12px;
         overflow: hidden;
+    }
 
-        /* position: absolute;
-    bottom: 0;
-    width: 100%; */
+    .buttons .divider {
+        height: 100%;
+        width: 1px;
+        background-color: var(--primary-lighter);
     }
 
     .buttons :global(button) {

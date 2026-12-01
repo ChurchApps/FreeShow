@@ -106,7 +106,8 @@ export const audioSections: { [key: string]: EditBoxSection } = {
             { id: "pitch", type: "number", value: 0, values: { label: "media.pitch", min: -12, max: 12, step: 1, defaultValue: 0, showSlider: true, sliderValues: { min: -12, max: 12, step: 1 } } },
             { id: "tempo", type: "number", value: 1, values: { label: "audio.tempo", min: 0.5, max: 10, step: 0.1, defaultValue: 1, showSlider: true, sliderValues: { min: 0.5, max: 5, step: 0.05 } } },
             { id: "fromTime", type: "number", value: 0, values: { label: "inputs.start", max: 100000, showSlider: true } },
-            { id: "toTime", type: "number", value: 0, values: { label: "inputs.end", max: 100000, showSlider: true } }
+            { id: "toTime", type: "number", value: 0, values: { label: "inputs.end", max: 100000, showSlider: true } },
+            { id: "loop", type: "checkbox", value: false, values: { label: "media._loop" } }
         ])
     }
 }
