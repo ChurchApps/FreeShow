@@ -114,11 +114,13 @@ body[data-resizing] * {
 }
 
 /* selection */
-::selection {
+::selection,
+::highlight(selection) {
     background-color: var(--secondary-opacity);
 }
 
-body.unfocused ::selection {
+body.unfocused ::selection,
+body.unfocused ::highlight(selection) {
     background-color: rgb(128 128 128 / 0.4);
 }
 

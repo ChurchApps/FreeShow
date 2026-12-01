@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Item } from "../../../../types/Show"
+    import type { Item, Slide } from "../../../../types/Show"
     import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, showsCache, templates, variables } from "../../../stores"
     import { startResizing } from "../../../utils/cursor"
     import { translateText } from "../../../utils/language"
@@ -20,6 +20,7 @@
     import EditboxPlain from "./EditboxPlain.svelte"
 
     export let item: Item | null
+    export let slide: Slide | null = null // only for condition
     export let filter = ""
     export let backdropFilter = ""
     export let ref: {
@@ -270,7 +271,7 @@
     on:dblclick={dblclick}
 >
     {#if !plain}
-        <EditboxPlain {item} {index} {ratio} hideMovebox={cropActive} />
+        <EditboxPlain {item} {slide} {index} {ratio} hideMovebox={cropActive} />
     {/if}
     {#if item?.lines && !noTextMode}
         <EditboxLines {item} {ref} {index} {editIndex} {plain} {chordsMode} {chordsAction} {isLocked} />

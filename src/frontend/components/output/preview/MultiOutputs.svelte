@@ -189,6 +189,7 @@
     $: liveStats = isLive ? $streamStats[fullscreenId] : null
 
     $: isRec = !!$activeRecording?.outputs?.[fullscreenId]
+    $: recStarting = isRec && $rtmpStatus[fullscreenId]?.recording?.state !== "live"
     $: recStartedAt = $activeRecording?.outputs?.[fullscreenId]?.startedAt || $activeRecording?.startedAt || 0
 </script>
 
@@ -224,10 +225,10 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
                 {/if}
 
                 {#if isRec}
-                    <div class="stat-badge" style="background-color: #b60707;">
+                    <div class="stat-badge" style="background-color: {recStarting ? '#ab8000' : '#b60707'};">
                         <span class="stat-dot pulse"></span>
                         <span>REC</span>
-                        {#if recStartedAt}
+                        {#if recStartedAt && !recStarting}
                             <span class="stat-time">{formatDuration(now - recStartedAt)}</span>
                         {/if}
                     </div>
@@ -283,7 +284,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
                         {/if}
 
                         {#if $activeRecording?.outputs?.[output.id]}
-                            <div class="badge rec" style="background-color: #b60707;">
+                            <div class="badge rec" style="background-color: {$rtmpStatus[output.id]?.recording?.state !== 'live' ? '#ab8000' : '#b60707'};">
                                 <MaterialButton style="padding: 2px 4px;min-height: 0;gap: 4px;" on:click={() => stopMediaRecorder(output.id)} title="actions.stop_recording">
                                     <Icon id="record" size={0.7} white />
                                     REC

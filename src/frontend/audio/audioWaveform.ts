@@ -13,29 +13,31 @@ type WaveformSettings = {
 
 const cachedWaveformData: Map<string, Float32Array> = new Map()
 
-export async function createWaveform(container: HTMLElement, path: string, settings: WaveformSettings = {}) {
+export async function createWaveform(container: HTMLElement, path: string, settings: WaveformSettings = {}): Promise<boolean> {
     if (!path) {
         container.innerHTML = ""
-        return
+        return false
     }
 
     if (cachedWaveformData.has(path)) {
         renderWaveform(container, cachedWaveformData.get(path)!, settings)
-        return
+        return true
     }
 
     try {
         const rawData = await loadWaveformData(path)
         if (!rawData) {
             container.innerHTML = ""
-            return
+            return false
         }
 
         cachedWaveformData.set(path, rawData)
         renderWaveform(container, rawData, settings)
+        return true
     } catch (error) {
         console.warn("Failed to create waveform", path, error)
         container.innerHTML = ""
+        return false
     }
 }
 

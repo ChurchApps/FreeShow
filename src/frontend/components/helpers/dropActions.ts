@@ -1,6 +1,6 @@
 /* eslint no-shadow: 0 */
 
-import { get } from "svelte/store"
+import { get, type Writable } from "svelte/store"
 import { uid } from "uid"
 import type { History } from "../../../types/History"
 import { Main } from "../../../types/IPC/Main"
@@ -8,7 +8,7 @@ import type { DropData, Selected } from "../../../types/Main"
 import type { Item, Slide, SlideAction } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
 import { changeLayout, changeSlideGroups } from "../../show/slides"
-import { activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers } from "../../stores"
+import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
 import { newToast } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
 import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
@@ -464,6 +464,25 @@ export const dropActions = {
             })
 
             // return history
+        }
+
+        // function tags (actions, timers, variables)
+        const tagStores: Record<string, { store: Writable<Record<string, { tags?: string[] }>>; tags: Writable<Record<string, unknown>> }> = {
+            action: { store: actions, tags: actionTags },
+            global_timer: { store: timers, tags: timerTags },
+            variable: { store: variables, tags: variableTags }
+        }
+        const tagTarget = drag.id ? tagStores[drag.id] : null
+        if (tagTarget && get(tagTarget.tags)[drop.data]) {
+            tagTarget.store.update((a) => {
+                drag.data.forEach(({ id }) => {
+                    if (!a[id]) return
+                    const tags = a[id].tags || []
+                    if (!tags.includes(drop.data)) a[id].tags = [...tags, drop.data]
+                })
+                return a
+            })
+            return
         }
 
         return

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { createWaveform } from "../../audio/audioWaveform"
+    import { media } from "../../stores"
     import { triggerClickOnEnterSpace } from "../../utils/clickable"
     import { joinTime, secondsToTime } from "../helpers/time"
     import Slider from "../inputs/Slider.svelte"
@@ -10,6 +12,7 @@
     export let videoData: any
     export let videoTime: any
     export let big = false
+    export let showWaveform = false
     export let disabled = false
     export let changeValue = 0
 
@@ -118,10 +121,33 @@
     }
 
     let fullLength = false
-    $: validDuration = Number.isFinite(videoData?.duration) && videoData.duration > 0 ? videoData.duration : 0
+    $: rawDuration = Number.isFinite(videoData?.duration) && videoData.duration > 0 ? videoData.duration : 0
     $: validTime = Number.isFinite(videoTime) && videoTime > 0 ? videoTime : 0
+    $: validDuration = rawDuration > 0 ? rawDuration : validTime
     $: displayTime = Math.max(0, validDuration ? Math.min(validTime, validDuration) : validTime)
     $: remainingTime = Math.max(0, validDuration - Math.floor(displayTime))
+
+    // Waveform
+
+    let waveformElem: HTMLElement | undefined
+    let hasWaveform = false
+    let waveformRequestId = 0
+
+    $: if (showWaveform && waveformElem && path) loadWaveform(waveformElem, path)
+    $: if (!showWaveform || !path) hasWaveform = false
+
+    async function loadWaveform(container: HTMLElement, targetPath: string) {
+        const requestId = ++waveformRequestId
+        hasWaveform = false
+
+        const created = await createWaveform(container, targetPath, { height: 2.5 })
+        if (requestId === waveformRequestId) hasWaveform = created
+    }
+
+    $: start = (path && $media[path]?.fromTime) || 0
+    $: end = (path && $media[path]?.toTime) || validDuration
+    $: startPercentage = validDuration ? Math.min(1, Math.max(0, start / validDuration)) : 0
+    $: endPercentage = 1 - (validDuration ? Math.min(1, Math.max(0, Math.min(validDuration, end) / validDuration)) : 1)
 </script>
 
 <svelte:window
@@ -140,7 +166,15 @@
             {joinTime(secondsToTime(Math.floor(displayTime)))}
         </span>
     {/if}
-    <div class="slider">
+    <div class="slider" class:overflow={showWaveform && hasWaveform}>
+        {#if showWaveform}
+            <div class="waveform" class:hidden={!hasWaveform}>
+                <div class="waveform-container" bind:this={waveformElem} />
+                <div class="trim left" style="width: {startPercentage * 100}%;" />
+                <div class="trim right" style="width: {endPercentage * 100}%;" />
+            </div>
+        {/if}
+
         <Slider
             {disabled}
             on:mouseenter={() => (hover = true)}
@@ -179,6 +213,7 @@
     }
 
     .slider {
+        position: relative;
         flex: 1;
         margin: 0 5px;
         height: 100%;
@@ -187,5 +222,53 @@
     }
     .main.big .slider {
         margin: 0 10px;
+    }
+
+    /* Waveform */
+
+    .waveform {
+        position: absolute;
+        bottom: 100%;
+        left: 0;
+        right: 0;
+        height: 40px;
+
+        overflow: hidden;
+        pointer-events: none;
+    }
+    .waveform.hidden {
+        display: none;
+    }
+
+    .waveform-container {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+
+        width: 100%;
+        height: 100%;
+    }
+
+    .waveform-container :global(.wave-bar) {
+        background: linear-gradient(0deg, rgb(240, 0, 140) 0%, rgb(169, 0, 240) 100%);
+        min-height: 2px;
+        max-height: 100%;
+
+        transition: height 0.2s ease-in-out;
+    }
+
+    .trim {
+        position: absolute;
+        top: 0;
+        height: 100%;
+
+        background-color: var(--primary-darker);
+        opacity: 0.7;
+    }
+    .trim.left {
+        left: 0;
+    }
+    .trim.right {
+        right: 0;
     }
 </style>

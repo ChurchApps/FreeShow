@@ -728,7 +728,7 @@
         overflow: hidden;
     }
     .projectTemplates .scroll {
-        max-height: calc(33px * 4);
+        max-height: calc(33px * 3);
         overflow-y: auto;
     }
 

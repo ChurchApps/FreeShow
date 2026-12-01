@@ -391,6 +391,13 @@
                                         // convert to image? - probably better not to, this can be done via import
                                         // if (type === "pdf") sendMain(Main.PDF_TO_IMAGE, { filePath: path })
                                         addToProject(null, [path])
+
+                                        // mark as cleared so it does not show in the list again
+                                        recentFiles.update((a) => {
+                                            a.cleared = [...a.cleared, path]
+                                            return a
+                                        })
+                                        updateRecentlyAddedFiles()
                                     }}
                                     title="context.addToProject: <b>{name}</b>"
                                     tab

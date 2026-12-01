@@ -16,7 +16,7 @@
     let loaded = false
 
     $: src = isNowPlaying ? `/nowplayingcover?${updater}` : path?.[0] === "/" ? `file://${path}` : path
-    $: mediaStyleString = `object-fit: ${mediaStyle.fit || "contain"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
+    $: mediaStyleString = `object-fit: ${mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
 </script>
 
 {#key path}

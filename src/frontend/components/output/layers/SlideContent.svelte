@@ -481,7 +481,7 @@
 
 <!-- Render all items in original order to maintain z-index layering -->
 {#each currentItems as item, index}
-    {#if item && shouldItemBeShown(item, [], showItemRef, conditionsUpdater) && (!item.clickReveal || current.outSlide?.itemClickReveal)}
+    {#if item && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater) && (!item.clickReveal || current.outSlide?.itemClickReveal)}
         {@const itemTransition = item.actions?.transition}
         {@const currentTransition = itemTransition || transition.between || transition.in || transition}
         {#if !transitionEnabled || currentTransition?.type === "none" || currentTransition?.duration === 0}

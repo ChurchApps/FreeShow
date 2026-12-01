@@ -2,120 +2,125 @@
     import { onDestroy, onMount } from "svelte"
     import { subscribeEffect } from "../../../../audio/effects/audioEffectsHelpers"
     import { type ReverbConfig, updateReverbConfig } from "../../../../audio/effects/audioReverb"
-    import InputRow from "../../../input/InputRow.svelte"
-    import MaterialNumberInput from "../../../inputs/MaterialNumberInput.svelte"
+    import AudioKnob from "./AudioKnob.svelte"
 
     export let effectId: string = ""
     export let channelId: string = ""
 
-    let config: ReverbConfig = {
-        enabled: false,
-        roomSize: 0.5,
-        dampening: 0.5,
-        wet: 0.25
-    }
-
+    let config: ReverbConfig = { enabled: false, roomSize: 0.5, dampening: 0.5, wet: 0.25 }
     let unsubscribe: (() => void) | null = null
 
     onMount(() => {
-        unsubscribe = subscribeEffect(
-            "reverb",
-            (c: ReverbConfig) => {
-                config = { ...c }
-            },
-            channelId,
-            effectId
-        )
+        unsubscribe = subscribeEffect("reverb", (c: ReverbConfig) => (config = { ...c }), channelId, effectId)
     })
 
     onDestroy(() => {
         unsubscribe?.()
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
     })
 
-    function handleChange(key: keyof ReverbConfig, raw: number) {
-        updateReverbConfig({ [key]: raw }, channelId, effectId)
-    }
-
-    // ---- decay envelope visualisation ----
+    const handleChange = (key: keyof ReverbConfig, raw: number) => updateReverbConfig({ [key]: raw }, channelId, effectId)
 
     let canvasW = 200
-    const canvasH = 100
+    const canvasH = 115
+    const maxDuration = 4.0
+    let svgWrapEl: HTMLElement | null = null
+    let dragMode: "decay" | "wet" | null = null
 
-    /** Build an SVG path for the exponential decay envelope matching the IR. */
-    function buildDecayPath(roomSize: number, dampening: number, w: number): string {
-        const duration = 0.1 + roomSize * 3.9 // same formula as generateIR
-        const maxDuration = 4.0 // seconds represented by full width
+    function buildDecayCurve(roomSize: number, dampening: number, w: number) {
+        const duration = 0.1 + roomSize * 3.9
         const decay = 1 + dampening * 7
-        const steps = 100
-        const points: string[] = []
-        for (let i = 0; i <= steps; i++) {
-            const t = i / steps
-            const amp = Math.pow(1 - t, decay)
-            const x = t * (duration / maxDuration) * w
-            const y = canvasH - amp * (canvasH - 8)
-            points.push(i === 0 ? `M ${x},${y}` : `L ${x},${y}`)
+        const usableW = w - 16
+        const pts: string[] = []
+        for (let i = 0; i <= 80; i++) {
+            const t = i / 80
+            const x = t * (duration / maxDuration) * usableW
+            const y = canvasH - Math.pow(1 - t, decay) * (canvasH - 12)
+            pts.push(`${i === 0 ? "M" : "L"} ${x.toFixed(1)},${y.toFixed(1)}`)
         }
-        // Close to bottom-right of the decay region
-        const endX = (duration / maxDuration) * w
-        points.push(`L ${endX},${canvasH} L 0,${canvasH} Z`)
-        return points.join(" ")
+        const stroke = pts.join(" ")
+        const endX = (duration / maxDuration) * usableW
+        return { stroke, fill: `${stroke} L ${endX.toFixed(1)},${canvasH} L 0,${canvasH} Z`, endX }
+    }
+
+    function startDrag(mode: "decay" | "wet", e: MouseEvent) {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.stopPropagation()
+        dragMode = mode
+        updateFromPointer(e)
+        document.addEventListener("mousemove", handleMouseMove)
+        document.addEventListener("mouseup", handleMouseUp)
+    }
+
+    function handleMouseMove(e: MouseEvent) {
+        if (dragMode) updateFromPointer(e)
+    }
+
+    function handleMouseUp() {
+        dragMode = null
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
+    }
+
+    function updateFromPointer(e: MouseEvent) {
+        if (!svgWrapEl) return
+        const rect = svgWrapEl.getBoundingClientRect()
+        const x = Math.max(0, Math.min(canvasW, e.clientX - rect.left))
+        const y = Math.max(0, Math.min(canvasH, e.clientY - rect.top))
+
+        if (dragMode === "decay") {
+            const dur = Math.max(0.1, Math.min(maxDuration, (x / Math.max(20, canvasW - 16)) * maxDuration))
+            const roomSize = Math.max(0, Math.min(1, Math.round(((dur - 0.1) / 3.9) * 100) / 100))
+            const dampening = Math.max(0, Math.min(1, Math.round((y / canvasH) * 100) / 100))
+            updateReverbConfig({ roomSize, dampening }, channelId, effectId)
+        } else {
+            handleChange("wet", Math.max(0, Math.min(1, Math.round(((canvasH - y) / canvasH) * 100) / 100)))
+        }
     }
 
     $: durationSec = (0.1 + config.roomSize * 3.9).toFixed(1)
-    $: decayPath = buildDecayPath(config.roomSize, config.dampening, canvasW)
+    $: curve = buildDecayCurve(config.roomSize, config.dampening, canvasW)
     $: wetPct = Math.round(config.wet * 100)
 </script>
 
 <div class="reverb-container" style="--accent: #9952ad;">
-    <!-- Decay envelope visualisation -->
     <div class="viz-wrap">
-        <div class="viz-svg-wrap" bind:clientWidth={canvasW}>
+        <div class="viz-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} title="Drag envelope for room size & dampening • Drag right bar for wet mix">
             <svg width={canvasW} height={canvasH} class="viz-svg">
-                <!-- Filled decay envelope -->
-                <path d={decayPath} fill="var(--accent)" opacity="0.18" />
-                <!-- Envelope outline -->
-                <path
-                    d={buildDecayPath(config.roomSize, config.dampening, canvasW).split(" L")[0] +
-                        buildDecayPath(config.roomSize, config.dampening, canvasW)
-                            .split(" L")
-                            .slice(1, -2)
-                            .map((s) => " L" + s)
-                            .join("")}
-                    fill="none"
-                    stroke="var(--accent)"
-                    stroke-width="1.5"
-                    opacity="0.7"
-                />
+                <path d={curve.fill} fill="var(--accent)" opacity="0.18" />
+                <path d={curve.stroke} fill="none" stroke="var(--accent)" stroke-width="1.8" opacity="0.85" />
 
-                <!-- Duration label -->
-                <text x={canvasW - 4} y="12" fill="var(--accent)" font-size="9" text-anchor="end" opacity="0.85">{durationSec}s</text>
-                <text x="4" y="12" fill="var(--text)" font-size="8" opacity="0.4">Decay</text>
+                <g class="drag-handle move" on:mousedown={(e) => startDrag("decay", e)} role="presentation">
+                    <circle cx={curve.endX} cy={canvasH - 14} r={dragMode === "decay" ? 11 : 9} fill="var(--accent)" opacity="0.22" />
+                    <circle cx={curve.endX} cy={canvasH - 14} r="5" fill="var(--primary-darker)" stroke="var(--accent)" stroke-width="2" />
+                </g>
 
-                <!-- Wet level bar on right edge -->
-                <rect x={canvasW - 6} y={canvasH - config.wet * canvasH} width="4" height={config.wet * canvasH} fill="var(--accent)" opacity="0.5" rx="2" />
-                <text x={canvasW - 10} y={canvasH - 4} fill="var(--accent)" font-size="8" text-anchor="end" opacity="0.7">{wetPct}%</text>
+                <text x={canvasW - 16} y="12" fill="var(--accent)" font-size="9" text-anchor="end" opacity="0.85">{durationSec}s</text>
+
+                <g class="drag-handle ns" on:mousedown={(e) => startDrag("wet", e)} role="presentation">
+                    <rect x={canvasW - 12} y="0" width="12" height={canvasH} fill="transparent" />
+                    <rect x={canvasW - 8} y="0" width="6" height={canvasH} fill="rgba(255,255,255,0.05)" rx="2" />
+                    <rect x={canvasW - 8} y={canvasH - config.wet * canvasH} width="6" height={config.wet * canvasH} fill="var(--accent)" opacity="0.7" rx="2" />
+                </g>
+                <text x={canvasW - 14} y={canvasH - 4} fill="var(--accent)" font-size="8" text-anchor="end" opacity="0.7">{wetPct}%</text>
             </svg>
         </div>
     </div>
 
-    <div style="height: 8px;" />
-
-    <InputRow>
-        <MaterialNumberInput label="audio.room_size" value={Math.round(config.roomSize * 100)} min={0} max={100} step={1} maxDecimals={0} showSlider sliderValues={{ min: 0, max: 100, step: 1 }} on:change={(e) => handleChange("roomSize", e.detail / 100)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.dampening" value={Math.round(config.dampening * 100)} min={0} max={100} step={1} maxDecimals={0} showSlider sliderValues={{ min: 0, max: 100, step: 1 }} on:change={(e) => handleChange("dampening", e.detail / 100)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.wet" value={wetPct} min={0} max={100} step={1} maxDecimals={0} showSlider sliderValues={{ min: 0, max: 100, step: 1 }} on:change={(e) => handleChange("wet", e.detail / 100)} />
-    </InputRow>
+    <div class="knob-rack">
+        <AudioKnob label="audio.room_size" value={Math.round(config.roomSize * 100)} defaultValue={50} min={0} max={100} step={1} unit="%" on:change={(e) => handleChange("roomSize", e.detail / 100)} />
+        <AudioKnob label="audio.dampening" value={Math.round(config.dampening * 100)} defaultValue={50} min={0} max={100} step={1} unit="%" on:change={(e) => handleChange("dampening", e.detail / 100)} />
+        <AudioKnob label="audio.wet" value={wetPct} defaultValue={25} min={0} max={100} step={1} unit="%" on:change={(e) => handleChange("wet", e.detail / 100)} />
+    </div>
 </div>
 
 <style>
     .reverb-container {
-        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         user-select: none;
     }
 
@@ -124,7 +129,6 @@
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
         overflow: hidden;
-        transition: opacity 0.2s ease;
         font-family: monospace;
     }
 
@@ -134,5 +138,23 @@
 
     .viz-svg {
         display: block;
+    }
+
+    .drag-handle.move {
+        cursor: move;
+    }
+
+    .drag-handle.ns {
+        cursor: ns-resize;
+    }
+
+    .knob-rack {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
+        background: var(--primary-darker);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        padding: 8px;
     }
 </style>

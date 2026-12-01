@@ -4,206 +4,173 @@
     import { MAX_DB, MIN_DB } from "../../../../audio/dBUtils"
     import { getCompressorReduction, updateCompressorConfig, type CompressorConfig } from "../../../../audio/effects/audioCompressor"
     import { subscribeEffect } from "../../../../audio/effects/audioEffectsHelpers"
-    import InputRow from "../../../input/InputRow.svelte"
-    import MaterialNumberInput from "../../../inputs/MaterialNumberInput.svelte"
+    import AudioKnob from "./AudioKnob.svelte"
 
     export let effectId: string = ""
     export let channelId: string = ""
 
-    let config: CompressorConfig = {
-        enabled: false,
-        threshold: -24,
-        knee: 30,
-        ratio: 12,
-        attack: 0.003,
-        release: 0.25
-    }
-
-    let grValue = 0 // gain reduction in dB (read-only from compressor, <= 0)
-    let inputLevelDb = -80 // current audio input level in dB
+    let config: CompressorConfig = { enabled: false, threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25 }
+    let grValue = 0
+    let inputLevelDb = -80
     let grInterval: ReturnType<typeof setInterval> | null = null
-
     let unsubscribe: (() => void) | null = null
 
     onMount(() => {
-        unsubscribe = subscribeEffect(
-            "compressor",
-            (c: CompressorConfig) => {
-                config = { ...c }
-            },
-            channelId,
-            effectId
-        )
-
-        // Poll gain reduction and audio level every 50 ms
+        unsubscribe = subscribeEffect("compressor", (c: CompressorConfig) => (config = { ...c }), channelId, effectId)
         grInterval = setInterval(() => {
             grValue = getCompressorReduction()
-
-            const channelDb = AudioAnalyser.getChannelLiveVolume(channelId)
-            inputLevelDb = Math.max(MIN_DB, Math.min(MAX_DB, channelDb))
+            inputLevelDb = Math.max(MIN_DB, Math.min(MAX_DB, AudioAnalyser.getChannelLiveVolume(channelId)))
         }, 50)
     })
 
     onDestroy(() => {
         unsubscribe?.()
         if (grInterval !== null) clearInterval(grInterval)
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
     })
 
-    // ---- handlers ----
+    const handleChange = (key: keyof CompressorConfig, raw: number) => updateCompressorConfig({ [key]: raw }, channelId, effectId)
 
-    function handleChange(key: keyof CompressorConfig, raw: number) {
-        updateCompressorConfig({ [key]: raw }, channelId, effectId)
-    }
-
-    // ---- transfer-curve visualisation ----
-
-    let canvasW = 200 // updated dynamically via bind:clientWidth
+    let canvasW = 200
     const canvasH = 200
+    let svgWrapEl: HTMLElement | null = null
+    let dragMode: "threshold" | "ratio" | null = null
 
-    function dbToX(db: number, w: number): number {
-        return ((db - MIN_DB) / (MAX_DB - MIN_DB)) * w
-    }
+    const dbToX = (db: number, w: number) => ((db - MIN_DB) / (MAX_DB - MIN_DB)) * w
+    const dbToY = (db: number) => canvasH - ((db - MIN_DB) / (MAX_DB - MIN_DB)) * canvasH
+    const xToDb = (x: number, w: number) => MIN_DB + Math.max(0, Math.min(1, x / (w || 200))) * (MAX_DB - MIN_DB)
+    const yToDb = (y: number) => MIN_DB + Math.max(0, Math.min(1, (canvasH - y) / canvasH)) * (MAX_DB - MIN_DB)
 
-    function dbToY(db: number): number {
-        return canvasH - ((db - MIN_DB) / (MAX_DB - MIN_DB)) * canvasH
-    }
-
-    /** Compute output dB given input dB using the soft-knee transfer function. */
     function transferOutput(inputDb: number, threshold: number, knee: number, ratio: number): number {
         const halfKnee = knee / 2
-        const lowerThresh = threshold - halfKnee
-        const upperThresh = threshold + halfKnee
-
-        if (inputDb <= lowerThresh || knee === 0) {
-            // below knee: unity gain
-            if (inputDb <= threshold) return inputDb
-            // above threshold, no knee: apply ratio
-            return threshold + (inputDb - threshold) / ratio
-        } else if (inputDb >= upperThresh) {
-            // above knee
-            return threshold + (inputDb - threshold) / ratio
-        } else {
-            // within soft knee: W3C Web Audio API spec quadratic formula
-            // y = x + (1/R - 1) * (x - T + W/2)^2 / (2*W)
-            return inputDb + ((1 / ratio - 1) * Math.pow(inputDb - threshold + halfKnee, 2)) / (2 * knee)
+        if (inputDb <= threshold - halfKnee || knee === 0) {
+            return inputDb <= threshold ? inputDb : threshold + (inputDb - threshold) / ratio
         }
+        if (inputDb >= threshold + halfKnee) return threshold + (inputDb - threshold) / ratio
+        return inputDb + ((1 / ratio - 1) * Math.pow(inputDb - threshold + halfKnee, 2)) / (2 * knee)
     }
 
     function buildTransferPath(threshold: number, knee: number, ratio: number, w: number): string {
-        const steps = 120
-        const points: string[] = []
-        for (let i = 0; i <= steps; i++) {
-            const inputDb = MIN_DB + (i / steps) * (MAX_DB - MIN_DB)
-            const outputDb = transferOutput(inputDb, threshold, knee, ratio)
-            const x = dbToX(inputDb, w)
-            const y = dbToY(Math.max(MIN_DB, Math.min(MAX_DB, outputDb)))
-            points.push(i === 0 ? `M ${x},${y}` : `L ${x},${y}`)
+        const pts: string[] = []
+        for (let i = 0; i <= 100; i++) {
+            const inDb = MIN_DB + (i / 100) * (MAX_DB - MIN_DB)
+            const outDb = Math.max(MIN_DB, Math.min(MAX_DB, transferOutput(inDb, threshold, knee, ratio)))
+            pts.push(`${i === 0 ? "M" : "L"} ${dbToX(inDb, w).toFixed(1)},${dbToY(outDb).toFixed(1)}`)
         }
-        return points.join(" ")
+        return pts.join(" ")
+    }
+
+    function startDrag(mode: "threshold" | "ratio", e: MouseEvent) {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.stopPropagation()
+        dragMode = mode
+        document.addEventListener("mousemove", handleMouseMove)
+        document.addEventListener("mouseup", handleMouseUp)
+    }
+
+    function handleMouseMove(e: MouseEvent) {
+        if (!dragMode || !svgWrapEl) return
+        const rect = svgWrapEl.getBoundingClientRect()
+        if (dragMode === "threshold") {
+            handleChange("threshold", Math.round(Math.max(-60, Math.min(0, xToDb(e.clientX - rect.left, canvasW)))))
+        } else {
+            const headroom = Math.max(1, -config.threshold)
+            const outAbove = Math.max(0.05, yToDb(e.clientY - rect.top) - config.threshold)
+            handleChange("ratio", Math.max(1, Math.min(20, Math.round((headroom / outAbove) * 2) / 2)))
+        }
+    }
+
+    function handleMouseUp() {
+        dragMode = null
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
+    }
+
+    function handleWheel(e: WheelEvent) {
+        e.preventDefault()
+        handleChange("knee", Math.max(0, Math.min(40, Math.round(config.knee + (e.deltaY < 0 ? 2 : -2)))))
     }
 
     $: transferPath = buildTransferPath(config.threshold, config.knee, config.ratio, canvasW)
-
-    // knee region shade
     $: kneeX1 = dbToX(config.threshold - config.knee / 2, canvasW)
     $: kneeX2 = dbToX(config.threshold + config.knee / 2, canvasW)
     $: threshX = dbToX(config.threshold, canvasW)
-
-    // GR meter bar height (grValue is <= 0)
+    $: threshY = dbToY(Math.max(MIN_DB, Math.min(MAX_DB, transferOutput(config.threshold, config.threshold, config.knee, config.ratio))))
+    $: ratioHandleX = Math.max(threshX + 12, canvasW - 10)
+    $: ratioHandleY = dbToY(Math.max(MIN_DB, Math.min(MAX_DB, transferOutput(0, config.threshold, config.knee, config.ratio))))
     $: grBarHeight = Math.min(canvasH, Math.abs(grValue) * (canvasH / 60))
-    $: grDisplay = grValue.toFixed(1)
-
-    // live signal position on the transfer curve
     $: signalX = dbToX(inputLevelDb, canvasW)
     $: signalY = dbToY(Math.max(MIN_DB, Math.min(MAX_DB, transferOutput(inputLevelDb, config.threshold, config.knee, config.ratio))))
-
-    // attack / release in ms for display
-    $: attackMs = Math.round(config.attack * 1000)
-    $: releaseMs = Math.round(config.release * 1000)
 </script>
 
 <div class="compressor-container" style="--accent: #ad6852;">
-    <!-- Transfer curve visualisation -->
     <div class="curve-wrap">
-        <div class="curve-svg-wrap" bind:clientWidth={canvasW}>
+        <div class="curve-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} on:wheel={handleWheel} title="Drag threshold or ratio • Scroll to adjust knee">
             <svg width={canvasW} height={canvasH} class="curve-svg">
-                <!-- Grid dB lines -->
                 {#each [-60, -48, -36, -24, -12, 0] as db}
-                    <line x1={dbToX(db, canvasW)} y1="0" x2={dbToX(db, canvasW)} y2={canvasH} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.25" />
-                    <line x1="0" y1={dbToY(db)} x2={canvasW} y2={dbToY(db)} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.25" />
-                    <text x={dbToX(db, canvasW) + 2} y={canvasH - 3} fill="var(--text)" font-size="8" opacity="0.45">{db}</text>
-                    <text x="2" y={dbToY(db) - 2} fill="var(--text)" font-size="8" opacity="0.45">{db}</text>
+                    <line x1={dbToX(db, canvasW)} y1="0" x2={dbToX(db, canvasW)} y2={canvasH} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.2" />
+                    <line x1="0" y1={dbToY(db)} x2={canvasW} y2={dbToY(db)} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.2" />
+                    <text x={dbToX(db, canvasW) + 2} y={canvasH - 3} fill="var(--text)" font-size="8" opacity="0.4">{db}</text>
                 {/each}
 
-                <!-- 1:1 unity line -->
                 <line x1={dbToX(MIN_DB, canvasW)} y1={dbToY(MIN_DB)} x2={dbToX(MAX_DB, canvasW)} y2={dbToY(MAX_DB)} stroke="var(--primary-lighter)" stroke-width="1" opacity="0.35" stroke-dasharray="4,4" />
 
-                <!-- Soft knee region -->
                 {#if config.knee > 0}
                     <rect x={kneeX1} y="0" width={Math.max(0, kneeX2 - kneeX1)} height={canvasH} fill="var(--accent)" opacity="0.07" />
                 {/if}
 
-                <!-- Threshold marker -->
                 <line x1={threshX} y1="0" x2={threshX} y2={canvasH} stroke="var(--accent)" stroke-width="1" opacity="0.5" stroke-dasharray="4,3" />
-                <text x={threshX + 3} y="10" fill="var(--accent)" font-size="9" opacity="0.85">{config.threshold}dB</text>
+                <text x={Math.min(canvasW - 82, threshX + 4)} y="11" fill="var(--accent)" font-size="9" opacity="0.9">{config.threshold}dB • {config.ratio}:1</text>
 
-                <!-- Transfer curve -->
                 <path d={transferPath} fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.9" />
 
-                <!-- Live signal: vertical hairline + dot on the curve -->
                 <line x1={signalX} y1="0" x2={signalX} y2={canvasH} stroke="#ffffff" stroke-width="1" opacity="0.2" />
                 <circle cx={signalX} cy={signalY} r="4" fill="#ffffff" opacity="0.85" />
-                <circle cx={signalX} cy={signalY} r="7" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.3" />
+
+                <g class="drag-handle ew" on:mousedown={(e) => startDrag("threshold", e)} role="presentation">
+                    <circle cx={threshX} cy={threshY} r={dragMode === "threshold" ? 11 : 9} fill="var(--accent)" opacity="0.22" />
+                    <circle cx={threshX} cy={threshY} r="5" fill="var(--primary-darker)" stroke="var(--accent)" stroke-width="2" />
+                </g>
+
+                {#if config.threshold < -2}
+                    <g class="drag-handle ns" on:mousedown={(e) => startDrag("ratio", e)} role="presentation">
+                        <circle cx={ratioHandleX} cy={ratioHandleY} r={dragMode === "ratio" ? 10 : 8} fill="var(--accent)" opacity="0.22" />
+                        <circle cx={ratioHandleX} cy={ratioHandleY} r="4.5" fill="var(--primary-darker)" stroke="var(--accent)" stroke-width="2" />
+                    </g>
+                {/if}
             </svg>
         </div>
 
-        <!-- GR meter -->
         <div class="gr-meter" title="Gain Reduction">
             <div class="gr-bar" style="height: {grBarHeight}px;" />
-            <span class="gr-label">{grDisplay} dB</span>
+            <span class="gr-label">{grValue.toFixed(1)} dB</span>
             <span class="gr-title">GR</span>
         </div>
     </div>
 
-    <div style="height: 8px;" />
-
-    <!-- Parameter inputs -->
-    <InputRow>
-        <MaterialNumberInput label="audio.threshold" value={config.threshold} min={-100} max={0} step={1} maxDecimals={0} showSlider sliderValues={{ min: -60, max: 0, step: 1 }} on:change={(e) => handleChange("threshold", e.detail)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.ratio" value={config.ratio} min={1} max={20} step={0.5} maxDecimals={1} showSlider sliderValues={{ min: 1, max: 20, step: 0.5 }} on:change={(e) => handleChange("ratio", e.detail)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.knee" value={config.knee} min={0} max={40} step={1} maxDecimals={0} showSlider sliderValues={{ min: 0, max: 40, step: 1 }} on:change={(e) => handleChange("knee", e.detail)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.attack" value={attackMs} min={0} max={1000} step={1} maxDecimals={0} showSlider sliderValues={{ min: 0, max: 500, step: 1 }} on:change={(e) => handleChange("attack", e.detail / 1000)} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialNumberInput label="audio.release" value={releaseMs} min={1} max={1000} step={1} maxDecimals={0} showSlider sliderValues={{ min: 1, max: 1000, step: 1 }} on:change={(e) => handleChange("release", e.detail / 1000)} />
-    </InputRow>
+    <div class="knob-rack">
+        <AudioKnob label="audio.knee" value={config.knee} defaultValue={30} min={0} max={40} step={1} unit="dB" on:change={(e) => handleChange("knee", e.detail)} />
+        <AudioKnob label="audio.attack" value={Math.round(config.attack * 1000)} defaultValue={3} min={0} max={500} step={1} unit="ms" on:change={(e) => handleChange("attack", e.detail / 1000)} />
+        <AudioKnob label="audio.release" value={Math.round(config.release * 1000)} defaultValue={250} min={1} max={1000} step={1} unit="ms" on:change={(e) => handleChange("release", e.detail / 1000)} />
+    </div>
 </div>
 
 <style>
     .compressor-container {
-        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         user-select: none;
     }
 
     .curve-wrap {
         display: flex;
-        gap: 6px;
-        align-items: flex-start;
         background: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
         overflow: hidden;
-        transition: opacity 0.2s ease;
         font-family: monospace;
     }
 
@@ -216,14 +183,21 @@
         display: block;
     }
 
-    /* GR meter — vertical bar on the right */
+    .drag-handle.ew {
+        cursor: ew-resize;
+    }
+
+    .drag-handle.ns {
+        cursor: ns-resize;
+    }
+
     .gr-meter {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        width: 32px;
-        height: 200px; /* fixed: matches SVG canvasH so bar never stretches parent */
+        width: 30px;
+        height: 200px;
         flex-shrink: 0;
         padding: 4px 0;
         gap: 2px;
@@ -258,6 +232,17 @@
         font-weight: bold;
         color: var(--accent);
         opacity: 0.8;
-        margin-bottom: 2px;
+    }
+
+    .knob-rack {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
+        align-items: center;
+        gap: 8px;
+        background: var(--primary-darker);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        padding: 8px;
     }
 </style>

@@ -260,6 +260,18 @@ const loadActions = {
             )
         }
 
+        // get effects
+        const fx = data.effects || []
+        if (fx.length) {
+            if (mediaList.length) mediaList.push("SEPARATOR")
+            mediaList.push(
+                ...sortByName(
+                    fx.map((id: string) => ({ id, label: get(effects)[id]?.name, translate: false, icon: "effects" })),
+                    "label"
+                )
+            )
+        }
+
         // get audio
         const audio = data.audio || []
         if (audio.length) {

@@ -252,8 +252,12 @@ export class AudioSender {
             }
         }
 
-        const recId = get(activeRecording)?.outputId;
-        if (recId) targets.add(recId);
+        const rec = get(activeRecording)
+        if (rec?.outputs) {
+            for (const id of Object.keys(rec.outputs)) targets.add(id)
+        } else if (rec?.outputId) {
+            targets.add(rec.outputId)
+        }
 
         const rawOutputs = keysToID(get(outputs) || {})
         for (let i = 0; i < rawOutputs.length; i++) {

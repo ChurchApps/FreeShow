@@ -10,9 +10,59 @@ export interface CameraData {
     group: string
 }
 
+export interface BindCameraOptions {
+    groupId?: string
+    preview?: boolean
+    disablePreview?: boolean
+    isHovered?: () => boolean
+    onLoaded?: () => void
+    onError?: (error: string) => void
+}
+
+export class CameraBinding {
+    public currentId = ""
+    private attachingId = ""
+    private isDestroyed = false
+
+    async update(videoElement: HTMLVideoElement | null | undefined, cameraId: string, options?: BindCameraOptions): Promise<void> {
+        if (!videoElement || !cameraId || options?.disablePreview) return
+        if (this.attachingId === cameraId && !videoElement.srcObject) return
+
+        if (this.currentId && this.currentId !== cameraId) {
+            cameraManager.detachCamera(videoElement, this.currentId, options?.preview)
+        }
+
+        this.currentId = cameraId
+        this.attachingId = cameraId
+
+        const targetId = cameraId
+        const res = await cameraManager.attachCamera(videoElement, targetId, {
+            groupId: options?.groupId,
+            preview: options?.preview,
+            isHovered: options?.isHovered,
+            isDestroyed: () => this.isDestroyed || targetId !== this.currentId,
+            onLoaded: options?.onLoaded
+        })
+
+        if (this.attachingId === targetId) this.attachingId = ""
+        if (this.isDestroyed) return
+
+        if (typeof res === "string") options?.onError?.(res)
+    }
+
+    destroy(videoElement: HTMLVideoElement | null | undefined, preview = false): void {
+        this.isDestroyed = true
+        if (this.currentId) {
+            cameraManager.detachCamera(videoElement, this.currentId, preview)
+            this.currentId = ""
+        }
+    }
+}
+
 interface StreamEntry {
     stream: MediaStream
     refCount: number
+    outputCount: number
     isStartup?: boolean
 }
 
@@ -124,7 +174,7 @@ class CameraManager {
                     })
                 })
 
-                this.streams.set(cameraId, { stream, refCount: 1 })
+                this.streams.set(cameraId, { stream, refCount: 1, outputCount: 0 })
                 return stream
             } catch (err: any) {
                 let msg: string = err?.message || String(err)
@@ -197,12 +247,16 @@ class CameraManager {
 
         const cameraStream = await this.getCameraStream(cameraId, options?.groupId)
         if (options?.isDestroyed?.()) {
-            if (typeof cameraStream !== "string") this.stopTracks(cameraStream, cameraId)
+            if (typeof cameraStream !== "string") this.stopTracks(cameraStream, cameraId, options?.preview)
             return "Component destroyed"
         }
 
         if (typeof cameraStream === "string") {
             return cameraStream
+        }
+
+        if (this.streams.has(cameraId) && !options?.preview) {
+            this.streams.get(cameraId)!.outputCount++
         }
 
         videoElement.srcObject = cameraStream
@@ -223,28 +277,42 @@ class CameraManager {
         return cameraStream
     }
 
-    detachCamera(videoElement: HTMLVideoElement | null | undefined, cameraId?: string): void {
-        if (!videoElement) return
-        this.stopTracks(videoElement.srcObject as MediaStream, cameraId)
-        videoElement.srcObject = null
+    detachCamera(videoElement: HTMLVideoElement | null | undefined, cameraId?: string, preview = false): void {
+        if (!videoElement && !cameraId) return
+        const stream = videoElement?.srcObject as MediaStream | null
+        if (videoElement) videoElement.srcObject = null
+        this.stopTracks(stream, cameraId, preview)
     }
 
     // --- Cleanup & Teardown ---
 
-    stopTracks(cameraStream: MediaStream | null | undefined, cameraId?: string): void {
-        if (!cameraStream) return
-
+    stopTracks(cameraStream: MediaStream | null | undefined, cameraId?: string, preview = false): void {
         if (cameraId && this.streams.has(cameraId)) {
             const entry = this.streams.get(cameraId)!
-            entry.refCount--
-            if (entry.refCount <= 0 && !entry.isStartup) {
+            entry.refCount = Math.max(0, entry.refCount - 1)
+            if (!preview) {
+                entry.outputCount = Math.max(0, entry.outputCount - 1)
+            }
+            if (entry.outputCount <= 0 && !entry.isStartup) {
                 this.streams.delete(cameraId)
-                cameraStream.getTracks()?.forEach((track) => track.stop())
+                entry.stream?.getTracks()?.forEach((track) => track.stop())
+                if (cameraStream && cameraStream !== entry.stream) {
+                    cameraStream.getTracks()?.forEach((track) => track.stop())
+                }
             }
             return
         }
 
-        cameraStream.getTracks()?.forEach((track) => track.stop())
+        if (cameraStream) cameraStream.getTracks()?.forEach((track) => track.stop())
+    }
+
+    cleanupUnusedCameras(): void {
+        for (const [id, entry] of this.streams.entries()) {
+            if (!entry.isStartup && entry.outputCount <= 0) {
+                this.streams.delete(id)
+                entry.stream?.getTracks()?.forEach((track) => track.stop())
+            }
+        }
     }
 
     cleanupAllCameras(): void {

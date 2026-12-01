@@ -5,6 +5,7 @@ import { audioChannelsData, audioEffects, audioRouting, outputs } from "../../st
 import { AudioAnalyser } from "../audioAnalyser"
 import { AudioSidechain } from "../audioSidechain"
 import { AudioCompressor } from "../effects/audioCompressor"
+import { AudioDeEsser } from "../effects/audioDeEsser"
 import { AudioDelay } from "../effects/audioDelay"
 import { AudioEqualizer } from "../effects/audioEqualizer"
 import { AudioFilter } from "../effects/audioFilter"
@@ -51,6 +52,7 @@ const EFFECT_CLASSES: Record<string, any> = {
     filter: AudioFilter,
     noiseGate: AudioNoiseGate,
     compressor: AudioCompressor,
+    deEsser: AudioDeEsser,
     reverb: AudioReverb,
     delay: AudioDelay,
     limiter: AudioLimiter,
@@ -602,6 +604,14 @@ export class AudioRoutingManager {
                 if (icecastNode) {
                     this.routeSourceConnections(outNode, icecastConns, icecastNode, icecastNode.channelCount || 2)
                     setTimeout(() => AudioInputCapture.getInstance().captureInput("icecast", icecastNode, 2))
+                }
+            }
+
+            // any output destination without a network_sub_ route gets main (only used for recording non-network outputs)
+            if (id === "main") {
+                const routed = new Set([...connectionsByFrom.values()].flat().map((c) => c.to))
+                for (const [targetId, destNode] of this.destinationNodes.entries()) {
+                    if (targetId !== "speaker_default" && targetId !== "icecast" && !routed.has(`network_sub_${targetId}`)) this.connect(outNode, destNode)
                 }
             }
         }

@@ -100,7 +100,7 @@
                 <Zoomed background="transparent" checkered border {resolution} style={widthOrHeight} bind:ratio hideOverflow={false} center>
                     <Snaplines bind:lines bind:newStyles bind:mouse {ratio} {active} />
                     {#each Slide.items as item, index}
-                        <Editbox ref={{ type: "overlay", id: currentId }} {item} {index} {ratio} bind:mouse />
+                        <Editbox ref={{ type: "overlay", id: currentId }} {item} slide={Slide} {index} {ratio} bind:mouse />
                     {/each}
                 </Zoomed>
             </DropArea>

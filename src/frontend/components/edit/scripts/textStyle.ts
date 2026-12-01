@@ -10,7 +10,8 @@ export function addStyle(selection: { start: number; end: number }[], item: Item
         let pos = 0
         if (selection[i]?.start !== undefined && Array.isArray(line.text)) {
             line.text.forEach((text) => {
-                const value = text.value || ""
+                const value = decodeHTMLEntities(text.value || "")
+                text.value = value
                 const length = value.length
 
                 let from = 0
@@ -301,7 +302,7 @@ export function getSlidesText(slides: { [key: string]: Slide }) {
 }
 
 // get text of slide
-export function getSlideText(slide: Slide) {
+export function getSlideText(slide: Slide | null) {
     if (!slide?.items?.length) return ""
     return slide.items.reduce((value, item) => (value += getItemText(item)), "")
 }
@@ -345,9 +346,22 @@ export function getLineText(line: Line): string {
     const textArr = line?.text
     if (!Array.isArray(textArr)) return ""
     textArr.forEach((content) => {
-        text += content.value
+        if (content?.value) content.value = decodeHTMLEntities(content.value)
+        text += content.value || ""
     })
     return text
+}
+
+export function decodeHTMLEntities(str: string): string {
+    if (!str || !str.includes("&")) return str
+
+    if (typeof document !== "undefined") {
+        const txt = document.createElement("textarea")
+        txt.innerHTML = str
+        return txt.value
+    }
+
+    return str
 }
 
 export function setCaret(element: any, { line = 0, pos = 0 }, toEnd = false) {

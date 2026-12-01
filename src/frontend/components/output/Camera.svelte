@@ -1,6 +1,6 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte"
-    import { cameraManager } from "../../media/cameraManager"
+    import { CameraBinding } from "../../media/cameraManager"
     import { media } from "../../stores"
     import { getCropState } from "../helpers/cropping"
     import { getMediaStyle } from "../helpers/media"
@@ -10,29 +10,18 @@
     export let preview = false
     export let videoElem: HTMLVideoElement | undefined = undefined
 
-    let isDestroyed = false
     let dispatch = createEventDispatcher()
+    const binding = new CameraBinding()
 
-    let currentAttachedId = ""
-    $: if (id && videoElem && (id !== currentAttachedId || !videoElem.srcObject)) updateCamera()
-    async function updateCamera() {
-        if (!videoElem || !id) return
-        currentAttachedId = id
-        const res = await cameraManager.attachCamera(videoElem, id, {
+    $: if (id && videoElem && (id !== binding.currentId || !videoElem.srcObject)) {
+        binding.update(videoElem, id, {
             groupId,
             preview,
-            isDestroyed: () => isDestroyed || id !== currentAttachedId,
             onLoaded: () => dispatch("loaded", true)
         })
-        if (typeof res === "string") {
-            dispatch("loaded", true)
-        }
     }
 
-    onDestroy(() => {
-        isDestroyed = true
-        cameraManager.detachCamera(videoElem, id)
-    })
+    onDestroy(() => binding.destroy(videoElem, preview))
 
     $: mediaStyle = getMediaStyle($media[id], undefined)
     $: cropState = getCropState(mediaStyle.cropping, false, mediaStyle.style)

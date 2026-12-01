@@ -4,7 +4,7 @@ import { Main } from "../../../types/IPC/Main"
 import type { DropData, SelectIds } from "../../../types/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import { requestMain } from "../../IPC/main"
-import { activePage, activeProject, projects, selected } from "../../stores"
+import { activePage, activeProject, playerVideos, projects, selected } from "../../stores"
 import { dropActions } from "./dropActions"
 import { history } from "./history"
 import { addToPos } from "./mover"
@@ -31,12 +31,15 @@ const areaChildren = {
     project: ["show", "media", "audio", "audio_effect", "show_drawer", "player", "action"],
     slides: ["slide", "group", "global_group", "effect", "screen", "ndi", "camera", "microphone", "media", "player", "urls", "audio", "audio_effect", "show", "omt", "blackmagic"],
     all_slides: [],
-    navigation: ["show", "show_drawer", "media", "audio", "audio_effect", "overlay", "template"],
+    navigation: ["show", "show_drawer", "media", "audio", "audio_effect", "overlay", "template", "action", "global_timer", "variable"],
     audio_playlist: ["audio"],
     effects_library: ["audio", "audio_effect", "media"]
 }
 
 export function validateDrop(id: string, selectedId: SelectIds | null, children = false): boolean {
+    // global websites can currently not be dropped into show (as it's only controllable from the preview)
+    if (selectedId === "player" && id !== "project" && get(playerVideos)[get(selected).data?.[0]]?.type === "website") return false
+
     return areas[id]?.includes(selectedId) || (children && areaChildren[id]?.includes(selectedId))
 }
 

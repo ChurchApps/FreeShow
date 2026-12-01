@@ -1,19 +1,25 @@
 appId: app.freeshow
 productName: FreeShow
 artifactName: FreeShow-${version}-${arch}.${ext}
+electronLanguages:
+    - en-US
 
 files:
     - build/electron/**
     - build/types/**
     - public/**
     - "!node_modules/@napi-rs"
-    - "!**/node_modules/*/{CHANGELOG*,README*,test*,example*,docs}"
-    - "!**/node_modules/*/{*.d.ts,*.ts,*.map}"
+    - "!**/node_modules/**/{CHANGELOG*,README*,test,tests,__tests__,example,examples,docs}"
+    - "!**/node_modules/**/*.{map,d.ts,d.cts,d.mts,ts}"
     - "!**/node_modules/{@types,typescript}/**"
     - "!**/node_modules/**/*.{pdb,iobj,ipdb,obj,lib,exp,a,o,c,cc,cpp,h,hpp,gyp*,vcxproj*,filters,sln}"
     - "!**/node_modules/**/prebuild/node-v*"
     - "!**/node_modules/grandiose/ndi/**"
+    - "!**/node_modules/openmediatransport/lib/**"
+    - "!**/node_modules/node-hid/hidapi/**"
+    - "!**/node_modules/@discordjs/opus/deps/**"
     - "!**/node_modules/osr-capture/**/on12_harness.exe"
+    - "!**/node_modules/@sentry/*/build/esm/**"
 
 extraResources:
     - from: node_modules/slideshow/
@@ -26,14 +32,10 @@ extraResources:
 win:
     target: NSIS
     icon: build/public/icon.png
-    files:
-        - "!**/node_modules/openmediatransport/lib/{macos,linux-*,win-arm64}/**"
-        - "!**/node_modules/better-sqlite3/prebuilds/{darwin-*,linux*,win32-arm64}.node"
     asarUnpack:
         - "**/node_modules/macadam/**/*.node"
         - "**/node_modules/libspotifyctl/**/*"
         - "**/node_modules/openmediatransport/**"
-        - "**/node_modules/sherpa-onnx-*/**"
         - "**/assets/bin/aero-peek-helper.exe"
         - "**/assets/bin/hid-input-helper.exe"
     azureSignOptions:
@@ -45,15 +47,12 @@ win:
 # linux
 
 linux:
-    files:
-        - "!**/node_modules/openmediatransport/lib/{macos,win-*}/**"
-        - "!**/node_modules/better-sqlite3/prebuilds/{darwin-*,linuxmusl-*,win32-*}.node"
     asarUnpack:
+        - "**/node_modules/@julusian/jpeg-turbo/prebuilds/**"
         - "**/node_modules/grandiose/**"
         - "**/node_modules/openmediatransport/**"
         - "**/node_modules/macadam/**/*.node"
         - "**/node_modules/libltc-wrapper/**/*"
-        - "**/node_modules/sherpa-onnx-*/**"
     category: AudioVideo
     target:
         - AppImage
@@ -73,13 +72,9 @@ deb:
 
 mac:
     icon: build/public/icon.png
-    files:
-        - "!**/node_modules/openmediatransport/lib/{linux-*,win-*}/**"
-        - "!**/node_modules/better-sqlite3/prebuilds/{linux*,win32-*}.node"
     asarUnpack:
         - "**/node_modules/macadam/**/*.node"
         - "**/node_modules/openmediatransport/**"
-        - "**/node_modules/sherpa-onnx-*/**"
     target:
         - target: dmg
           arch:
@@ -103,6 +98,7 @@ mac:
         com.apple.security.device.camera: true
 
 afterExtract: scripts/opus.js
+afterPack: scripts/afterPack.js
 afterSign: scripts/macos/notarize.js
 
 dmg:

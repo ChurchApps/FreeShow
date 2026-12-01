@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import type { Item } from "../../../../types/Show"
+    import type { Item, Slide } from "../../../../types/Show"
     import { activeEdit, activeShow, outputs, overlays, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { menuClick } from "../../context/menuClick"
@@ -15,9 +15,10 @@
     import { isoLanguages } from "../../main/popups/localization/isoLanguages"
     import Movebox from "../../system/Movebox.svelte"
     import { isConditionMet } from "../scripts/itemHelpers"
-    import { getItemText } from "../scripts/textStyle"
+    import { getItemText, getSlideText } from "../scripts/textStyle"
 
     export let item: Item | null
+    export let slide: Slide | null = null // only for condition
     export let index: number
     export let ratio: number
     export let hideMovebox = false
@@ -130,7 +131,7 @@
         if (updaterInterval) clearInterval(updaterInterval)
     })
 
-    $: showItemState = item?.conditions?.showItem ? isConditionMet(item.conditions.showItem, getItemText(item), "default", conditionsUpdater) : false
+    $: showItemState = item?.conditions?.showItem ? isConditionMet(item.conditions.showItem, (item.type || "text") === "text" ? getItemText(item) : getSlideText(slide), "default", conditionsUpdater) : false
 </script>
 
 <!-- all icons are square, so only corner resizers need to be active -->

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
-    import { type CameraData, cameraManager } from "../../../media/cameraManager"
+    import { type CameraData, CameraBinding, cameraManager } from "../../../media/cameraManager"
     import { media, os, outputs, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
@@ -39,44 +39,36 @@
         cameraManager.play(videoOverflowElem)
     }
 
-    let isDestroyed = false
     let isHovered = false
+    const binding = new CameraBinding()
 
-    onMount(capture)
-    async function capture() {
-        if (disablePreview) return
+    $: if (cam?.id && videoElem && (cam.id !== binding.currentId || !videoElem.srcObject)) updateCamera()
+
+    async function updateCamera() {
+        if (disablePreview || !videoElem || !cam?.id) return
         if (($special.cameraBad || []).includes(cam.id)) {
             loaded = true
             return
         }
 
         error = ""
-
-        const res = await cameraManager.attachCamera(videoElem, cam.id, {
+        await binding.update(videoElem, cam.id, {
             groupId: cam.group,
             preview: !item || preview,
+            disablePreview,
             isHovered: () => isHovered,
-            isDestroyed: () => isDestroyed
+            onError: (err) => {
+                error = err
+                loaded = true
+                if ($os.platform === "darwin") retryTimeout = setTimeout(updateCamera, 5000)
+            },
+            onLoaded: () => (loaded = true)
         })
-
-        if (isDestroyed) return
-
-        if (typeof res === "string") {
-            error = res
-            loaded = true
-
-            // retry
-            if ($os.platform === "darwin") retryTimeout = setTimeout(capture, 5000)
-        } else {
-            loaded = true
-        }
     }
 
     onDestroy(() => {
-        isDestroyed = true
-
         if (retryTimeout) clearTimeout(retryTimeout)
-        cameraManager.detachCamera(videoElem, cam.id)
+        binding.destroy(videoElem, !item || preview)
     })
 
     let dispatch = createEventDispatcher()
@@ -133,7 +125,7 @@
             </video>
         {/if}
         <div class="mediaContainer" style={cropState.mediaContainerStyle}>
-            <video style={style} bind:this={videoElem}>
+            <video {style} bind:this={videoElem}>
                 <track kind="captions" />
             </video>
         </div>

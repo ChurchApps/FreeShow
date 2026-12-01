@@ -294,7 +294,7 @@ export interface AudioEffectsConfig {
 }
 export interface AudioEffectInstance {
     id: string
-    type: "equalizer" | "filter" | "noiseGate" | "compressor" | "limiter" | "reverb" | "delay" | "stereoShaper"
+    type: "equalizer" | "filter" | "noiseGate" | "compressor" | "deEsser" | "limiter" | "reverb" | "delay" | "stereoShaper"
     enabled: boolean
     config?: any
 }

@@ -33,6 +33,8 @@ import {
     outputState,
     overlays,
     overlayTimers,
+    playerVideos,
+    playingVideos,
     projects,
     scenes,
     scriptures,
@@ -47,8 +49,7 @@ import {
     theme,
     themes,
     transitionData,
-    usageLog,
-    playerVideos
+    usageLog
 } from "../../stores"
 import { trackScriptureUsage } from "../../utils/analytics"
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
@@ -359,16 +360,12 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
     if (type === "background") {
         if (data) {
             const newPath = data.path || data.id || ""
+            const playingBgs = get(playingVideos).filter((v) => v.type === "background")
+            const hasActiveBg = playingBgs.length > 0 || allOutputIds.some((outputId) => !!get(outputs)[outputId]?.out?.background)
 
             // stop any playing backgrounds (if different than new path)
-            let hasActiveBg = false
-            allOutputIds.forEach((outputId) => {
-                const currentBg = get(outputs)[outputId]?.out?.background
-                const bgPath = currentBg?.path || currentBg?.id || ""
-                if (bgPath) hasActiveBg = true
-
-                // this will "break" any playing video items if it's the same
-                if (bgPath && bgPath !== newPath) VideoPlayer.stop(bgPath, outputId)
+            playingBgs.forEach((v) => {
+                if (v.path !== newPath) VideoPlayer.stop(v.path)
             })
 
             VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)

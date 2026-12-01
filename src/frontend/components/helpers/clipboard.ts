@@ -613,7 +613,8 @@ const pasteActions = {
         const copiedIds: string[] = data.slides.map((a) => a.id)
         const newSlides: any[] = []
         const layouts: any[] = []
-        const addedChildren: string[] = []
+        // add children correctly if both parent and children is selected
+        const addedChildren: string[] = data.slides.flatMap((slide) => slide.children || []).filter((childId) => copiedIds.includes(childId))
 
         data.slides.forEach((slide, i) => {
             if (slide.group === null && addedChildren.includes(slide.id)) return
@@ -644,6 +645,10 @@ const pasteActions = {
         if (!Object.keys(get(showsCache)[showId]?.slides || {}).length) {
             removeTemplatesFromShow(showId)
         }
+
+        // reverse to paste at correct order
+        newSlides.reverse()
+        layouts.reverse()
 
         history({ id: "SLIDES", newData: { data: newSlides, layouts, media: data.media, index: index !== undefined ? index + 1 : undefined } })
     },

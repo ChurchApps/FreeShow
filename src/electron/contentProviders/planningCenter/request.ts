@@ -105,10 +105,19 @@ function parseChordChartIntoSections(chordChart: string): SongSection[] {
 
         if (isPlanningCenterKeywordLine(trimmed)) continue
 
-        // Detect section headers (VERSE, CHORUS, BRIDGE, etc.)
-        // Order matters: longer patterns first (PRECORO before PRE, INSTRUMENTAL before INTRO, VERSE before VERS)
-        const sectionMatch = trimmed.match(/^\[?(POST-CHORUS|POSTCHORUS|POST-CORO|POSTCORO|PRE-CHORUS|PRECHORUS|PRE-CORO|PRECORO|INSTRUMENTAL|ESTRIBILLO|BREAKDOWN|TURNAROUND|INTERLUDE|REFRENG|REFRAIN|ENDING|PUENTE|CHORUS|VERSE|VERSO|BRIDGE|INTRO|OUTRO|FINAL|BREAK|HOOK|VAMP|POST|VERS|CORO|PRE|TAG)(\s*\d+)?\]?(?:\s|$)/i)
-        if (sectionMatch) {
+        const bracketedHeader = trimmed.match(/^\[([^\]]+)\]$/)
+        const bracketedLabel = bracketedHeader?.[1].trim()
+        const bracketedChord = Boolean(bracketedLabel && (bracketedLabel === "|" || bracketedLabel === "/" || bracketedLabel.includes("|") || chordTokenRegex.test(bracketedLabel) || /^#\d+/.test(bracketedLabel)))
+        const colonHeader = /^[\d\s]*[\p{L}\w\s-]+\s*:\s*([xх]\d+)?$/iu.test(trimmed)
+        let headerLabel = ""
+        if (bracketedLabel && !bracketedChord) headerLabel = bracketedLabel
+        else if (colonHeader)
+            headerLabel = trimmed
+                .replace(/[\[\]'":]+/g, "")
+                .replace(/[xх]\d+$/i, "")
+                .trim()
+
+        if (headerLabel) {
             // Save previous section if exists (including sections with only chords)
             if (currentSectionLabel) {
                 const content = currentSectionContent.filter((l) => l.trim()).join("\n")
@@ -119,7 +128,7 @@ function parseChordChartIntoSections(chordChart: string): SongSection[] {
                     })
                 }
             }
-            currentSectionLabel = sectionMatch[0].trim().replace(/[\[\]]/g, "")
+            currentSectionLabel = headerLabel
             currentSectionContent = []
             continue
         }
@@ -593,8 +602,6 @@ async function processSongItem(item: ProjectItem, itemsEndpoint: string, placeho
     const song = songArrangement.attributes
     const sequence = item.custom_arrangement_sequence || song.sequence || []
 
-    let sections: SongSection[] = []
-
     // Get sections from API first
     let apiSections: SongSection[] = (await pcoRequest({ scope: "services", endpoint: `${arrangementEndpoint}/sections` }))[0]?.attributes.sections || []
 
@@ -620,21 +627,7 @@ async function processSongItem(item: ProjectItem, itemsEndpoint: string, placeho
         }
     })
 
-    sections = mergedSections
-
-    if (!sections.length) {
-        sections = sequence.map((id: any) => ({ label: id, lyrics: "" }))
-    }
-
-    // Order sections according to the arrangement sequence
-    if (sequence.length && sections.length) {
-        sections = getOrderedSections(sections, sequence)
-    }
-
-    // Debug log if we have a sequence but no sections after ordering
-    if (sequence.length && !sections.length) {
-        console.warn(`Planning Center: Song "${songData.attributes?.title}" has sequence but no matching sections. Sequence: ${sequence.join(", ")}`)
-    }
+    const sections = sequence.length ? getOrderedSections(mergedSections, sequence) : mergedSections
 
     const show = getShow(songData, song, sections)
     const showId = `pcosong_${songData.id}`
@@ -645,33 +638,53 @@ async function processSongItem(item: ProjectItem, itemsEndpoint: string, placeho
     }
 }
 
-function findSectionByLabel(label: string, sections: SongSection[]): SongSection | undefined {
-    const search = label.toLowerCase().replace(/\s+/g, "")
-    // Exact or normalized/no-space match
-    const found = sections.find((s) => s.label.toLowerCase().replace(/\s+/g, "") === search)
-    if (found) return found
+function normalizeSectionLabel(label: string): string {
+    return label
+        .replace(/^\[|\]$/g, "")
+        .toLowerCase()
+        .replace(/[\s_-]+/g, "")
+}
 
-    // Partial/prefix match
-    return sections.find((s) => {
-        const sLower = s.label.toLowerCase()
-        const labelLower = label.toLowerCase()
-        return sLower.startsWith(labelLower) || labelLower.startsWith(sLower)
+function getSectionLabelForms(label: string): Set<string> {
+    const words =
+        label
+            .replace(/^\[|\]$/g, "")
+            .toLowerCase()
+            .match(/[a-z]+|\d+/g) || []
+    const nameWords = words.filter((word) => /^[a-z]+$/.test(word))
+    const numbers = words.filter((word) => /^\d+$/.test(word)).join("")
+
+    return new Set([words.join(""), `${nameWords.map((word) => word[0]).join("")}${numbers}`])
+}
+
+function findSectionByLabel(label: string, sections: SongSection[]): SongSection | undefined {
+    const search = normalizeSectionLabel(label)
+    const exactMatches = sections.filter((section) => normalizeSectionLabel(section.label) === search)
+    if (exactMatches.length === 1) return exactMatches[0]
+    if (exactMatches.length > 1) return undefined
+
+    const searchForms = getSectionLabelForms(label)
+    const abbreviatedMatches = sections.filter((section) => {
+        const sectionForms = getSectionLabelForms(section.label)
+        return [...searchForms].some((form) => sectionForms.has(form))
     })
+    if (abbreviatedMatches.length === 1) return abbreviatedMatches[0]
+    if (abbreviatedMatches.length > 1) return undefined
+
+    const partialMatches = sections.filter((section) => {
+        const candidate = normalizeSectionLabel(section.label)
+        return candidate.startsWith(search) || search.startsWith(candidate)
+    })
+
+    return partialMatches.length === 1 ? partialMatches[0] : undefined
 }
 
 function getOrderedSections(sections: SongSection[], sequence: any[]): SongSection[] {
-    const orderedSections: SongSection[] = []
-
-    sequence.forEach((label) => {
-        const foundSection = findSectionByLabel(String(label), sections)
-        if (foundSection) {
-            orderedSections.push({ ...foundSection })
-        } else {
-            orderedSections.push({ label: String(label), lyrics: "" })
-        }
+    return sequence.map((label) => {
+        const name = String(label)
+        const foundSection = findSectionByLabel(name, sections)
+        return foundSection ? { ...foundSection } : { label: name, lyrics: "" }
     })
-
-    return orderedSections
 }
 
 function normalizeSongSection(section: SongSection): SongSection {
