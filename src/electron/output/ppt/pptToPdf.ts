@@ -7,6 +7,7 @@ import { ToMain } from "../../../types/IPC/ToMain"
 import { sendToMain } from "../../IPC/main"
 import { openURL } from "../../IPC/responsesMain"
 import { getDataFolderPath, sanitizeFileName, selectFilesDialog } from "../../utils/files"
+import { convertWithLibreOffice, LIBREOFFICE_DOWNLOAD_URL } from "./libreOffice"
 
 export async function pptToPdf() {
     const files = await selectFilesDialog("", { name: "PowerPoint", extensions: ["ppt", "pptx"] }, false)
@@ -42,33 +43,12 @@ async function processPptToPdf(inputPath: string, outputPath: string, outputFold
 
     // 3. Both failed or not installed -> Alert user and open LibreOffice download link
     sendToMain(ToMain.ALERT, isWindows ? "LibreOffice or PowerPoint is not installed or not found in default location.<br>Upon LibreOffice installation, it's recommended to enable the 'Add to PATH' option." : isMac ? "LibreOffice or PowerPoint is not installed or not found" : "LibreOffice is not installed or not found")
-    setTimeout(() => openURL("https://www.libreoffice.org/download/"), 500)
+    setTimeout(() => openURL(LIBREOFFICE_DOWNLOAD_URL), 500)
 }
 
 // SHELL
 
 const execFileAsync = promisify(execFile)
-
-const DEFAULT_SOFFICE_PATHS: Record<string, string[]> = {
-    win32: [path.join(process.env.PROGRAMFILES || "C:\\Program Files", "LibreOffice", "program", "soffice.exe"), path.join(process.env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)", "LibreOffice", "program", "soffice.exe")],
-    darwin: ["/Applications/LibreOffice.app/Contents/MacOS/soffice"],
-    linux: ["/usr/bin/soffice", "/usr/bin/libreoffice"]
-}
-
-function getSofficePath(): string {
-    const paths = DEFAULT_SOFFICE_PATHS[process.platform] || []
-    return paths.find((p) => fs.existsSync(p)) || "soffice"
-}
-
-async function convertWithLibreOffice(inputPath: string, outputPath: string, outputFolder: string): Promise<boolean> {
-    try {
-        const sofficePath = getSofficePath()
-        await execFileAsync(sofficePath, ["--headless", "--convert-to", "pdf", "--outdir", outputFolder, inputPath], { timeout: 120000 })
-        return fs.existsSync(outputPath)
-    } catch (err) {
-        return false
-    }
-}
 
 async function convertWithPowerPoint(inputPath: string, outputPath: string): Promise<boolean> {
     if (!isWindows && !isMac) return false

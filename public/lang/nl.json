@@ -25,7 +25,9 @@
         "action": "Actie",
         "theme": "Thema",
         "clipboard": "Klembord",
-        "text": "Tekstbestand"
+        "text": "Tekstbestand",
+        "powerpoint_images": "PowerPoint (getrouw)",
+        "powerpoint_images_tip": "Exacte weergave als afbeeldingen, met notities en video. Vereist LibreOffice."
     },
     "guide": {
         "start": "Snelstartgids",

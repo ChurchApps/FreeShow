@@ -1143,7 +1143,8 @@ export async function getPDFThumbnails({ path, data }: API_media) {
             canvas.width = viewport.width
 
             await page.render({ canvas, canvasContext: context, viewport }).promise
-            const base64 = canvas.toDataURL("image/jpeg")
+            // PNG is used by the PowerPoint (getrouw) import for lossless slide images
+            const base64 = canvas.toDataURL(data?.format === "png" ? "image/png" : "image/jpeg")
             pages.push(base64)
 
             const renderProgress = Math.round(((i + 1) / Math.max(1, pageCount)) * renderPhasePercent)

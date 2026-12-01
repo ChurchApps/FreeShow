@@ -6,6 +6,7 @@
     import { translateText } from "../../../utils/language"
     import { presentationExtensions } from "../../../values/extensions"
     import Icon from "../../helpers/Icon.svelte"
+    import { getResolution } from "../../helpers/output"
     import HRule from "../../input/HRule.svelte"
     import InputRow from "../../input/InputRow.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -63,6 +64,7 @@
 
     const powerpoint_options = [
         { name: "info.slides", description: "Imperfect formatting.", icon: "txt", click: pptText },
+        { name: "formats.powerpoint_images", description: "formats.powerpoint_images_tip", icon: "powerpoint", click: convertToImages },
         { name: "PDF", description: `Requires LibreOffice${$os.platform === "linux" ? "" : " or PowerPoint"} installed.`, icon: "pdf", click: convertToPdf },
         { name: "PDF (Online)", description: "Requires network connection, and manual steps.", icon: "pdf", click: onlineConvert },
         { name: "Controller (Deprecated)", description: "Requires PowerPoint/Keynote installed. Useful for live streams, but buggy.", icon: "powerkey", click: pptController }
@@ -74,6 +76,10 @@
     }
     function convertToPdf() {
         sendMain(Main.PPT_TO_PDF)
+    }
+    function convertToImages() {
+        sendMain(Main.PPT_TO_IMAGES, { resolution: getResolution() })
+        activePopup.set(null)
     }
     function onlineConvert() {
         sendMain(Main.URL, "https://www.ilovepdf.com/powerpoint_to_pdf")

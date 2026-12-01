@@ -36,6 +36,7 @@ import { convertMediaShout } from "../converters/mediashout"
 import { convertOpenLP } from "../converters/openlp"
 import { convertOpenSong } from "../converters/opensong"
 import { convertPowerpoint } from "../converters/powerpoint/powerpointImporter"
+import { convertPowerpointImages } from "../converters/powerpoint/powerpointImages"
 import { addToProject, importProject, updateRecentlyAddedFiles } from "../converters/project"
 import { convertProPresenter } from "../converters/propresenter"
 import { convertQuelea } from "../converters/quelea"
@@ -670,6 +671,7 @@ export const mainResponses: MainResponses = {
             chordpro: () => convertChordPro(data),
             csv: () => convertCSV(data),
             powerpoint: () => convertPowerpoint(data),
+            powerpoint_images: () => convertPowerpointImages(data as any),
             word: () => convertTexts(data),
             // Other programs
             propresenter: () => convertProPresenter(data as { content: any; name: string; extension: string }[]),
