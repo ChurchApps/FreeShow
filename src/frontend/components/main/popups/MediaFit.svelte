@@ -1,8 +1,10 @@
 <script lang="ts">
     import { activePopup, popupData, styles } from "../../../stores"
+    import { translateText } from "../../../utils/language"
     import { mediaFitOptions } from "../../edit/values/boxes"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
 
     let currentValue = $popupData.active || "contain"
@@ -40,10 +42,17 @@
         $popupData.updateCustom?.({ key, value })
     }
 
-    let showMore = false
+    const positionOptions = [
+        { value: "center", label: translateText("edit.align_center") },
+        { value: "start", label: translateText("inputs.start") },
+        { value: "end", label: translateText("inputs.end") }
+    ]
+
+    const initialData = $styles[$popupData.styleId]
+    let showMore = (currentValue === "blur" && ((initialData?.blurAmount ?? 6) !== 6 || (initialData?.blurOpacity || 0.3) !== 0.3)) || (currentValue === "cover" && (initialData?.fitPosition || "center") !== "center")
 </script>
 
-{#if currentValue === "blur" && styleId}
+{#if (currentValue === "blur" || currentValue === "cover") && styleId}
     <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
 {/if}
 
@@ -59,13 +68,17 @@
     {/each}
 </div>
 
-<!-- object-position ? -->
-
-{#if showMore}
-    <div class="options">
-        <MaterialNumberInput label="edit.blur" value={currentData.blurAmount ?? 6} defaultValue={6} max={50} on:change={(e) => customUpdate("blurAmount", e.detail)} />
-        <MaterialNumberInput label="edit.opacity" value={(currentData.blurOpacity || 0.3) * 100} defaultValue={30} min={1} max={100} on:change={(e) => customUpdate("blurOpacity", e.detail / 100)} />
-    </div>
+{#if showMore && styleId}
+    {#if currentValue === "blur"}
+        <div class="options">
+            <MaterialNumberInput label="edit.blur" value={currentData.blurAmount ?? 6} defaultValue={6} max={50} on:change={(e) => customUpdate("blurAmount", e.detail)} />
+            <MaterialNumberInput label="edit.opacity" value={(currentData.blurOpacity || 0.3) * 100} defaultValue={30} min={1} max={100} on:change={(e) => customUpdate("blurOpacity", e.detail / 100)} />
+        </div>
+    {:else if currentValue === "cover"}
+        <div class="options">
+            <MaterialDropdown label="edit.position" options={positionOptions} value={currentData.fitPosition || "center"} defaultValue="center" on:change={(e) => customUpdate("fitPosition", e.detail)} />
+        </div>
+    {/if}
 {/if}
 
 <style>

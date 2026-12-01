@@ -395,7 +395,8 @@ export function addVideoMarker(id: string, time: number, name: string = "") {
 export function getMediaStyle(mediaObj: MediaStyle | undefined, currentStyle: Styles | undefined) {
     const fitOptions = {
         blurAmount: currentStyle?.blurAmount ?? 6,
-        blurOpacity: currentStyle?.blurOpacity || 0.3
+        blurOpacity: currentStyle?.blurOpacity || 0.3,
+        fitPosition: currentStyle?.fitPosition === "start" ? "0% 0%" : currentStyle?.fitPosition === "end" ? "100% 100%" : "center"
     }
 
     const mediaStyle: MediaStyle = {
@@ -418,6 +419,7 @@ export function getMediaStyle(mediaObj: MediaStyle | undefined, currentStyle: St
     if (!mediaObj && !currentStyle) return mediaStyle
 
     Object.keys(mediaStyle).forEach((key) => {
+        if (key === "fitOptions" && currentStyle) return
         if (!mediaObj?.[key]) return
         mediaStyle[key] = mediaObj[key]
     })

@@ -18,6 +18,7 @@ export interface Styles {
     clearStyleBackgroundOnText?: boolean
     transition?: { [key: string]: Transition }
     fit?: MediaFit | null
+    fitPosition?: "center" | "start" | "end"
     blurAmount?: number
     blurOpacity?: number
     volume?: number
