@@ -14,7 +14,7 @@ export async function pptToImages(data: { resolution?: { width: number; height: 
     if (!files.length) return
 
     const importsFolder = getDataFolderPath("imports", "PowerPoint")
-    const resolution = data.resolution?.width && data.resolution?.height ? data.resolution : { width: 1920, height: 1080 }
+    const resolution = getPixelResolution(data.resolution)
     // TODO engine A ("powerpoint"): choose here when PowerPoint is installed, see pptToImagesCore.ts
     const engine: PptImagesEngine = data.engine || "libreoffice"
 
@@ -54,6 +54,14 @@ export async function pptToImages(data: { resolution?: { width: number; height: 
 
     if (!results.length) return
     sendToMain(ToMain.IMPORT2, { channel: "powerpoint_images", data: results.map((result) => ({ name: result.name, content: result })) })
+}
+
+// the frontend can pass an aspect ratio (e.g. 16:9) instead of pixels: slides are 1920 px wide
+function getPixelResolution(resolution?: { width: number; height: number }) {
+    if (!resolution?.width || !resolution?.height) return { width: 1920, height: 1080 }
+    if (resolution.width >= 320 && resolution.height >= 180) return resolution
+
+    return { width: 1920, height: Math.round((1920 * resolution.height) / resolution.width) }
 }
 
 // render with pdf.js in the main window (same as the PDF import), and store as PNG
