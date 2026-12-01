@@ -63,14 +63,14 @@
     </Zoomed>
 
     {#if type === "video"}
-        <FloatingInputs side="center" style="width: 60%;">
+        <FloatingInputs side="center" style="width: calc(100% - 24px);">
             <MaterialButton title={videoData.paused ? "media.play" : "media.pause"} on:click={() => (videoData.paused = !videoData.paused)}>
                 <Icon id={videoData.paused ? "play" : "pause"} white={videoData.paused} size={1.3} />
             </MaterialButton>
 
             <div class="divider" />
 
-            <VideoSlider path={mediaPath} bind:videoData bind:videoTime big />
+            <VideoSlider path={mediaPath} bind:videoData bind:videoTime big showWaveform />
 
             <div class="divider" />
 

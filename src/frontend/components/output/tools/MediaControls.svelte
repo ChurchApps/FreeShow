@@ -121,7 +121,7 @@
     {#if big}
         <!--  -->
         {#if isVideo}
-            <FloatingInputs side="center" style="width: 80%;">
+            <FloatingInputs side="center" style="width: calc(100% - 24px);">
                 <MaterialButton title={videoData.paused ? "media.play" : "media.pause"} disabled={$outLocked} on:click={playPause}>
                     <Icon id={videoData.paused ? "play" : "pause"} white={videoData.paused} size={1.5} />
                 </MaterialButton>
