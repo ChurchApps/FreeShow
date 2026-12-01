@@ -118,8 +118,9 @@
     }
 
     let fullLength = false
-    $: validDuration = Number.isFinite(videoData?.duration) && videoData.duration > 0 ? videoData.duration : 0
+    $: rawDuration = Number.isFinite(videoData?.duration) && videoData.duration > 0 ? videoData.duration : 0
     $: validTime = Number.isFinite(videoTime) && videoTime > 0 ? videoTime : 0
+    $: validDuration = rawDuration > 0 ? rawDuration : validTime
     $: displayTime = Math.max(0, validDuration ? Math.min(validTime, validDuration) : validTime)
     $: remainingTime = Math.max(0, validDuration - Math.floor(displayTime))
 </script>

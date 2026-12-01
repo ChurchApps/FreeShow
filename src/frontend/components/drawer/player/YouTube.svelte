@@ -56,8 +56,11 @@
 
                 // report back to the VideoShow preview
                 if (preview && !seeking) videoTime = player.getCurrentTime()
-                const duration = preview && !videoData.duration ? player.getDuration() : 0
-                if (duration) videoData.duration = duration
+                if (preview) {
+                    const duration = player.getDuration()
+                    if (duration > 0) videoData.duration = duration
+                    else if (videoTime > (videoData.duration || 0)) videoData.duration = videoTime
+                }
             } catch {}
         }, 250)
     }
@@ -66,12 +69,12 @@
     })
 
     let seeking = false
-    $: if (!seeking && videoTime !== undefined) seekPlayer()
-    function seekPlayer() {
-        if (!player || !loaded || Math.abs(player.getCurrentTime() - videoTime) < 2) return
+    $: if (videoTime !== undefined) seekPlayer(videoTime)
+    function seekPlayer(time: number) {
+        if (!player || !loaded || seeking || Math.abs(player.getCurrentTime() - time) < 2) return
 
         seeking = true
-        player.seekTo(videoTime, true)
+        player.seekTo(time, true)
 
         setTimeout(() => {
             seeking = false
@@ -79,8 +82,9 @@
     }
 
     // pause/play state
-    $: if (player && loaded && !seeking && videoData.paused !== undefined) {
-        if (videoData.paused) player.pauseVideo()
+    $: paused = videoData.paused
+    $: if (player && loaded && paused !== undefined) {
+        if (paused) player.pauseVideo()
         else player.playVideo()
     }
 

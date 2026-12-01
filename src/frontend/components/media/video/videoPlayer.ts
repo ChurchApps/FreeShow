@@ -34,6 +34,8 @@ type VirtualAudioElement = {
     currentTime: number
     timeTick: TimeInterpolator
     duration: number
+    isLive?: boolean
+    liveStartedAt?: number
     paused: boolean
     loop: boolean
     muted: boolean
@@ -60,6 +62,7 @@ export type PlayingVideoState = {
     /** when currentTime was read, in epoch ms */
     at?: number
     duration: number
+    isLive?: boolean
     paused: boolean
     loop: boolean
     muted: boolean
@@ -147,7 +150,8 @@ export class VideoPlayer {
         const softLoop = globalOpts.softLoop || 0
         const loop = globalOpts.loop ?? false
         const fromTime = globalOpts.fromTime || 0
-        const toTime = globalOpts.toTime || audio.duration
+        const isLive = "isLive" in audio && audio.isLive
+        const toTime = globalOpts.toTime || (isLive ? 0 : audio.duration)
         const volume = options.volume !== undefined ? options.volume : globalOpts.volume
 
         playingVideos.update((a) => {
@@ -226,7 +230,7 @@ export class VideoPlayer {
                 item.softLoop = data.softLoop || 0
                 if (data.loop !== undefined) item.loop = data.loop
                 item.fromTime = data.fromTime || 0
-                item.toTime = data.toTime || audio.duration
+                item.toTime = data.toTime || ("isLive" in audio && audio.isLive ? 0 : audio.duration)
                 const hasCustomBounds = item.fromTime > 0 || (item.toTime > 0 && item.toTime < audio.duration)
                 audio.loop = !!item.loop && !hasCustomBounds
             }
@@ -282,10 +286,18 @@ export class VideoPlayer {
             const path = playerData?.id || ""
             const data = await (playerData?.type === "youtube" ? getYouTubeData(path) : playerData?.type === "vimeo" ? getVimeoData(path) : null)
 
+            const duration = data?.duration || 0
+            const isLive = !!(data as any)?.isLive || duration <= 0
+            const timeTick = new TimeInterpolator()
+            const currentTime = isLive ? duration : 0
+            if (currentTime > 0) timeTick.update(currentTime)
+
             return {
-                currentTime: 0,
-                timeTick: new TimeInterpolator(),
-                duration: data?.duration || 0,
+                currentTime,
+                timeTick,
+                duration,
+                isLive,
+                liveStartedAt: isLive && duration > 0 ? Date.now() - duration * 1000 : undefined,
                 paused: true,
                 loop: false,
                 muted: false
@@ -368,7 +380,9 @@ export class VideoPlayer {
         const audio = this.getAudio(path, outputIds ? outputIds[0] : undefined)
         if (!audio) return finish()
 
-        const endingTime = this.getEndTime(path, audio.duration, outputIds)
+        const isLive = "isLive" in audio && audio.isLive
+        const customEndTime = this.getOptions(path, outputIds)?.toTime
+        const endingTime = isLive && !customEndTime ? 0 : this.getEndTime(path, audio.duration, outputIds)
 
         // unknown length (e.g. live streams), does not have a defined ending
         if (endingTime <= 0 && !force) return finish()
@@ -515,7 +529,9 @@ export class VideoPlayer {
             if (!audio) return
 
             // go back to start if played after paused when reached end time
-            const endingTime = this.getEndTime(path, audio.duration, video.linkedOutputIds)
+            const isLive = "isLive" in audio && audio.isLive
+            const customEndTime = this.getOptions(path, video.linkedOutputIds)?.toTime
+            const endingTime = isLive && !customEndTime ? 0 : this.getEndTime(path, audio.duration, video.linkedOutputIds)
             if (endingTime > 0 && audio.currentTime >= endingTime - 0.1) {
                 const startTime = this.getStartTime(path, undefined, video.linkedOutputIds)
                 audio.currentTime = startTime
@@ -526,6 +542,7 @@ export class VideoPlayer {
                 AudioAnalyser.resumeContext()
                 audio.play().catch((err) => console.warn("[VideoPlayer] play failed:", err?.name))
             } else if ("timeTick" in audio) {
+                if (audio.isLive && !audio.liveStartedAt) audio.liveStartedAt = Date.now()
                 audio.paused = false
                 audio.timeTick.play()
             }
@@ -750,7 +767,8 @@ export class VideoPlayer {
         const audio = this.getAudio(path, outputId)
         if (!audio) return
 
-        if (key === "currentTime" && audio.duration > 0 && value > audio.duration + 3) value = 0
+        const isLive = "isLive" in audio && audio.isLive
+        if (key === "currentTime" && !isLive && audio.duration > 0 && value > audio.duration + 3) value = 0
 
         audio[key] = value
 
@@ -925,7 +943,13 @@ export class VideoPlayer {
 
                 if ("timeTick" in audio) audio.currentTime = audio.timeTick.value
 
-                if (audio.duration > 0 && audio.currentTime > audio.duration + 3) {
+                const isLive = "isLive" in audio && audio.isLive
+                if (isLive) {
+                    const elapsed = audio.liveStartedAt ? (Date.now() - audio.liveStartedAt) / 1000 : 0
+                    audio.duration = Math.max(audio.duration, audio.currentTime, elapsed)
+                }
+
+                if (!isLive && audio.duration > 0 && audio.currentTime > audio.duration + 3) {
                     audio.currentTime = 0
                     if ("timeTick" in audio) audio.timeTick.update(0)
                 }
@@ -956,6 +980,7 @@ export class VideoPlayer {
                         currentTime: Number.isFinite(activeAudio.currentTime) ? activeAudio.currentTime : 0,
                         at: Date.now(),
                         duration: Number.isFinite(activeAudio.duration) && activeAudio.duration > 0 ? activeAudio.duration : 0,
+                        isLive: "isLive" in activeAudio && !!activeAudio.isLive,
                         paused: isPaused,
                         loop: video.loop || false,
                         muted: isMuted,

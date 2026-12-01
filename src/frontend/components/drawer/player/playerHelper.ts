@@ -79,7 +79,7 @@ function parseTimestamp(value: string): number {
 
 let isLoadingIds: string[] = []
 
-export async function getYouTubeData(id: string): Promise<{ name: string; duration: number }> {
+export async function getYouTubeData(id: string): Promise<{ name: string; duration: number; isLive?: boolean }> {
     if (!id || id.length < 11) return { name: "", duration: 0 }
 
     if (isLoadingIds.includes(id)) return { name: "", duration: 0 }
@@ -88,6 +88,7 @@ export async function getYouTubeData(id: string): Promise<{ name: string; durati
     try {
         let name = ""
         let duration = 0
+        let isLive = false
 
         const response = await fetch(`https://www.youtube.com/oembed?url=http://www.youtube.com/watch?v=${id}&format=json`)
         if (response.ok) {
@@ -102,9 +103,16 @@ export async function getYouTubeData(id: string): Promise<{ name: string; durati
             if (match?.[1]) {
                 duration = parseInt(match[1], 10) || 0
             }
+
+            isLive = /"isLiveNow":true/.test(html)
+            if (isLive && !duration) {
+                const startMatch = html.match(/"startTimestamp":"([^"]+)"/)
+                const startMs = startMatch?.[1] ? Date.parse(startMatch[1]) : NaN
+                if (Number.isFinite(startMs)) duration = Math.max(0, Math.floor((Date.now() - startMs) / 1000))
+            }
         }
 
-        return { name, duration }
+        return { name, duration, isLive }
     } catch (error) {
         console.error("Error fetching YouTube video data:", error)
         return { name: "", duration: 0 }
