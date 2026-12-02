@@ -21,8 +21,10 @@ cp -a scripts/snap/gui/. snap/gui/
 cp config/building/snapcraft.yaml snap/snapcraft.yaml
 sed -i "s/version:.*/version: ${version}/" snap/snapcraft.yaml
 sed -i "s|source: dist/linux-unpacked/|source: ${app_dir}/|" snap/snapcraft.yaml
-mkdir -p "$app_dir/resources/app.asar.unpacked/node_modules/@img"
-cp -a "node_modules/@img/sharp-libvips-linux-$(node -p 'process.arch')" \
-  "$app_dir/resources/app.asar.unpacked/node_modules/@img/"
+libvips_dir="node_modules/@img/sharp-libvips-linux-$(node -p 'process.arch')"
+if [ -d "$libvips_dir" ]; then
+  mkdir -p "$app_dir/resources/app.asar.unpacked/node_modules/@img"
+  cp -a "$libvips_dir" "$app_dir/resources/app.asar.unpacked/node_modules/@img/"
+fi
 cp scripts/snap/*.sh "$app_dir"
 snapcraft --verbose pack
