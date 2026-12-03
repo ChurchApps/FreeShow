@@ -59,7 +59,7 @@
                     const arr = parseShadowValue(value)
                     value = arr[input.valueIndex]
                 } else if (input.key === "shape-outside") {
-                    const arr = parseShapeOutsideValue(value)
+                    const arr = parseShapeOutsideValue(value, item?.style)
                     value = arr[input.valueIndex]
                 } else {
                     value = value?.split(" ")[input.valueIndex]
@@ -161,7 +161,7 @@
                 const isInset = (input.key === "box-shadow" || input.key === "text-shadow") && currentValue.includes("inset")
                 let arr
                 if (input.key === "box-shadow" || input.key === "text-shadow") arr = parseShadowValue(currentValue)
-                else if (input.key === "shape-outside") arr = parseShapeOutsideValue(currentValue)
+                else if (input.key === "shape-outside") arr = parseShapeOutsideValue(currentValue, item?.style)
                 else arr = currentValue.split(" ").filter(Boolean)
                 arr[input.valueIndex] = value
 
