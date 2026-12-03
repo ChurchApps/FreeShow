@@ -152,6 +152,8 @@
         "restore_output": "Restore output",
         "background": "Background",
         "foreground": "Foreground",
+        "backdrop": "Backdrop",
+        "standalone": "Standalone",
         "slide": "Slide",
         "overlays": "Overlays",
         "audio": "Audio",

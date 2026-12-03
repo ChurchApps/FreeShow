@@ -375,7 +375,7 @@
 {#key mediaPath || showId}
     <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;">
         {#if isForeground && hasOutputWithoutBackground}
-            <FloatingBadge icon="type_foreground" title="preview.foreground" />
+            <FloatingBadge icon="type_foreground" title="preview.standalone" />
         {/if}
 
         <!-- TODO: info about: CTRL click to play at current pos -->

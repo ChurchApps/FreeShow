@@ -75,7 +75,7 @@
         {:else}
             <div id={mediaPath} class="media context #media_preview" style="flex: 1;overflow: hidden;position: relative;">
                 {#if isForeground && hasOutputWithoutBackground}
-                    <FloatingBadge icon="type_foreground" title="preview.foreground" />
+                    <FloatingBadge icon="type_foreground" title="preview.standalone" />
                 {/if}
 
                 <HoverButton

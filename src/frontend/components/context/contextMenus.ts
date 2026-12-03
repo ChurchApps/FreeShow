@@ -193,8 +193,8 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     system_open: { label: "main.system_open", icon: "launch" },
     media_type: { label: "clock.type", icon: "media", items: ["type_default", "type_background", "type_foreground"] },
     type_default: { label: "example.default", icon: "autofill" },
-    type_background: { label: "preview.background", icon: "type_background" },
-    type_foreground: { label: "preview.foreground", icon: "type_foreground" },
+    type_background: { label: "preview.backdrop", icon: "type_background" },
+    type_foreground: { label: "preview.standalone", icon: "type_foreground" },
     // LIVE
     startup_activate: { label: "actions.activate_on_startup", icon: "startup" },
     recording: { label: "actions.start_recording", icon: "record", iconColor: "#ff7a7a" },
