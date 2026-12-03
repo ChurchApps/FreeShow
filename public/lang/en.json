@@ -662,6 +662,7 @@
         "grid": "Grid view",
         "simple": "Simple view",
         "groups": "Groups view",
+        "grouped": "Grouped view",
         "list": "List view",
         "lyrics": "Lyrics view",
         "change_view": "Change slide view",

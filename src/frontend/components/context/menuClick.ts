@@ -1184,6 +1184,9 @@ const clickActions = {
     view_groups: () => {
         slidesOptions.set({ ...get(slidesOptions), mode: "groups" })
     },
+    view_grouped: () => {
+        slidesOptions.set({ ...get(slidesOptions), mode: "grouped" })
+    },
     view_list: () => {
         slidesOptions.set({ ...get(slidesOptions), mode: "list" })
     },

@@ -71,7 +71,14 @@
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
         view_simple: () => ($slidesOptions.mode === "simple" ? (enabled = true) : ""),
-        view_groups: () => ($slidesOptions.mode === "groups" ? (enabled = true) : ""),
+        view_groups: () => {
+            if ($slidesOptions.mode === "groups") enabled = true
+            else if (!getLayoutRef().some((a) => a.type === "child")) disabled = true
+        },
+        view_grouped: () => {
+            if ($slidesOptions.mode === "grouped") enabled = true
+            else if (!getLayoutRef().some((a) => a.type === "child")) disabled = true
+        },
         view_list: () => ($slidesOptions.mode === "list" ? (enabled = true) : ""),
         view_lyrics: () => ($slidesOptions.mode === "lyrics" ? (enabled = true) : ""),
         rename: () => {

@@ -10,8 +10,8 @@ import { getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { activeEdit, activeShow, refreshEditSlide, showsCache, slidesOptions } from "../stores"
 
-// only available with right click: "simple", "groups"
-const slidesViews = { grid: "list", list: "lyrics", lyrics: "grid", simple: "grid", groups: "grid" }
+// only available with right click: "simple", "groups", "grouped"
+const slidesViews = { grid: "list", list: "lyrics", lyrics: "grid", simple: "grid", groups: "grid", grouped: "grid" }
 export function changeSlidesView() {
     slidesOptions.set({ ...get(slidesOptions), mode: slidesViews[get(slidesOptions).mode] })
 }
