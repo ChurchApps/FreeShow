@@ -105,7 +105,7 @@ import { deleteCalendarEvents } from "../drawer/calendar/calendars"
 import { startOutputRecording, stopMediaRecorder } from "../drawer/live/recorder"
 import { playPauseGlobal } from "../drawer/timers/timers"
 import { addChords } from "../edit/scripts/chords"
-import { rearrangeItems, rearrangeStageItems } from "../edit/scripts/itemHelpers"
+import { copyItemToSlides, deleteLinkedItemFromSlides, rearrangeItems, rearrangeStageItems } from "../edit/scripts/itemHelpers"
 import { getItemText, getSelectionRange } from "../edit/scripts/textStyle"
 import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
@@ -431,6 +431,10 @@ const clickActions = {
     },
     delete_row: () => window.dispatchEvent(new CustomEvent("delete-row")),
     delete_col: () => window.dispatchEvent(new CustomEvent("delete-col")),
+    copy_item_to_all: (obj: ObjData) => copyItemToSlides(Number(obj.contextElem?.id?.slice(1)), "all"),
+    copy_item_to_following: (obj: ObjData) => copyItemToSlides(Number(obj.contextElem?.id?.slice(1)), "following"),
+    delete_item_from_other: (obj: ObjData) => deleteLinkedItemFromSlides(Number(obj.contextElem?.id?.slice(1)), "other"),
+    delete_item_from_following: (obj: ObjData) => deleteLinkedItemFromSlides(Number(obj.contextElem?.id?.slice(1)), "following"),
     duplicate: (obj: ObjData) => {
         if (duplicate(obj.sel)) return
 
