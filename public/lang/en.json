@@ -697,6 +697,8 @@
         "view_private": "Show private",
         "link_provider": "Link to another show",
         "unlink_provider": "Unlink from content provider",
+        "link": "Link",
+        "unlink": "Unlink",
         "import": "Import",
         "export": "Export",
         "save_to_file": "Save to file",
