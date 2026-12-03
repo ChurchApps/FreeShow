@@ -10,6 +10,7 @@ import { playFolder, togglePlayingMedia } from "../../utils/shortcuts"
 import { openProjectItem } from "../show/project"
 import { clone } from "./array"
 import { getAllActiveOutputIds, isOutputBound, setOutput } from "./output"
+import { loadShows } from "./setShow"
 import { checkActionTrigger, getFewestOutputLines, getItemWithMostLines, playPdf, updateOut } from "./showActions"
 import { _show } from "./shows"
 import { runActionId } from "../actions/actions"
@@ -139,8 +140,8 @@ export class OutputHelper {
     private static changeProjectItem(outputId: string, item: OutSlide | ShowRef | null = null, next: boolean, options: Options) {
         if (!get(focusMode) && get(special).nextItemOnLastSlide === false) return
 
-        // if any active output can still advance within the active show, wait for output(s) to reach end of active show before changing project item
-        if (this.canAnyOutputAdvanceInActiveShow(next, options)) return
+        // if any active output can still advance within the current show, wait for output(s) to reach end of show before changing project item
+        if (this.canAnyOutputAdvanceInActiveShow(next, options, item)) return
 
         const projectItems = this.getProjectItems()
         const projectItemIndex = this.getProjectItemIndex(item)
@@ -193,23 +194,23 @@ export class OutputHelper {
         if (options.playNext) {
             if ((newItem.type || "show") === "show") {
                 // allow show to load first
-                setTimeout(() => {
+                loadShows([newItem.id]).then(() => {
                     const newOut = this.getSubsequent(outputId, { id: newItem.id, layout: newItem.layout }, next)
                     if (newOut) this.playSlide(outputId, newOut, options.slideLayers)
-                }, 10)
+                })
             } else {
                 this.playItem(outputId, newItem, next, options)
             }
         }
     }
 
-    private static canAnyOutputAdvanceInActiveShow(next: boolean, options: Options): boolean {
-        const activeItem = this.getActiveItem()
-        if (!activeItem) return false
+    private static canAnyOutputAdvanceInActiveShow(next: boolean, options: Options, item: OutSlide | ShowRef | null = null): boolean {
+        const targetId = item?.id || this.getActiveItem()?.id
+        if (!targetId) return false
 
         return getAllActiveOutputIds().some((id) => {
             const show = this.getShow(id, next, options)
-            return show?.id === activeItem.id && !!this.getSubsequent(id, show, next)
+            return show?.id === targetId && !!this.getSubsequent(id, show, next)
         })
     }
 

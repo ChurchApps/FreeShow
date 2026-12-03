@@ -25,20 +25,22 @@ export function newSlideTimer(timerId: string, duration: number, folderPath = ""
         if (!get(slideTimers)[id]) return
 
         const data = get(slideTimers)[id].data || ""
+        const syncedIds = data ? [id] : getSyncedTimerIds(id)
 
         outputs.update((a) => {
-            if (a[id]?.out) a[id].out.transition = null
+            syncedIds.forEach((outputId) => {
+                if (a[outputId]?.out) a[outputId].out.transition = null
+            })
             return a
         })
 
         slideTimers.update((a) => {
-            delete a[id]
+            syncedIds.forEach((outputId) => delete a[outputId])
             return a
         })
 
         if (data) {
-            const isPDF = data.endsWith(".pdf")
-            if (isPDF) {
+            if (data.endsWith(".pdf")) {
                 startFolderTimer(data, { type: "pdf", path: "" })
                 OutputHelper.advanceOutput(id, "", { playNext: true })
             } else {
@@ -47,8 +49,33 @@ export function newSlideTimer(timerId: string, duration: number, folderPath = ""
             return
         }
 
-        OutputHelper.advanceOutput(id, "", { playNext: true })
+        syncedIds.forEach((outputId) => OutputHelper.advanceOutput(outputId, "", { playNext: true }))
     }
+}
+
+// if multiple outputs have timers that are essentially the same, then advance at the same time
+function getSyncedTimerIds(id: string): string[] {
+    const timers = get(slideTimers)
+    const outs = get(outputs)
+    const slide = outs[id]?.out?.slide
+    const max = timers[id]?.max
+    if (!slide?.id) return [id]
+
+    const ids = [id]
+    for (const [otherId, otherTimer] of Object.entries(timers)) {
+        if (otherId === id || !otherTimer || otherTimer.paused || !otherTimer.autoPlay || otherTimer.data || otherTimer.max !== max) continue
+
+        const otherSlide = outs[otherId]?.out?.slide
+        const sameSlide = otherSlide?.id === slide.id && otherSlide?.layout === slide.layout && otherSlide?.index === slide.index && otherSlide?.line === slide.line
+        if (!sameSlide) continue
+
+        const remaining = otherTimer.remaining && otherTimer.start ? otherTimer.remaining - (Date.now() - otherTimer.start) : (otherTimer.max - otherTimer.time) * 1000
+        if (remaining <= 500) {
+            otherTimer.timer?.clear()
+            ids.push(otherId)
+        }
+    }
+    return ids
 }
 
 const Timer: any = function (this: any, callback: (id: string) => void, delay: number, timerId: string) {
