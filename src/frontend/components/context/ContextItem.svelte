@@ -68,7 +68,7 @@
     let enabled: boolean = menu?.enabled ? true : false
     let customTitle: string = ""
 
-    // "Copy this item to all slides"
+    // "Copy to all slides"
     const checkLinkedItem = (key: keyof ReturnType<typeof getLinkedItemStatus>) => {
         if (!getLinkedItemStatus(Number(contextElem?.id?.slice(1)))[key]) hide = true
     }

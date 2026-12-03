@@ -109,7 +109,7 @@ export interface Slide {
 
 export interface Item {
     id?: string
-    linkId?: string // used to link items that were created with "Copy this item to all slides"
+    linkId?: string // used to link items that were created with "Copy to all slides"
     lines?: Line[]
     list?: List
     textFit?: AutosizeTypes // auto size text fix option (default: shrinkToFit)

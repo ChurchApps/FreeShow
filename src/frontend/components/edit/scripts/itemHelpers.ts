@@ -554,7 +554,7 @@ export function getDynamicValue(id: string, type: "default" | "stage" = "default
     return value
 }
 
-// Copy this item to all slides
+// Copy to all slides
 
 function getSlideItemContext(itemIndex: number) {
     const showId = get(activeShow)?.id
