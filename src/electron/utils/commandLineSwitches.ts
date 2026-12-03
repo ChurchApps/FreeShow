@@ -26,13 +26,19 @@ function applyLinuxSwitches() {
 
     // VA-API hardware video decode/encode
     const linuxVaapi = process.env.FS_LINUX_VAAPI
-    if (linuxVaapi !== "0" && config.get("disableHardwareAcceleration") !== true) {
+    const renderNodePinned = app.commandLine.hasSwitch("render-node-override")
+    if (linuxVaapi === "0") {
+        console.info("[LINUX] FS_LINUX_VAAPI=0: VA-API hardware video decode DISABLED")
+    } else if (renderNodePinned && !linuxVaapi) {
+        // On multi-GPU Linux with --render-node-override, VA-API can decode on a different
+        // DRM node than Chromium's pinned GBM device, causing gbm_bo_import to fail and
+        // crash the GPU process (exit_code=8704). Users can still opt in with FS_LINUX_VAAPI=1.
+        console.info("[LINUX] VA-API hardware video decode skipped (--render-node-override is active; set FS_LINUX_VAAPI=1 to force)")
+    } else if (config.get("disableHardwareAcceleration") !== true) {
         let vaapiFeatures = "AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks"
         if (linuxVaapi === "zero") vaapiFeatures += ",AcceleratedVideoDecodeLinuxZeroCopyGL"
         appendEnableFeatures(vaapiFeatures)
         console.info(`[LINUX] VA-API hardware video decode enabled by default (--enable-features=${app.commandLine.getSwitchValue("enable-features")})`)
-    } else if (linuxVaapi === "0") {
-        console.info("[LINUX] FS_LINUX_VAAPI=0: VA-API hardware video decode DISABLED")
     }
 
     if (process.env.FS_LINUX_MEDIA_LOG === "1") {
