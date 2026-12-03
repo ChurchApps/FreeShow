@@ -336,15 +336,12 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     // get output slide
     const outputIds = specificOutputId ? (resolveOutputId(specificOutputId) ? [resolveOutputId(specificOutputId)!] : [specificOutputId]) : resolvedBindings.length ? resolvedBindings : getActiveOutputs(get(outputs), true, false, true)
 
-    // WIP custom next slide timer duration (has to be changed on slide click & in preview as well)
-    // let outputWithLine = outputIds.find((id: string) => get(outputs)[id].out?.slide?.line !== undefined)
-    // let outSlide = get(outputs)[outputWithLine]?.out?.slide || {}
-    // let showSlide = outSlide.index !== undefined ? _show(outSlide.id).slides([layout[index].id]).get()[0] : null
-    // let slideLines = showSlide ? getItemWithMostLines(showSlide) : null
-    // let outputWithLines = getOutputWithLines() || 0
-    // let maxLines = slideLines && outSlide.index !== null ? (outputWithLines >= slideLines ? 0 : Math.ceil(slideLines / outputWithLines)) : 0
-    const duration = data.nextTimer
-    // if (maxLines) duration /= maxLines
+    // divide next slide timer by number of line splits so total slide duration stays equal to nextTimer
+    const amountOfLinesToShow = getFewestOutputLines()
+    const showSlide = data.nextTimer && amountOfLinesToShow ? _show(showId).slides([layout[index].id]).get()?.[0] : null
+    const slideLines = showSlide ? getItemWithMostLines(showSlide) : 0
+    const maxSplits = amountOfLinesToShow && slideLines > amountOfLinesToShow ? Math.ceil(slideLines / amountOfLinesToShow) : 1
+    const duration = (data.nextTimer || 0) / maxSplits
 
     // find any selected output with no lines
     const outputAtLine = outputIds.find((id: string) => get(outputs)[id]?.out?.slide?.line)
