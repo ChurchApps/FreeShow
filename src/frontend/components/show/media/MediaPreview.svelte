@@ -71,10 +71,11 @@
                     on:click={() => {
                         if ($outLocked) return
 
-                        const type = getMediaLayerType(mediaPath, mediaStyle)
-                        if (type === "foreground" || type !== "background") clearSlide(true)
+                        const layerType = getMediaLayerType(mediaPath, mediaStyle)
+                        const ignoreLayer = layerType !== "background"
+                        if (ignoreLayer) clearSlide(true)
 
-                        setOutput("background", { path: mediaPath, ...mediaStyle, fit: mediaData.fit || "" })
+                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: mediaData.fit || "", ignoreLayer })
                     }}
                 >
                     {#if mediaStyle.fit === "blur"}
