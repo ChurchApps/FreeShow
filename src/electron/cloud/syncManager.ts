@@ -15,20 +15,7 @@ import { getS3SyncManager } from "./S3SyncManager"
 import { SyncLedger, type Changes } from "./syncLedger"
 
 export type SyncProviderId = "churchApps" | "s3"
-
-// a sync provider stores the synced data as "current.zip" and a weekly "previous.zip" backup
-interface SyncProvider {
-    hasValidConnection(): Promise<boolean>
-    getTeams(): Promise<{ id: string; churchId: string; name: string }[]>
-    existingData(churchId: string, teamId: string): Promise<boolean>
-    getData(churchId: string, teamId: string, outputFolderPath: string): Promise<string | null>
-    uploadData(teamId: string, filePath: string): Promise<boolean>
-    getBackup(churchId: string, teamId: string, outputFolderPath: string): Promise<string | null>
-    getBackupModified(churchId: string, teamId: string): Promise<number>
-    uploadBackup(teamId: string, filePath: string): Promise<boolean>
-}
-
-const getManager: { [key in SyncProviderId]: () => SyncProvider | null } = {
+const getManager = {
     churchApps: getChurchAppsSyncManager,
     s3: getS3SyncManager
 }

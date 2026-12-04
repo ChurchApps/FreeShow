@@ -3,7 +3,7 @@
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { activePopup, autosave, cloudSyncData, dataPath, driveData, driveKeys, popupData, providerConnections, saved, special, statusIndicator } from "../../../stores"
+    import { activePopup, alertMessage, autosave, cloudSyncData, dataPath, driveData, driveKeys, popupData, providerConnections, saved, special, statusIndicator } from "../../../stores"
     import { changeTeam, setupCloudSync, socketDisconnect, syncWithCloud, updateCloudDeviceName } from "../../../utils/cloudSync"
     import { previousAutosave, startAutosave, wait } from "../../../utils/common"
     import { validateKeys } from "../../../utils/drive"
@@ -20,7 +20,6 @@
     import MaterialFolderPicker from "../../inputs/MaterialFolderPicker.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
-    import CloudSyncOptions from "./CloudSyncOptions.svelte"
 
     function updateSpecial(value, key) {
         special.update((a) => {
@@ -68,15 +67,27 @@
     //     })
     // }
 
+    let mediaFolderPath = ""
+    async function updateMediaFolderPath(e: any) {
+        mediaFolderPath = e.detail || ""
+        sendMain(Main.SET_MEDIA_FOLDER_PATH, mediaFolderPath)
+
+        // get default path again if reset
+        if (!mediaFolderPath) mediaFolderPath = (await requestMain(Main.GET_MEDIA_FOLDER_PATH)) || ""
+        else sendMain(Main.BUNDLE_MEDIA_FILES, { outputPath: mediaFolderPath })
+    }
+
     // get times
     let nextAutosave = 0
     let nextAutobackup = 0
 
     let updater: NodeJS.Timeout | null = null
-    onMount(() => {
+    onMount(async () => {
         checkTimes()
         updater = setInterval(checkTimes, 1000)
         loadS3Config()
+
+        if ($cloudSyncData.enabled && $special.cloudSyncMediaFolder) mediaFolderPath = (await requestMain(Main.GET_MEDIA_FOLDER_PATH)) || ""
     })
     onDestroy(() => {
         if (updater) clearInterval(updater)
@@ -174,6 +185,7 @@
     $: isProviderConnected = providerId === "churchApps" ? !!$providerConnections.churchApps : true
     $: activeProvider = $cloudSyncData.enabled && isProviderConnected ? providerId : ""
     $: churchAppsConnected = !!$providerConnections.churchApps && ($special.churchAppsCloudOnly || activeProvider === "churchApps")
+    $: connectedProvider = (activeProvider || (churchAppsConnected ? "churchApps" : s3Config ? "s3" : "")) as "churchApps" | "s3" | ""
 
     function updateCloudData(key: string, value: any) {
         cloudSyncData.update((a) => {
@@ -232,6 +244,29 @@
         syncWithCloud()
     }
 
+    async function restoreCloudBackupState() {
+        const id = ($cloudSyncData.id || "churchApps") as "churchApps" | "s3"
+        if (!$cloudSyncData.team?.churchId || !$cloudSyncData.team?.id) return
+
+        const result = await requestMain(Main.RESTORE_CLOUD_BACKUP, { id, churchId: $cloudSyncData.team.churchId, teamId: $cloudSyncData.team.id })
+
+        alertMessage.set(result?.success ? "Cloud backup restored." : result?.error || "Could not restore cloud backup.")
+        activePopup.set("alert")
+    }
+
+    let bundled = false
+    async function toggleMediaFolder(e: any) {
+        updateSpecial(e.detail, "cloudSyncMediaFolder")
+
+        if (e.detail) {
+            if (bundled) return
+            bundled = true
+
+            if (!mediaFolderPath) mediaFolderPath = (await requestMain(Main.GET_MEDIA_FOLDER_PATH)) || ""
+            sendMain(Main.BUNDLE_MEDIA_FILES, { openFolder: true, outputPath: mediaFolderPath })
+        }
+    }
+
     // S3
     let s3Config: { endpoint?: string; region: string; bucket: string; prefix?: string; accessKeyId: string; pathStyle?: boolean } | null = null
     async function loadS3Config() {
@@ -267,7 +302,7 @@
 <!-- cloud -->
 <Title label="settings.cloud" icon="cloud" title="cloud.info" />
 
-{#if activeProvider === "churchApps" || (!activeProvider && churchAppsConnected)}
+{#if connectedProvider === "churchApps"}
     <InputRow>
         <MaterialButton disabled={disconnecting} on:click={() => contentProviderConnect("churchApps")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
             <T id="settings.disconnect_from" replace={["ChurchApps"]} />
@@ -278,25 +313,7 @@
             </MaterialButton>
         {/if}
     </InputRow>
-
-    <InputRow arrow={activeProvider === "churchApps"}>
-        <InputRow style="flex: 1;">
-            {#key resetValue}
-                <MaterialToggleSwitch label="cloud.enable_sync" data={activeProvider === "churchApps" ? $cloudSyncData?.team?.name : ""} checked={activeProvider === "churchApps"} style="flex: 1;" on:change={(e) => toggleSync(e.detail)} />
-            {/key}
-
-            {#if activeProvider === "churchApps" && ($cloudSyncData.team?.count || 0) > 1}
-                <MaterialButton variant="outlined" icon="people" on:click={changeTeam}><T id="cloud.change_team" /></MaterialButton>
-            {/if}
-        </InputRow>
-
-        <svelte:fragment slot="menu">
-            <MaterialTextInput label="settings.device_name" value={$cloudSyncData.deviceName || ""} on:change={(e) => updateCloudData("deviceName", e.detail)} />
-
-            <CloudSyncOptions />
-        </svelte:fragment>
-    </InputRow>
-{:else if activeProvider === "s3" || (!activeProvider && s3Config)}
+{:else if connectedProvider === "s3"}
     <InputRow>
         <MaterialButton on:click={disconnectS3} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
             <T id="settings.disconnect_from" replace={[getS3Location(s3Config)]} />
@@ -308,16 +325,6 @@
             </MaterialButton>
         {/if}
     </InputRow>
-
-    <InputRow arrow={activeProvider === "s3"}>
-        {#key resetValue}
-            <MaterialToggleSwitch label="cloud.enable_sync" data={getS3Location(s3Config)} checked={activeProvider === "s3"} style="flex: 1;" on:change={(e) => toggleSync(e.detail, "s3")} />
-        {/key}
-
-        <svelte:fragment slot="menu">
-            <CloudSyncOptions />
-        </svelte:fragment>
-    </InputRow>
 {:else}
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;" icon="login">
@@ -328,6 +335,45 @@
         <MaterialButton on:click={openS3Setup} style="flex: 1;" icon="login">
             <T id="settings.connect_to" replace={["S3"]} />
         </MaterialButton>
+    </InputRow>
+{/if}
+
+{#if connectedProvider}
+    <InputRow arrow={!!activeProvider}>
+        <InputRow style="flex: 1;">
+            {#key resetValue}
+                <MaterialToggleSwitch label="cloud.enable_sync" data={connectedProvider === "s3" ? getS3Location(s3Config) : activeProvider ? $cloudSyncData?.team?.name : ""} checked={!!activeProvider} style="flex: 1;" on:change={(e) => toggleSync(e.detail, connectedProvider)} />
+            {/key}
+
+            {#if activeProvider === "churchApps" && ($cloudSyncData.team?.count || 0) > 1}
+                <MaterialButton variant="outlined" icon="people" on:click={changeTeam}><T id="cloud.change_team" /></MaterialButton>
+            {/if}
+        </InputRow>
+
+        <svelte:fragment slot="menu">
+            {#if activeProvider === "churchApps"}
+                <MaterialTextInput label="settings.device_name" value={$cloudSyncData.deviceName || ""} on:change={(e) => updateCloudData("deviceName", e.detail)} />
+            {/if}
+
+            <!-- changing team directly without toggling "Enable sync" off/on -->
+            <MaterialToggleSwitch label="cloud.read_only" title="cloud.readonly_tip" checked={$cloudSyncData.cloudMethod === "read_only"} defaultValue={false} on:change={(e) => updateCloudData("cloudMethod", e.detail ? "read_only" : "merge")} />
+
+            <!-- Documents/FreeShow/Media -->
+            <!-- This should only be needed if no custom media management is already existing -->
+            <!-- Custom drives should work without as long as the path location is the same -->
+            <!-- Files in this folder will automatically be checked to find missing files -->
+            <MaterialToggleSwitch label="media.media_sync_folder" title="media.media_sync_folder_tip" style="width: 100%;" checked={$special.cloudSyncMediaFolder} defaultValue={false} on:change={toggleMediaFolder} />
+
+            {#if $special.cloudSyncMediaFolder}
+                <MaterialFolderPicker label="media.media_sync_folder" value={mediaFolderPath} on:change={updateMediaFolderPath} allowEmpty={!mediaFolderPath.endsWith("Documents\\FreeShow\\Media") && !mediaFolderPath.endsWith("Documents/FreeShow/Media")} />
+            {/if}
+
+            <!-- <MaterialButton variant="outlined" icon="delete" on:click={deleteCloudData} red white>Delete cloud data</MaterialButton> -->
+
+            <MaterialButton variant="outlined" icon="import" disabled={$statusIndicator === "syncing"} on:click={restoreCloudBackupState}>
+                <p><T id="cloud.restore_weekly_backup" /></p>
+            </MaterialButton>
+        </svelte:fragment>
     </InputRow>
 {/if}
 
