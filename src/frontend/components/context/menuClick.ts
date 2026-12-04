@@ -1689,11 +1689,11 @@ const clickActions = {
 
         const videoType = getMediaLayerType(path, mediaStyle)
 
-        const ignoreLayer = videoType === "foreground"
-        if (ignoreLayer) clearSlide(true)
+        const isStandalone = videoType === "foreground"
+        if (isStandalone) clearSlide(true)
 
         const type = getMediaType(getExtension(path))
-        setOutput("background", { path, ...mediaStyle, type, loop: false, muted: false, ignoreLayer })
+        setOutput("background", { path, ...mediaStyle, type, loop: false, muted: false, isStandalone })
     },
     play_no_audio: (obj: ObjData) => {
         if (get(outLocked)) return
@@ -1719,8 +1719,8 @@ const clickActions = {
         const loop = videoType === "foreground" ? false : true
         const muted = videoType === "foreground" ? false : true
 
-        // const ignoreLayer = videoType === "foreground"
-        // if (ignoreLayer) clearSlide()
+        // const isStandalone = videoType === "foreground"
+        // if (isStandalone) clearSlide()
 
         const type = getMediaType(getExtension(path))
         setOutput("background", { path, type, loop, muted })

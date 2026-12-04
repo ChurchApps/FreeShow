@@ -228,9 +228,9 @@
                                 <Icon id={background.muted !== false ? "muted" : "volume"} white={background.muted !== false} size={1.2} />
                             </Button>
                         {:else if background.type === "image"}
-                            {@const isForeground = background.videoType === "foreground"}
-                            <Button style="flex: 0;padding: 14px 5px;" center title={translateText(isForeground ? "preview.standalone" : "preview.backdrop")} on:click={() => setBG(background.id || "", "videoType", isForeground ? undefined : "foreground")} dark>
-                                <Icon id={isForeground ? "type_foreground" : "type_background"} white size={1.2} />
+                            {@const isStandalone = background.videoType === "foreground"}
+                            <Button style="flex: 0;padding: 14px 5px;" center title={translateText(isStandalone ? "preview.standalone" : "preview.backdrop")} on:click={() => setBG(background.id || "", "videoType", isStandalone ? undefined : "foreground")} dark>
+                                <Icon id={isStandalone ? "type_foreground" : "type_background"} white size={1.2} />
                             </Button>
                         {/if}
                     </div>

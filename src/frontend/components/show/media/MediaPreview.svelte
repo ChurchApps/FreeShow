@@ -49,7 +49,7 @@
 
     // layer type
     $: layerType = getMediaLayerType(mediaPath, mediaStyle)
-    $: isForeground = layerType !== "background"
+    $: isStandalone = layerType !== "background"
     $: hasOutputWithoutBackground = getActiveOutputs($outputs, true, true, true).some((id) => {
         const layers = $styles[$outputs[id]?.style || ""]?.layers
         return Array.isArray(layers) && !layers.includes("background")
@@ -74,7 +74,7 @@
             <VideoShow {mediaPath} {show} {mediaStyle} />
         {:else}
             <div id={mediaPath} class="media context #media_preview" style="flex: 1;overflow: hidden;position: relative;">
-                {#if isForeground && hasOutputWithoutBackground}
+                {#if isStandalone && hasOutputWithoutBackground}
                     <FloatingBadge icon="type_foreground" title="preview.standalone" />
                 {/if}
 
@@ -84,9 +84,9 @@
                     on:click={() => {
                         if ($outLocked) return
 
-                        if (isForeground) clearSlide(true)
+                        if (isStandalone) clearSlide(true)
 
-                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: mediaData.fit || "", ignoreLayer: isForeground })
+                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: mediaData.fit || "", isStandalone })
                     }}
                 >
                     {#if mediaStyle.fit === "blur"}

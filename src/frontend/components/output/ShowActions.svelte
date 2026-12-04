@@ -78,7 +78,7 @@
 
         if (currentWebsite) {
             clearSlide(true)
-            setOutput("background", { id: currentWebsite, type: "player", muted: false, loop: false, startAt: 0, ignoreLayer: true })
+            setOutput("background", { id: currentWebsite, type: "player", muted: false, loop: false, startAt: 0, isStandalone: true })
             return
         }
 

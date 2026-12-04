@@ -190,7 +190,7 @@
     }
 
     // layer type
-    $: isForeground = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
+    $: isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
     $: hasOutputWithoutBackground = getActiveOutputs($outputs, true, true, true).some((id) => {
         const layers = $styles[$outputs[id]?.style || ""]?.layers
         return Array.isArray(layers) && !layers.includes("background")
@@ -202,10 +202,9 @@
         let loop = shouldLoop
         let muted = shouldBeMuted
 
-        const ignoreLayer = isForeground
-        if (ignoreLayer) clearSlide(true)
+        if (isStandalone) clearSlide(true)
 
-        let bg: any = { type, startAt, muted, loop, ...mediaStyle, fit: mediaData.fit || "", ignoreLayer }
+        let bg: any = { type, startAt, muted, loop, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
 
         if (type === "player") bg.id = mediaPath
         else {
@@ -374,7 +373,7 @@
 
 {#key mediaPath || showId}
     <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;">
-        {#if isForeground && hasOutputWithoutBackground}
+        {#if isStandalone && hasOutputWithoutBackground}
             <FloatingBadge icon="type_foreground" title="preview.standalone" />
         {/if}
 

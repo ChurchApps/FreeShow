@@ -350,9 +350,9 @@
     $: templateBackgroundData = { path: templateBackground, loop: true, ...($media[templateBackground] || {}) }
     $: backgroundData = templateBackground ? templateBackgroundData : background
 
-    // remove slide transition when replaced by "foreground" media (drawn below slide)
+    // remove slide transition when replaced by "standalone" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }
-    $: textTransition = !slide && backgroundData?.ignoreLayer ? noTransition : transitions.text
+    $: textTransition = !slide && backgroundData?.isStandalone ? noTransition : transitions.text
     // remove PDF/PPT transition when background is outputted
     $: slideMediaTransition = !slide && backgroundData ? noTransition : transitions.media
 
@@ -417,7 +417,7 @@
     {/if}
 
     <!-- background -->
-    {#if (backgroundData?.ignoreLayer ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
+    {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
         <Background data={backgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
     {/if}
 

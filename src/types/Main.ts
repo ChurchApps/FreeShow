@@ -221,7 +221,7 @@ export interface MediaStyle {
     cropping?: Partial<Cropping>
     style?: string // used to transfer styles from main item to cropped part (like border radius)
 
-    ignoreLayer?: boolean // foreground background type
+    isStandalone?: boolean // standalone background type
 }
 
 export type AudioType = "music" | "effect"

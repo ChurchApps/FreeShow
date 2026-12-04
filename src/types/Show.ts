@@ -626,7 +626,7 @@ export interface OutBackground {
     cameraGroup?: string // camera
     folderPath?: string // project media folder
 
-    ignoreLayer?: boolean // foreground background type
+    isStandalone?: boolean // standalone background type
 }
 
 export interface OutSlide {

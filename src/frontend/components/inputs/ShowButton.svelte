@@ -174,10 +174,10 @@
             const shouldLoop = typeof show.loop === "boolean" ? show.loop : videoType === "background"
             const shouldBeMuted = typeof show.muted === "boolean" ? show.muted : videoType === "background"
 
-            const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-            if (ignoreLayer) clearSlide(true)
+            const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
+            if (isStandalone) clearSlide(true)
 
-            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", ignoreLayer }
+            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
 
             setOutput("background", out)
         } else if (type === "pdf") {

@@ -407,7 +407,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                 const muted = bg.muted !== false
 
                 // player videos on a slide are treated as background, so we don't clear slide layers
-                const ignoreLayer = type === "player" ? false : bg.videoType ? bg.videoType === "foreground" : mediaStyle.videoType === "foreground"
+                const isStandalone = type === "player" ? false : bg.videoType ? bg.videoType === "foreground" : mediaStyle.videoType === "foreground"
 
                 const bgData = {
                     name,
@@ -418,7 +418,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     loop,
                     muted,
                     ...mediaStyle,
-                    ignoreLayer,
+                    isStandalone,
                     bindings
                 }
 

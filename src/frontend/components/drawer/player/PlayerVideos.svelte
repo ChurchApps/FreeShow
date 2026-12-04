@@ -142,9 +142,9 @@
                     return
                 }
 
-                // set as "foreground" type (clear slide & ignore "background" layer)
+                // set as "standalone" type (clear slide & ignore "background" layer)
                 clearSlide(true)
-                setOutput("background", { id: video.rid, type: "player", muted: false, loop: false, startAt: 0, ignoreLayer: true })
+                setOutput("background", { id: video.rid, type: "player", muted: false, loop: false, startAt: 0, isStandalone: true })
             }}
             on:dblclick={() => {
                 if (iconClicked) return
