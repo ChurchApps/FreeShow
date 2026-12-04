@@ -254,6 +254,10 @@
         activePopup.set("alert")
     }
 
+    // function deleteCloudData() {
+    //     console.log(1)
+    // }
+
     let bundled = false
     async function toggleMediaFolder(e: any) {
         updateSpecial(e.detail, "cloudSyncMediaFolder")
@@ -261,6 +265,9 @@
         if (e.detail) {
             if (bundled) return
             bundled = true
+
+            // alertMessage.set("media.media_sync_folder_tip")
+            // activePopup.set("alert")
 
             if (!mediaFolderPath) mediaFolderPath = (await requestMain(Main.GET_MEDIA_FOLDER_PATH)) || ""
             sendMain(Main.BUNDLE_MEDIA_FILES, { openFolder: true, outputPath: mediaFolderPath })
