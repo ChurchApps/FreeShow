@@ -24,8 +24,8 @@ const defaultMedia = splitIntoRows([
             defaultValue: "",
             options: [
                 { value: "", label: "example.default" },
-                { value: "background", label: "preview.background" }, // muted, looping
-                { value: "foreground", label: "preview.foreground" } // unmuted, not looping, will display even when the "Background" layer is turned off.
+                { value: "background", label: "preview.backdrop" }, // muted, looping
+                { value: "foreground", label: "preview.standalone" } // unmuted, not looping, will clear slide and display even when the "Background" layer is turned off.
             ]
         }
     },

@@ -90,6 +90,12 @@
         target.style.cursor = getResizeCursor(handle, liveDeg)
     }
     // WIP radius icon should be max styles.width and relative to height (max possible radius)
+    $: radiusParts = (styles["border-radius"] || "").trim().split(/\s+/).filter(Boolean)
+    $: radiusValues = (() => {
+        const [tl = 0, tr = tl, br = tl, bl = tr] = radiusParts.map(parseFloat).filter((n) => !isNaN(n))
+        return [tl, tr, br, bl]
+    })()
+    $: isUnlinkedRadius = radiusParts.length > 1
 </script>
 
 <section bind:this={moveboxElem} class="hideFromAutosize">
@@ -102,7 +108,16 @@
         {/if}
     {/each}
     <div class="rotate" style="width: {8 / ratio}px;--line-width: {3 / ratio}px;" class:active></div>
-    <div class="radius" style="width: {radiusHandleSize / ratio}px;left: {(Number(styles['border-radius']) || 0) * radiusSliderRatio + radiusSliderOffset}px;" class:active></div>
+    {#if isUnlinkedRadius}
+        {#each radiusValues as val, i}
+            {@const pos = val * radiusSliderRatio + radiusSliderOffset}
+            {@const isRight = i === 1 || i === 2}
+            {@const isBottom = i === 2 || i === 3}
+            <div class="radius" class:bottom={isBottom} data-corner={i} style="width: {radiusHandleSize / ratio}px;{isRight ? `left: auto;right: ${pos}px;` : `left: ${pos}px;`}" class:active></div>
+        {/each}
+    {:else}
+        <div class="radius" style="width: {radiusHandleSize / ratio}px;left: {radiusValues[0] * radiusSliderRatio + radiusSliderOffset}px;" class:active></div>
+    {/if}
 </section>
 
 <style>
@@ -265,6 +280,11 @@
         cursor: pointer;
 
         opacity: 0;
+    }
+    .radius.bottom {
+        top: auto;
+        bottom: 0;
+        transform: translateY(50%) rotate(45deg);
     }
     .radius.active {
         opacity: 1;

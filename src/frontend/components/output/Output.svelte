@@ -350,9 +350,9 @@
     $: templateBackgroundData = { path: templateBackground, loop: true, ...($media[templateBackground] || {}) }
     $: backgroundData = templateBackground ? templateBackgroundData : background
 
-    // remove slide transition when replaced by "foreground" media (drawn below slide)
+    // remove slide transition when replaced by "standalone" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }
-    $: textTransition = !slide && backgroundData?.ignoreLayer ? noTransition : transitions.text
+    $: textTransition = !slide && backgroundData?.isStandalone ? noTransition : transitions.text
     // remove PDF/PPT transition when background is outputted
     $: slideMediaTransition = !slide && backgroundData ? noTransition : transitions.media
 
@@ -417,7 +417,7 @@
     {/if}
 
     <!-- background -->
-    {#if (backgroundData?.ignoreLayer ? layers.includes("slide") : layers.includes("background")) && !sceneHideLayers && backgroundData}
+    {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
         <Background data={backgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
     {/if}
 
@@ -427,7 +427,7 @@
     {/if}
 
     <!-- effects -->
-    {#if effectsUnderSlide && layers.includes("overlays")}
+    {#if effectsUnderSlide && !layers.includes("!effects")}
         <EffectOutput ids={effectsUnderSlide} transition={transitions.overlay} {mirror} />
     {/if}
 
@@ -452,11 +452,13 @@
         <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
 
         <!-- metadata -->
+        <!-- {#if !layers.includes("!metadata")} -->
         <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+        <!-- {/if} -->
     {/if}
 
     <!-- effects -->
-    {#if effectsOverSlide && layers.includes("overlays")}
+    {#if effectsOverSlide && !layers.includes("!effects")}
         <EffectOutput ids={effectsOverSlide} transition={transitions.overlay} {mirror} />
     {/if}
 
@@ -466,6 +468,7 @@
         <Overlays {outputId} overlays={clonedOverlays} activeOverlays={outOverlays} transition={transitions.overlay} {mirror} {preview} styleIdOverride={styleIdOverride || sceneStyleId} />
     {/if}
 
+    <!-- !layers.includes("!metadata") -->
     {#if actualSlide?.attributionString && layers.includes("slide")}
         {#if mirror}
             <p class="attributionString">{actualSlide.attributionString.slice(0, 135)}</p>

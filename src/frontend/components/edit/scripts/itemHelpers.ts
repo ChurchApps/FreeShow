@@ -553,3 +553,89 @@ export function getDynamicValue(id: string, type: "default" | "stage" = "default
     const value = replaceDynamicValues(id.includes("{") ? id : dynamicValueText(id), { ...ref })
     return value
 }
+
+// Copy to all slides
+
+function getSlideItemContext(itemIndex: number) {
+    const showId = get(activeShow)?.id
+    const slideIndex = get(activeEdit).slide
+    if (isNaN(itemIndex) || !showId || slideIndex === undefined || slideIndex === null) return null
+
+    const show = get(showsCache)[showId]
+    const ref = getLayoutRef(showId)
+    const currentSlideId = ref[slideIndex]?.id
+    const currentItem = currentSlideId ? show?.slides?.[currentSlideId]?.items?.[itemIndex] : null
+    if (!currentItem) return null
+
+    const uniqueOther = (list: typeof ref) => [...new Set(list.map((r) => r.id).filter((id) => id && id !== currentSlideId))]
+
+    return {
+        showId,
+        show,
+        currentSlideId,
+        currentItem,
+        otherSlideIds: uniqueOther(ref),
+        followingSlideIds: uniqueOther(ref.slice(slideIndex + 1))
+    }
+}
+
+export function getLinkedItemStatus(itemIndex: number) {
+    const ctx = getSlideItemContext(itemIndex)
+    if (!ctx) return { hasOtherSlides: false, hasFollowingSlides: false, hasLinkedOther: false, hasLinkedFollowing: false }
+
+    const { show, currentItem, otherSlideIds, followingSlideIds } = ctx
+    const hasLinked = (ids: string[]) => !!currentItem.linkId && ids.some((id) => show.slides[id]?.items?.some((item) => item.linkId === currentItem.linkId))
+
+    return {
+        hasOtherSlides: otherSlideIds.length > 0,
+        hasFollowingSlides: followingSlideIds.length > 0,
+        hasLinkedOther: hasLinked(otherSlideIds),
+        hasLinkedFollowing: hasLinked(followingSlideIds)
+    }
+}
+
+export function copyItemToSlides(itemIndex: number, scope: "all" | "following") {
+    const ctx = getSlideItemContext(itemIndex)
+    if (!ctx) return
+
+    const { showId, show, currentSlideId, currentItem, otherSlideIds, followingSlideIds } = ctx
+    const targetSlideIds = scope === "all" ? otherSlideIds : followingSlideIds
+    if (!targetSlideIds.length) return
+
+    const linkId = currentItem.linkId || uid(8)
+    const slides = clone(show.slides)
+    slides[currentSlideId].items[itemIndex] = { ...clone(currentItem), linkId }
+
+    for (const slideId of targetSlideIds) {
+        const slide = slides[slideId]
+        if (!slide) continue
+        if (!Array.isArray(slide.items)) slide.items = []
+
+        const copy = { ...clone(currentItem), linkId }
+        const existingIndex = slide.items.findIndex((item) => item.linkId === linkId)
+        if (existingIndex >= 0) slide.items[existingIndex] = copy
+        else slide.items.push(copy)
+    }
+
+    history({ id: "UPDATE", newData: { data: slides, key: "slides" }, oldData: { id: showId }, location: { page: "edit", id: "show_key", override: "copy_item_to_slides" } })
+}
+
+export function deleteLinkedItemFromSlides(itemIndex: number, scope: "other" | "following") {
+    const ctx = getSlideItemContext(itemIndex)
+    if (!ctx?.currentItem.linkId) return
+
+    const { showId, show, currentItem, otherSlideIds, followingSlideIds } = ctx
+    const targetSlideIds = scope === "other" ? otherSlideIds : followingSlideIds
+    if (!targetSlideIds.length) return
+
+    const linkId = currentItem.linkId
+    const slides = clone(show.slides)
+
+    for (const slideId of targetSlideIds) {
+        const slide = slides[slideId]
+        if (!slide?.items?.length) continue
+        slide.items = slide.items.filter((item) => item.linkId !== linkId)
+    }
+
+    history({ id: "UPDATE", newData: { data: slides, key: "slides" }, oldData: { id: showId }, location: { page: "edit", id: "show_key", override: "delete_linked_item" } })
+}

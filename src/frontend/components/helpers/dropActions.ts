@@ -749,7 +749,7 @@ const slideDrop = {
         if (drag.id === "files" && drop.index !== undefined) center = true
 
         // videos are probably not meant to be background if they are added in bulk
-        const shouldBeForeground = data.length > 1 && !center
+        const shouldBeStandalone = data.length > 1 && !center
 
         data = data.map((a) => {
             const path = a.path || a.id
@@ -764,7 +764,7 @@ const slideDrop = {
                 backgroundData = { muted: false, loop: false }
             } else {
                 const mediaStyle = getMediaStyle(get(media)[path], undefined)
-                let type = getMediaLayerType(path, mediaStyle) || (shouldBeForeground ? "foreground" : "background")
+                let type = getMediaLayerType(path, mediaStyle) || (shouldBeStandalone ? "foreground" : "background")
                 if (a.contentProvider) type = "foreground"
                 if (type === "foreground") {
                     if (a.type === "video") backgroundData = { muted: false, loop: false, videoType: "foreground" }

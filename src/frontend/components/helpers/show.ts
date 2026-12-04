@@ -226,7 +226,7 @@ export function updateShowsList(allShows: TrimmedShows) {
     let sortedShows: (TrimmedShow & { id: string })[] = []
 
     const getTimestampValue = (entry: TrimmedShow & { id: string }, key: "created" | "modified" | "used") => {
-        return entry.timestamps?.[key] || entry.timestamps?.created || 0
+        return entry.timestamps?.[key] || entry.timestamps?.modified || entry.timestamps?.created || 0
     }
 
     let inverted = sortType.endsWith("_old")

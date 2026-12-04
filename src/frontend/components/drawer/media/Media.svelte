@@ -429,11 +429,11 @@
 
                 const videoType = getMediaLayerType(file.path, mediaStyle)
 
-                const ignoreLayer = videoType === "foreground"
-                if (ignoreLayer) clearSlide(true)
+                const isStandalone = videoType === "foreground"
+                if (isStandalone) clearSlide(true)
 
                 const type = getMediaType(getExtension(file.path))
-                setOutput("background", { path: file.path, ...mediaStyle, type, loop: false, muted: false, ignoreLayer })
+                setOutput("background", { path: file.path, ...mediaStyle, type, loop: false, muted: false, isStandalone })
                 return
             }
 

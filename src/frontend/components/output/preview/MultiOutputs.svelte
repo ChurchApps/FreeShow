@@ -256,6 +256,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
     {#each outs as output (output.id)}
         {@const style = $styles[output.style || ""] || {}}
         {@const layers = Array.isArray(style.layers) ? style.layers : clone(defaultLayers)}
+        {@const hasDisabledLayers = !layers.includes("background") || layers.includes("!standalone") || !layers.includes("slide") || !layers.includes("overlays") || layers.includes("!effects")}
         {@const styleTemplate = isScriptureOutput ? style.templateScripture : style.template}
         {@const isMuted = $audioChannelsData[`channel_${output.id}`]?.isMuted}
         {@const isNetworkOutput = output.ndi || output.omt || output.webrtc || output.rtmp}
@@ -304,13 +305,18 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
                 {/if}
 
                 <!-- icons -->
-                {#if !fullscreen && (layers.length < 3 || styleTemplate || isMuted)}
+                {#if !fullscreen && (hasDisabledLayers || styleTemplate || isMuted)}
                     <div class="icons">
                         <!-- active layers -->
                         {#if !layers.includes("background")}
-                            <div class="icon" data-title={translateText("<b>output.disabled_layers:</b> preview.background")}>
+                            <div class="icon" data-title={translateText("<b>output.disabled_layers:</b> preview.background (preview.backdrop)")}>
                                 <Icon id="media_off" size={0.8} white />
                             </div>
+                            {#if layers.includes("!standalone")}
+                                <div class="icon" data-title={translateText("<b>output.disabled_layers:</b> preview.background (preview.standalone)")}>
+                                    <Icon id="media_off" size={0.8} white />
+                                </div>
+                            {/if}
                         {/if}
                         {#if !layers.includes("slide")}
                             <div class="icon" data-title={translateText("<b>output.disabled_layers:</b> preview.slide")}>
@@ -322,10 +328,15 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
                                 <Icon id="overlays_off" size={0.8} white />
                             </div>
                         {/if}
+                        {#if layers.includes("!effects")}
+                            <div class="icon" data-title={translateText("<b>output.disabled_layers:</b> preview.overlays (tabs.effects)")}>
+                                <Icon id="effects_off" size={0.8} white />
+                            </div>
+                        {/if}
 
                         <!-- style template -->
                         {#if styleTemplate && $templates[styleTemplate]}
-                            {#if layers.length < 3}<div class="divider"></div>{/if}
+                            {#if hasDisabledLayers}<div class="divider"></div>{/if}
 
                             <div class="icon" data-title={`<b>${translateText(`settings.override${isScriptureOutput ? "_scripture" : ""}_with_template`)}</b>:<br>${$templates[styleTemplate].name}`}>
                                 <Icon id="templates" size={0.8} white />

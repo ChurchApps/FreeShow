@@ -537,10 +537,10 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         const shouldLoop = typeof projectItem?.loop === "boolean" ? projectItem.loop : videoType === "background" ? true : false
         const shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
 
-        const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-        if (ignoreLayer) clearSlide(true)
+        const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
+        if (isStandalone) clearSlide(true)
 
-        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, ...mediaStyle, ignoreLayer }
+        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, ...mediaStyle, isStandalone }
 
         if (type === "player") {
             bg.id = item.id

@@ -14,7 +14,8 @@
     import { getItemStyle, getStyles } from "../../helpers/style"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import SlideItems from "../../slide/SlideItems.svelte"
-    import { getShapeGuideStyle } from "../scripts/shapeOutside"
+    import { getShapeGuideStyle, getShapeOutsideStyle, parseShapeOutsideValue } from "../scripts/shapeOutside"
+    import { addStyleString } from "../scripts/textStyle"
     import EditboxCropping from "./EditboxCropping.svelte"
     import EditboxLines from "./EditboxLines.svelte"
     import EditboxPlain from "./EditboxPlain.svelte"
@@ -249,7 +250,49 @@
     $: noTextMode = ref?.type === "template" && $templates[ref?.id]?.settings?.mode === "item"
 
     // Cutout Shape
-    $: shapeGuideStyle = getShapeGuideStyle(getStyles(item?.style)["shape-outside"])
+    let dragShapeOutside: string | null = null
+    $: shapeGuideStyle = getShapeGuideStyle(dragShapeOutside ?? getStyles(item?.style)["shape-outside"])
+    $: canDragShape = !plain && !isLocked && $activeEdit.items.includes(index)
+
+    function shapeGuideMousedown(e: MouseEvent) {
+        if (!canDragShape || !item || !itemElem) return
+        const parsed = parseShapeOutsideValue(getStyles(item.style)["shape-outside"], item.style)
+        const rect = itemElem.getBoundingClientRect()
+        if (parsed.length < 4 || !rect.width || !rect.height) return
+
+        e.stopPropagation()
+        e.preventDefault()
+
+        const [size, topStr, leftStr, radius] = parsed
+        const [startTop, startLeft, baseStyle] = [parseFloat(topStr) || 0, parseFloat(leftStr) || 0, item.style]
+        let [lastTop, lastLeft] = [startTop, startLeft]
+
+        const onMouseMove = (ev: MouseEvent) => {
+            const newTop = Math.min(100, Math.max(0, Math.round(startTop + ((ev.clientY - e.clientY) / rect.height) * 100)))
+            const newLeft = Math.min(100, Math.max(0, Math.round(startLeft + ((ev.clientX - e.clientX) / rect.width) * 100)))
+            if (newTop === lastTop && newLeft === lastLeft) return
+
+            ;[lastTop, lastLeft] = [newTop, newLeft]
+            dragShapeOutside = getShapeOutsideStyle(size, newTop, newLeft, radius, baseStyle)
+        }
+
+        const onMouseUp = () => {
+            window.removeEventListener("mousemove", onMouseMove)
+            window.removeEventListener("mouseup", onMouseUp)
+            if (!dragShapeOutside) return
+
+            const newStyle = addStyleString(baseStyle, ["shape-outside", dragShapeOutside])
+            dragShapeOutside = null
+
+            const refType = ref.type || "show"
+            const location = refType === "show" ? { page: "edit" as const, show: $activeShow || undefined, slide: ref.id, items: [index], override: "shape_outside_drag" } : { page: "edit" as const, id: `${refType}_items`, override: "shape_outside_drag" }
+            const newData = refType === "show" ? { style: { key: "style", values: [newStyle] } } : { key: "items", indexes: [index], subkey: "style", data: [newStyle] }
+            history({ id: refType === "show" ? "setItems" : "UPDATE", newData, oldData: refType === "show" ? undefined : { id: ref.id }, location })
+        }
+
+        window.addEventListener("mousemove", onMouseMove)
+        window.addEventListener("mouseup", onMouseUp)
+    }
 </script>
 
 <!-- on:mouseup={() => chordUp({ showRef: ref, itemIndex: index, item })} -->
@@ -274,7 +317,7 @@
         <EditboxPlain {item} {slide} {index} {ratio} hideMovebox={cropActive} />
     {/if}
     {#if item?.lines && !noTextMode}
-        <EditboxLines {item} {ref} {index} {editIndex} {plain} {chordsMode} {chordsAction} {isLocked} />
+        <EditboxLines {item} {ref} {index} {editIndex} {plain} {chordsMode} {chordsAction} {isLocked} shapeOutsideOverride={dragShapeOutside} />
     {:else if previewItem}
         {#if previewItem.type === "media" || previewItem.type === "camera"}
             <div class="mediaFrame" class:showOverflow={cropActive}>
@@ -290,7 +333,7 @@
     <EditboxCropping bind:this={cropElem} {item} {index} {ref} {itemElem} {plain} {isLocked} selected={$activeEdit.items.includes(index)} bind:cropActive bind:cropPreview />
 
     {#if shapeGuideStyle && !plain}
-        <div class="shapeOutsideGuide" style={shapeGuideStyle} />
+        <div class="shapeOutsideGuide" style="{shapeGuideStyle}{canDragShape ? 'pointer-events: auto; cursor: move;' : ''}" on:mousedown={shapeGuideMousedown} />
     {/if}
 
     {#if mediaShouldBeBackground}

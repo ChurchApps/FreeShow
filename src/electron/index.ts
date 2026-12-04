@@ -47,6 +47,10 @@ export const isWindows: boolean = process.platform === "win32"
 export const isMac: boolean = process.platform === "darwin"
 export const isLinux: boolean = process.platform === "linux"
 
+// graphics device selection (Settings > Other): must run before "ready" and before
+// applyCommandLineSwitches() so Linux VA-API switches know whether --render-node-override is active
+applyGraphicsDeviceSelection()
+
 // Chromium command-line switches must precede app "ready" (they configure the GPU process launch)
 applyCommandLineSwitches()
 
@@ -56,10 +60,6 @@ for (const stream of [process.stdout, process.stderr]) {
         if (err?.code !== "EPIPE") throw err
     })
 }
-
-// graphics device selection (Settings > Other): must run before "ready" (command-line switches
-// precede GPU process launch); a change requires a restart, like the hardware-acceleration toggle
-applyGraphicsDeviceSelection()
 
 let autoProfile = ""
 export function setAutoProfile(profile: string) {

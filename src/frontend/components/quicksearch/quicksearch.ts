@@ -852,7 +852,8 @@ const showActions = [
     { id: "list", name: "show.list", icon: "list", data: { view: "list" } },
     { id: "lyrics", name: "show.lyrics", icon: "lyrics", data: { view: "lyrics" } },
     { id: "simple", name: "show.simple", icon: "simple", data: { view: "simple" } },
-    { id: "groups", name: "show.groups", icon: "groups", data: { view: "groups" } }
+    { id: "groups", name: "show.groups", icon: "groups", data: { view: "groups" } },
+    { id: "grouped", name: "show.grouped", icon: "grouped", data: { view: "grouped" } }
 ]
 
 function getShowActions() {

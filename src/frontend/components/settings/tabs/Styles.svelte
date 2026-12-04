@@ -2,6 +2,7 @@
     import { uid } from "uid"
     import type { AspectRatio, Resolution } from "../../../../types/Settings"
     import { activeDrawerTab, activeEdit, activePage, activeStyle, drawerTabsData, outputs, styles, templates } from "../../../stores"
+    import { translateText } from "../../../utils/language"
     import { transitionTypes } from "../../../utils/transitions"
     import { mediaExtensions } from "../../../values/extensions"
     import { mediaFitOptions } from "../../edit/values/boxes"
@@ -16,7 +17,6 @@
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
-    import MaterialToggleButtons from "../../inputs/MaterialToggleButtons.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
 
     function updateStyle(e: any, key: string, currentId = "") {
@@ -103,12 +103,22 @@
     $: mediaFitLabel = mediaFitOptions.find((a) => a.value === mediaFit)?.label || ""
     $: aspectRatioLabel = aspectRatio.outputResolutionAsRatio ? "settings.output_resolution_ratio" : `${aspectRatio.width}:${aspectRatio.height}`
 
-    const layerOptions = [
-        { label: "preview.background", icon: "image", value: "background" },
-        // { label: "preview.foreground", icon: "image", value: "foreground" }, ?
-        { label: "preview.slide", icon: "slide", value: "slide" },
-        { label: "preview.overlays", icon: "overlays", value: "overlays" }
-    ]
+    function getActiveLayersLabel(layers: string[]) {
+        const hidden: string[] = []
+        if (!layers.includes("background")) hidden.push(translateText("preview.background"))
+        if (layers.includes("!standalone")) hidden.push(translateText("preview.standalone"))
+        if (!layers.includes("slide")) hidden.push(translateText("preview.slide"))
+        // else if (layers.includes("!metadata")) hidden.push(translateText("tools.metadata"))
+        if (!layers.includes("overlays")) hidden.push(translateText("preview.overlays"))
+        if (layers.includes("!effects")) hidden.push(translateText("tabs.effects"))
+
+        if (!hidden.length) return "category.all"
+        if (!layers.includes("background") && layers.includes("!standalone") && !layers.includes("slide") && !layers.includes("overlays") && layers.includes("!effects")) return "main.none"
+        return hidden.join(", ")
+    }
+
+    $: activeLayersLabel = getActiveLayersLabel(activeLayers)
+    $: activeLayersDisabled = activeLayersLabel !== "category.all" && activeLayersLabel !== "main.none"
 
     // TEMPLATE OVERRIDE
 
@@ -162,8 +172,7 @@
 <MaterialPopupButton label="edit.media_fit" value={mediaFit} defaultValue="contain" name={mediaFitLabel} popupId="media_fit" icon="media_fit" data={{ updateCustom, styleId }} on:change={(e) => updateStyle(e.detail, "fit")} />
 <MaterialPopupButton label="settings.aspect_ratio" value={aspectRatio} defaultValue={defaultAspectRatio} name={aspectRatioLabel} popupId="aspect_ratio" icon="aspect_ratio" on:change={(e) => updateStyle(e.detail, "aspectRatio")} />
 
-<MaterialToggleButtons label="settings.active_layers" value={activeLayers} options={layerOptions} on:change={(e) => updateStyle(e.detail, "layers")} />
-<!-- WIP toggle meta -->
+<MaterialPopupButton label="settings.active_layers" value={activeLayers} defaultValue={defaultLayers} name={activeLayersLabel} nameIcon={activeLayersDisabled ? "disable" : ""} popupId="active_layers" icon="overlays" on:change={(e) => updateStyle(e.detail, "layers")} />
 
 {#if (currentStyle.volume ?? 100) !== 100}
     <!-- Background -->
@@ -195,6 +204,7 @@
     </InputRow>
 {/if}
 
+<!-- || activeLayers.includes("!metadata") -->
 <MaterialPopupButton id={styleId} label="meta.display_metadata" disabled={!activeLayers.includes("slide")} value={metadataDisplay} defaultValue="default" name={metadataDisplayLabel} popupId="metadata_display" icon="info" data={{ type: "style" }} on:change={(e) => updateStyle({ ...metadata, display: e.detail }, "metadata")} />
 
 <!-- Overlays -->

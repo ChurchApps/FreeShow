@@ -1,6 +1,7 @@
 <script lang="ts">
     import { AudioPlayer } from "../../audio/audioPlayer"
     import { cameraManager } from "../../media/cameraManager"
+    import { getLinkedItemStatus } from "../edit/scripts/itemHelpers"
     import {
         actions,
         activeEdit,
@@ -67,13 +68,26 @@
     let enabled: boolean = menu?.enabled ? true : false
     let customTitle: string = ""
 
+    // "Copy to all slides"
+    const checkLinkedItem = (key: keyof ReturnType<typeof getLinkedItemStatus>) => {
+        if (!getLinkedItemStatus(Number(contextElem?.id?.slice(1)))[key]) hide = true
+    }
+
     const conditions = {
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
         view_simple: () => ($slidesOptions.mode === "simple" ? (enabled = true) : ""),
-        view_groups: () => ($slidesOptions.mode === "groups" ? (enabled = true) : ""),
+        view_groups: () => {
+            if ($slidesOptions.mode === "groups") enabled = true
+            else if (!getLayoutRef().some((a) => a.type === "child")) disabled = true
+        },
+        view_grouped: () => {
+            if ($slidesOptions.mode === "grouped") enabled = true
+            else if (!getLayoutRef().some((a) => a.type === "child")) disabled = true
+        },
         view_list: () => ($slidesOptions.mode === "list" ? (enabled = true) : ""),
         view_lyrics: () => ($slidesOptions.mode === "lyrics" ? (enabled = true) : ""),
+
         rename: () => {
             if ($selected.id === "show" || $selected.id === "show_drawer") {
                 disabled = !!$shows[$selected.data[0]?.id]?.locked // hide
@@ -233,6 +247,7 @@
         redo: () => {
             if (!$redoHistory.length) disabled = true
         },
+
         text_copy: () => {
             // $spellcheck?.suggestions ||
             if (!window.getSelection()?.toString()) hide = true
@@ -254,6 +269,13 @@
         insert_virtual_break: () => {
             if (window.getSelection()?.toString() || ($activeEdit.type || "show") !== "show" || $activePage !== "edit") hide = true
         },
+
+        // arrange items
+        copy_item_to_all: () => checkLinkedItem("hasOtherSlides"),
+        copy_item_to_following: () => checkLinkedItem("hasFollowingSlides"),
+        delete_item_from_other: () => checkLinkedItem("hasLinkedOther"),
+        delete_item_from_following: () => checkLinkedItem("hasLinkedFollowing"),
+
         createSlideshow: () => {
             hide = $selected.id !== "media" || $selected.data.length < 2
         },

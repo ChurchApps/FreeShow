@@ -548,9 +548,10 @@ async function processPlan(plan: Plan, serviceType: ServiceType, placeholderMode
     const planItems = await pcoRequest({ scope: "services", endpoint: itemsEndpoint, params: { per_page: "100" } })
     if (!planItems[0]?.id) return null
 
-    const projectItems = []
-    const shows = []
-    const downloadableMedia: LessonsData[] = []
+    const projectItems: any[] = []
+    const shows: any[] = []
+    const downloadableFiles: { name: string; url: string }[] = []
+    const seenAttachmentIds = new Set<string>()
 
     for (const item of planItems) {
         const type = item.attributes.item_type
@@ -561,21 +562,33 @@ async function processPlan(plan: Plan, serviceType: ServiceType, placeholderMode
         } else if (type === "item") {
             result = processRegularItem(item)
         } else if (type === "media") {
-            result = await processMediaItem(item, itemsEndpoint, serviceType)
+            result = await processMediaItem(item, itemsEndpoint, serviceType, seenAttachmentIds)
         } else if (type === "header") {
             result = processHeaderItem(item)
         }
 
         if (result) {
             if (result.projectItem) projectItems.push(result.projectItem)
+            if (result.projectItems?.length) projectItems.push(...result.projectItems)
             if (result.show) shows.push(result.show)
-            if (result.downloadableMedia) downloadableMedia.push(result.downloadableMedia)
+            if (result.downloadableFiles?.length) downloadableFiles.push(...result.downloadableFiles)
+        }
+
+        if (type !== "header") {
+            const itemAttachments = await processAttachments(`${itemsEndpoint}/${item.id}/attachments`, serviceType, seenAttachmentIds, item)
+            projectItems.push(...itemAttachments.projectItems)
+            downloadableFiles.push(...itemAttachments.downloadableFiles)
         }
     }
+
+    const planAttachments = await processAttachments(`${plansEndpoint}/${plan.id}/attachments`, serviceType, seenAttachmentIds)
+    projectItems.push(...planAttachments.projectItems)
+    downloadableFiles.push(...planAttachments.downloadableFiles)
 
     if (!projectItems.length) return null
 
     const project = createProjectData(plan, serviceType, projectItems)
+    const downloadableMedia: LessonsData[] = downloadableFiles.length ? [{ name: serviceType.attributes.name, type: "planningcenter", files: downloadableFiles } as LessonsData] : []
 
     return { project, shows, downloadableMedia }
 }
@@ -1021,33 +1034,68 @@ function processRegularItem(item: ProjectItem) {
     }
 }
 
-async function processMediaItem(item: ProjectItem, itemsEndpoint: string, serviceType: ServiceType) {
-    const mediaEndpoint = `${itemsEndpoint}/${item.id}/media`
-    const media = (await pcoRequest({ scope: "services", endpoint: mediaEndpoint }))[0]
-    if (!media?.id) return null
+function getAttachmentMediaType(attachment: any, fallbackLength?: number): "video" | "image" | "audio" | "pdf" | null {
+    const ext = path
+        .extname(attachment?.attributes?.filename || "")
+        .slice(1)
+        .toLowerCase()
+    const contentType = (attachment?.attributes?.content_type || "").toLowerCase()
 
-    const attachment = (await pcoRequest({ scope: "services", endpoint: `media/${media.id}/attachments` }))[0]
-    if (!attachment?.id) return null
+    if (/^(mp4|mov|webm|mkv|avi|wmv|m4v|mpe?g|ogv)$/.test(ext) || contentType.startsWith("video/")) return "video"
+    if (/^(jpe?g|png|gif|webp|bmp|svg|avif|jfif|tiff?)$/.test(ext) || contentType.startsWith("image/")) return "image"
+    if (/^(mp3|wav|ogg|m4a|flac|aac|wma|opus)$/.test(ext) || contentType.startsWith("audio/")) return "audio"
+    if (ext === "pdf" || contentType === "application/pdf") return "pdf"
 
-    const downloadUrl = await getMediaStreamUrl(`attachments/${attachment.id}/open`)
+    return fallbackLength !== undefined ? (fallbackLength ? "video" : "image") : null
+}
+
+async function processAttachments(endpoint: string, serviceType: ServiceType, seenIds: Set<string>, item?: ProjectItem, media?: any) {
+    const attachments = await pcoRequest({ scope: "services", endpoint, allPages: true })
+    const projectItems: any[] = []
+    const downloadableFiles: { name: string; url: string }[] = []
+    if (!attachments?.length) return { projectItems, downloadableFiles }
 
     const mediaFolderPath = getDataFolderPath("planningcenter", serviceType.attributes.name)
-    const filePath = path.join(mediaFolderPath, attachment.attributes.filename)
 
-    return {
-        projectItem: {
-            name: media.attributes.title,
-            scheduleLength: item.attributes.length,
-            type: media.attributes.length ? "video" : "image",
-            id: filePath,
-            providerItemId: item.id
-        },
-        downloadableMedia: {
-            name: serviceType.attributes.name,
-            type: "planningcenter",
-            files: [{ name: attachment.attributes.filename, url: downloadUrl }]
-        } as LessonsData
+    for (const attachment of attachments) {
+        const filename: string = attachment?.attributes?.filename
+        if (!attachment?.id || !filename || seenIds.has(attachment.id)) continue
+
+        const mediaType = getAttachmentMediaType(attachment, media?.attributes?.length)
+        if (!mediaType) continue
+
+        const url = await getMediaStreamUrl(`attachments/${attachment.id}/open`)
+        if (!url) continue
+
+        seenIds.add(attachment.id)
+        projectItems.push({
+            name: media?.attributes?.title || attachment.attributes?.display_name || path.parse(filename).name,
+            scheduleLength: item?.attributes?.length,
+            type: mediaType,
+            id: path.join(mediaFolderPath, filename),
+            providerItemId: item ? `${item.id}_${attachment.id}` : attachment.id
+        })
+        downloadableFiles.push({ name: filename, url })
     }
+
+    return { projectItems, downloadableFiles }
+}
+
+async function processMediaItem(item: ProjectItem, itemsEndpoint: string, serviceType: ServiceType, seenIds: Set<string>) {
+    const mediaList = await pcoRequest({ scope: "services", endpoint: `${itemsEndpoint}/${item.id}/media` })
+    if (!mediaList?.length) return null
+
+    const projectItems: any[] = []
+    const downloadableFiles: { name: string; url: string }[] = []
+
+    for (const media of mediaList) {
+        if (!media?.id) continue
+        const result = await processAttachments(`media/${media.id}/attachments`, serviceType, seenIds, item, media)
+        projectItems.push(...result.projectItems)
+        downloadableFiles.push(...result.downloadableFiles)
+    }
+
+    return projectItems.length ? { projectItems, downloadableFiles } : null
 }
 
 function processHeaderItem(item: ProjectItem) {
@@ -1173,7 +1221,7 @@ async function getMediaStreamUrl(endpoint: string): Promise<string> {
                 return resolve("")
             }
 
-            resolve(result.data.attributes.attachment_url)
+            resolve(result?.data?.attributes?.attachment_url || "")
         })
     })
 }

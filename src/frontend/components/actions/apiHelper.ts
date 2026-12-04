@@ -173,10 +173,10 @@ export async function startProjectItemByName(name: string) {
         const shouldLoop = videoType === "background" ? item.loop || true : false
         const shouldBeMuted = videoType === "background" ? item.muted || true : false
 
-        const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
-        if (ignoreLayer) clearSlide(true)
+        const isStandalone = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
+        if (isStandalone) clearSlide(true)
 
-        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, ignoreLayer }
+        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone }
 
         setOutput("background", out)
     } else if (item.type === "pdf") {

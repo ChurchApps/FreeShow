@@ -163,21 +163,21 @@
 
             setOutput("slide", { id, layout: $showsCache[id].settings.activeLayout, index: firstEnabledIndex })
         } else if (type === "image" || type === "video") {
-            let outputStyle = $styles[currentOutput.style || ""]
-            const mediaData = $media[id] || {}
-            const mediaStyle = getMediaStyle(mediaData, outputStyle)
-
-            const videoType = getMediaLayerType(id, mediaStyle)
-            const shouldLoop = videoType === "background" ? show.loop || true : false
-            const shouldBeMuted = videoType === "background" ? show.muted || true : false
-
             const located = await getMedia(id)
             if (!located) return
 
-            const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-            if (ignoreLayer) clearSlide(true)
+            const outputStyle = $styles[currentOutput.style || ""]
+            const mediaData = $media[located.path] || $media[id] || located.data || {}
+            const mediaStyle = getMediaStyle(mediaData, outputStyle)
 
-            let out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, ignoreLayer }
+            const videoType = getMediaLayerType(located.path, mediaStyle)
+            const shouldLoop = typeof show.loop === "boolean" ? show.loop : videoType === "background"
+            const shouldBeMuted = typeof show.muted === "boolean" ? show.muted : videoType === "background"
+
+            const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
+            if (isStandalone) clearSlide(true)
+
+            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
 
             setOutput("background", out)
         } else if (type === "pdf") {

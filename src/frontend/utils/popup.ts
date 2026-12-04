@@ -6,6 +6,7 @@ import AiModelManager from "../ai/components/popups/AiModelManager.svelte"
 import About from "../components/main/popups/About.svelte"
 import Action from "../components/main/popups/Action.svelte"
 import ActionHistory from "../components/main/popups/ActionHistory.svelte"
+import ActiveLayers from "../components/main/popups/ActiveLayers.svelte"
 import AddAudioEffect from "../components/main/popups/AddAudioEffect.svelte"
 import Alert from "../components/main/popups/Alert.svelte"
 import AspectRatio from "../components/main/popups/AspectRatio.svelte"
@@ -22,6 +23,7 @@ import ChooseStyle from "../components/main/popups/ChooseStyle.svelte"
 import ChurchAppsSyncCategories from "../components/main/popups/ChurchAppsSyncCategories.svelte"
 import CleaningUtility from "../components/main/popups/CleaningUtility.svelte"
 import CloudMethod from "../components/main/popups/CloudMethod.svelte"
+import CloudS3 from "../components/main/popups/CloudS3.svelte"
 import CloudSync from "../components/main/popups/CloudSync.svelte"
 import CloudUpdate from "../components/main/popups/CloudUpdate.svelte"
 import Color from "../components/main/popups/Color.svelte"
@@ -132,6 +134,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     add_audio_effect: AddAudioEffect,
     now_playing: NowPlaying,
     aspect_ratio: AspectRatio,
+    active_layers: ActiveLayers,
     max_lines: MaxLines,
     transition: Transition,
     media_fit: MediaFit,
@@ -174,6 +177,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     cloud_sync: CloudSync,
     cloud_update: CloudUpdate,
     cloud_method: CloudMethod,
+    cloud_s3: CloudS3,
     sync_categories: ChurchAppsSyncCategories,
     effect_items: EffectItems,
     timeline: TimelineSettings,

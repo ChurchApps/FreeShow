@@ -109,6 +109,7 @@ export interface Slide {
 
 export interface Item {
     id?: string
+    linkId?: string // used to link items that were created with "Copy to all slides"
     lines?: Line[]
     list?: List
     textFit?: AutosizeTypes // auto size text fix option (default: shrinkToFit)
@@ -625,7 +626,7 @@ export interface OutBackground {
     cameraGroup?: string // camera
     folderPath?: string // project media folder
 
-    ignoreLayer?: boolean // foreground background type
+    isStandalone?: boolean // standalone background type
 }
 
 export interface OutSlide {

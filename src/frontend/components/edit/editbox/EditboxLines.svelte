@@ -33,6 +33,7 @@
     export let chordsMode = false
     export let chordsAction = ""
     export let isLocked = false
+    export let shapeOutsideOverride: string | null = null // cutout move
 
     let textElem: HTMLElement | undefined
     let html = ""
@@ -101,7 +102,7 @@
     $: lineStyleRadius = lineRadius ? `border-radius: ${lineRadius}px;` : ""
     $: lineStyleBg = lineBg ? `background: ${lineBg};` : ""
 
-    $: shapeOutside = getStyles(item?.style)["shape-outside"]
+    $: shapeOutside = shapeOutsideOverride ?? getStyles(item?.style)["shape-outside"]
     $: shapeFloatSide = getShapeFloatSide(shapeOutside)
 
     let shapeOffsetTop = 0

@@ -47,6 +47,10 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     delete_all: { label: "actions.delete_all", icon: "delete", iconColor: "#ff5454" },
     delete_row: { label: "actions.delete_row", icon: "delete", iconColor: "#ff5454" },
     delete_col: { label: "actions.delete_col", icon: "delete", iconColor: "#ff5454" },
+    copy_item_to_all: { label: "actions.copy_item_to_all", icon: "copy" },
+    copy_item_to_following: { label: "actions.copy_item_to_following", icon: "copy" },
+    delete_item_from_other: { label: "actions.delete_item_from_other", icon: "delete", iconColor: "#ff5454" },
+    delete_item_from_following: { label: "actions.delete_item_from_following", icon: "delete", iconColor: "#ff5454" },
     import: { label: "actions.import", icon: "import" },
     export: { label: "actions.export", icon: "export" },
     custom_text: { label: "popup.custom_text", icon: "rename", iconColor: "#6effbe" },
@@ -136,6 +140,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     view_grid: { label: "show.grid", icon: "grid" },
     view_simple: { label: "show.simple", icon: "simple" },
     view_groups: { label: "show.groups", icon: "groups" },
+    view_grouped: { label: "show.grouped", icon: "grouped" },
     view_list: { label: "show.list", icon: "list" },
     view_lyrics: { label: "show.lyrics", icon: "lyrics" },
     // SLIDE
@@ -192,8 +197,8 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     system_open: { label: "main.system_open", icon: "launch" },
     media_type: { label: "clock.type", icon: "media", items: ["type_default", "type_background", "type_foreground"] },
     type_default: { label: "example.default", icon: "autofill" },
-    type_background: { label: "preview.background", icon: "type_background" },
-    type_foreground: { label: "preview.foreground", icon: "type_foreground" },
+    type_background: { label: "preview.backdrop", icon: "type_background" },
+    type_foreground: { label: "preview.standalone", icon: "type_foreground" },
     // LIVE
     startup_activate: { label: "actions.activate_on_startup", icon: "startup" },
     recording: { label: "actions.start_recording", icon: "record", iconColor: "#ff7a7a" },
@@ -389,7 +394,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     metadata_tools: ["manage_metadata"],
     // global_group: ["rename"],
     layout: ["GROUP_rename_only", "duplicate", "remove"],
-    slideViews: ["view_grid", "view_list", "view_lyrics", "SEPARATOR", "view_simple", "view_groups"],
+    slideViews: ["view_grid", "view_list", "view_lyrics", "SEPARATOR", "view_simple", "view_groups", "view_grouped"],
     show_template: ["remove_template"],
     tag: ["GROUP_rename_recolor", "delete"],
     chord: ["set_key", "chord_list", "custom_key", "SEPARATOR", "delete"],
@@ -412,6 +417,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     stage_text_item: ["GROUP_dynamic", "rearrange_stage", "SEPARATOR", "duplicate", "delete"], // "GROUP_duplicate_delete"
 
     // EDIT
+    arrange_item: ["copy_item_to_all", "copy_item_to_following", "delete_item_from_other", "delete_item_from_following"],
     edit_box: ["GROUP_dynamic", "item_actions", "item_bind_to", "format", "rearrange", "transition", "SEPARATOR", "duplicate", "delete"], // "copy", "paste" (shortcut or top menubar) // "GROUP_duplicate_delete"
     editbox_text: ["text_copy", "text_cut", "text_paste", "text_select_all", "SEPARATOR", "insert_virtual_break"],
     effect_item: ["hide", "SEPARATOR", "duplicate", "delete"],

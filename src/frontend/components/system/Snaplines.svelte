@@ -4,6 +4,7 @@
     import { throttle } from "../../utils/common"
     import { stopResizing } from "../../utils/cursor"
     import { DEFAULT_BOUNDS, getActiveOutputs, getOutputResolution, getStageResolution } from "../helpers/output"
+    import { getStyles } from "../helpers/style"
     import { getRadius, moveBox, resizeBox, rotateBox } from "./textbox"
 
     export let lines: [string, number][]
@@ -35,8 +36,23 @@
             let rotation = rotateBox(e, mouse, ratio)
             styles = { transform: `rotate(${rotation.toFixed(2)}deg);` }
         } else if (mouse.e.target.closest(".radius")) {
-            let radius = getRadius(e, mouse, ratio)
-            styles = { "border-radius": `${radius.toFixed(2)}px;` }
+            const cornerAttr = (mouse.e.target.closest(".radius") as HTMLElement)?.dataset?.corner
+            if (cornerAttr !== undefined) {
+                // unlinked radius control
+                const cornerIndex = Number(cornerAttr)
+                const radius = getRadius(e, mouse, ratio, cornerIndex)
+                const [tl = 0, tr = tl, br = tl, bl = tr] = (getStyles(mouse.item?.style)["border-radius"] || "")
+                    .trim()
+                    .split(/\s+/)
+                    .map(parseFloat)
+                    .filter((n) => !isNaN(n))
+                const corners = [tl, tr, br, bl]
+                corners[cornerIndex] = Number(radius.toFixed(2))
+                styles = { "border-radius": `${corners.map((v) => `${v}px`).join(" ")};` }
+            } else {
+                let radius = getRadius(e, mouse, ratio)
+                styles = { "border-radius": `${radius.toFixed(2)}px;` }
+            }
         } else if (moveCondition) {
             const moved = moveBox(e, mouse, ratio, active, lines)
             styles = moved.styles
@@ -123,10 +139,7 @@
     {@const isX = line[0].includes("x")}
     {@const isCenter = line[0].endsWith("c")}
     {@const thickness = (isCenter ? 2.5 : 1.25) / ratio}
-    <div
-        class="line {line[0]}"
-        style="{isX ? `left: ${line[1]}px; width: ${thickness}px; height: 100%;` : `top: ${line[1]}px; height: ${thickness}px; width: 100%;`}transform: translate{isX ? 'X' : 'Y'}(-50%);"
-    />
+    <div class="line {line[0]}" style="{isX ? `left: ${line[1]}px; width: ${thickness}px; height: 100%;` : `top: ${line[1]}px; height: ${thickness}px; width: 100%;`}transform: translate{isX ? 'X' : 'Y'}(-50%);" />
 {/each}
 
 <style>

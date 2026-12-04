@@ -59,7 +59,7 @@
                     const arr = parseShadowValue(value)
                     value = arr[input.valueIndex]
                 } else if (input.key === "shape-outside") {
-                    const arr = parseShapeOutsideValue(value)
+                    const arr = parseShapeOutsideValue(value, item?.style)
                     value = arr[input.valueIndex]
                 } else {
                     value = value?.split(" ")[input.valueIndex]
@@ -161,7 +161,7 @@
                 const isInset = (input.key === "box-shadow" || input.key === "text-shadow") && currentValue.includes("inset")
                 let arr
                 if (input.key === "box-shadow" || input.key === "text-shadow") arr = parseShadowValue(currentValue)
-                else if (input.key === "shape-outside") arr = parseShapeOutsideValue(currentValue)
+                else if (input.key === "shape-outside") arr = parseShapeOutsideValue(currentValue, item?.style)
                 else arr = currentValue.split(" ").filter(Boolean)
                 arr[input.valueIndex] = value
 
@@ -332,6 +332,66 @@
         return values
     }
 
+    // Unlinked padding & border-radius control (4 sides/corners)
+    const FOUR_SIDE_LABELS: Record<string, { keys: string[]; index: number }[]> = {
+        padding: [
+            { keys: ["screen.top"], index: 0 },
+            { keys: ["screen.bottom"], index: 2 },
+            { keys: ["screen.left"], index: 3 },
+            { keys: ["screen.right"], index: 1 }
+        ],
+        "border-radius": [
+            { keys: ["TL"], index: 0 },
+            { keys: ["TR"], index: 1 },
+            { keys: ["BL"], index: 3 },
+            { keys: ["BR"], index: 2 }
+        ]
+    }
+
+    function parseFourSides(raw: string | undefined, multiplier = 1): number[] {
+        const [a = 0, b = a, c = a, d = b] = (raw || "")
+            .trim()
+            .split(/\s+/)
+            .map(parseFloat)
+            .filter((n) => !isNaN(n))
+        return [a, b, c, d].map((v) => +(v * multiplier).toFixed(2))
+    }
+
+    function hasDistinctSides(raw: string | undefined): boolean {
+        const nums = (raw || "")
+            .trim()
+            .split(/\s+/)
+            .map(parseFloat)
+            .filter((n) => !isNaN(n))
+        return nums.length > 1 && new Set(nums).size > 1
+    }
+
+    let unlinkedSides: Record<string, boolean> = {}
+    let lastEditKey = ""
+    $: {
+        const editKey = `${$activeEdit.slide}_${$activeEdit.id}_${$activeEdit.items?.join(",")}`
+        if (editKey !== lastEditKey) {
+            lastEditKey = editKey
+            unlinkedSides = {}
+        }
+    }
+    function toggleFourSidesLink(input: EditInput, sectionId: string, currentlyUnlinked: boolean) {
+        const key = input.key || ""
+        unlinkedSides = { ...unlinkedSides, [key]: !currentlyUnlinked }
+        if (currentlyUnlinked) changed({ detail: parseFourSides(styles[key], input.multiplier || 1)[0] }, input, sectionId)
+    }
+
+    function changedFourSide(e: any, input: EditInput, sideIndex: number) {
+        const key = input.key || ""
+        const mult = input.multiplier || 1
+        const sides = parseFourSides(styles[key], mult)
+        sides[sideIndex] = Number(e.detail) || 0
+
+        const dispatchedInput = clone(input)
+        dispatchedInput.values = { ...dispatchedInput.values, value: sides.map((v) => `${Math.round(v / mult)}${input.extension || ""}`).join(" ") }
+        throttle(`${input.id}${key}`, dispatchedInput, (val) => dispatch("change", val), 20)
+    }
+
     // TIMELINE Updater
     let timelineUpdater = 0
     let updaterInterval: any = null
@@ -407,6 +467,22 @@
                                         {@html input.values?.subtext || ""}
                                         {#if input.values?.subtext.includes("<a href=")}<Icon id="launch" white />{/if}
                                     </p>
+                                {:else if input.key === "padding" || input.key === "border-radius"}
+                                    {@const unlinked = unlinkedSides[input.key] ?? hasDistinctSides(styles[input.key])}
+                                    {#if unlinked}
+                                        {@const sides = parseFourSides(styles[input.key], input.multiplier || 1)}
+                                        <div class="fourSidesGrid">
+                                            {#each FOUR_SIDE_LABELS[input.key] as side, i}
+                                                <Input input={{ type: "number", ...values, max: 1000, sliderValues: { ...values.sliderValues, max: input.key === "padding" ? 300 : 100 }, label: `${translateText(values.label)} (${side.keys.map((k) => translateText(k)).join(" ")})`, value: sides[side.index] }} on:change={(e) => changedFourSide(e, input, side.index)} />
+                                            {/each}
+                                        </div>
+                                    {:else}
+                                        <Input input={{ type: input.type, ...values, value }} {hasTimelineAction} on:change={(e) => changed(e, input, id)} on:keyframe={(e) => changed(e, input, id, true)} />
+                                    {/if}
+
+                                    <MaterialButton style="padding: 10px;flex: 0;" title={unlinked ? "actions.link" : "actions.unlink"} on:click={() => toggleFourSidesLink(input, id, unlinked)}>
+                                        <Icon id={unlinked ? "unlink" : "bind"} size={0.9} white={unlinked} />
+                                    </MaterialButton>
                                 {:else}
                                     <Input input={{ type: input.type, ...values, value }} {hasTimelineAction} on:change={(e) => changed(e, input, id)} on:keyframe={(e) => changed(e, input, id, true)} />
                                 {/if}
@@ -427,6 +503,15 @@
         flex-direction: column;
         /* gap: 5px; */
         gap: 2px;
+    }
+
+    .fourSidesGrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        flex: 1;
+    }
+    .tools .fourSidesGrid > :global(.textfield:nth-child(3)) {
+        border-left: none !important;
     }
 
     .title {

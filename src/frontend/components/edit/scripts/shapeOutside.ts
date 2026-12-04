@@ -11,7 +11,13 @@ function parseInset(value: string) {
     return { t, r, b, l, radius: roundPart.trim() }
 }
 
-export function parseShapeOutsideValue(value: string | undefined): string[] {
+function getDimensionPx(itemStyle: string | undefined, dim: "width" | "height"): number {
+    const fallback = dim === "width" ? 1920 : 1080
+    const val = getStyles(itemStyle)[dim]
+    return val ? parseFloat(val) * (val.includes("%") ? fallback / 100 : 1) : fallback
+}
+
+export function parseShapeOutsideValue(value: string | undefined, itemStyle?: string): string[] {
     if (!value) return []
 
     const inset = parseInset(value)
@@ -24,7 +30,7 @@ export function parseShapeOutsideValue(value: string | undefined): string[] {
         let rVal = 0
         const roundNum = parseFloat(radius.match(/[-0-9.]+/)?.[0] || "0")
         if (radius.includes("px")) {
-            const hPx = (sizeVal / 100) * 1080
+            const hPx = (sizeVal / 100) * getDimensionPx(itemStyle, "height")
             if (hPx > 0) rVal = (roundNum / hPx) * 50
         } else if (sizeVal > 0) {
             rVal = (roundNum / sizeVal) * 50
@@ -45,9 +51,8 @@ export function getShapeOutsideStyle(size: any, top: any, left: any, radius: any
     const l = Number.isFinite(parseFloat(left)) ? parseFloat(left) : 100
     const r = Number.isFinite(parseFloat(radius)) ? parseFloat(radius) : 0
 
-    const styles = getStyles(itemStyle)
-    const wPx = styles.width ? parseFloat(styles.width) * (styles.width.includes("%") ? 19.2 : 1) : 1920
-    const hPx = styles.height ? parseFloat(styles.height) * (styles.height.includes("%") ? 10.8 : 1) : 1080
+    const wPx = getDimensionPx(itemStyle, "width")
+    const hPx = getDimensionPx(itemStyle, "height")
     const ar = hPx > 0 ? wPx / hPx : 16 / 9
 
     const halfH = s

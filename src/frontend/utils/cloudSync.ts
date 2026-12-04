@@ -1,4 +1,5 @@
 import { get, type Unsubscriber } from "svelte/store"
+import type { SyncProviderId } from "../../electron/cloud/syncManager"
 import { Main } from "../../types/IPC/Main"
 import { clone } from "../components/helpers/array"
 import { generateLightRandomColor } from "../components/helpers/color"
@@ -26,50 +27,61 @@ function syncFinished() {
     contentProviderSync(startup, true)
 }
 
-export async function setupCloudSync(auto: boolean = false) {
+export function getSyncProvider(): SyncProviderId {
+    return (get(cloudSyncData).id as SyncProviderId) || "churchApps"
+}
+
+export async function setupCloudSync(auto: boolean = false, providerId: SyncProviderId = getSyncProvider()) {
     queueProviderSync(auto)
 
     if (get(cloudSyncData).enabled === false) {
         syncFinished()
         return
     }
-    if (auto && get(cloudSyncData).id) {
-        if (!get(providerConnections).churchApps) {
-            if (await requestMain(Main.CAN_SYNC)) {
-                providerConnections.update((c) => {
-                    c.churchApps = true
-                    return c
-                })
+    if (auto && get(cloudSyncData).id && get(cloudSyncData).team) {
+        if (providerId === "churchApps" && !get(providerConnections).churchApps) {
+            if (await requestMain(Main.CAN_SYNC, { id: providerId })) {
+                providerConnections.update((c) => ({ ...c, churchApps: true }))
             } else {
                 syncFinished()
                 return
             }
+        } else if (providerId !== "churchApps" && !(await requestMain(Main.CAN_SYNC, { id: providerId }))) {
+            syncFinished()
+            return
         }
         await syncWithCloud()
         return
     }
-    if (!(await requestMain(Main.CAN_SYNC))) {
+    if (!(await requestMain(Main.CAN_SYNC, { id: providerId }))) {
+        if (!auto && providerId !== "churchApps") {
+            cloudSyncData.update((a) => ({ ...a, enabled: false }))
+            alertMessage.set("Could not connect to cloud storage. Check the connection settings and try again.")
+            activePopup.set("alert")
+        }
         syncFinished()
         return
     }
 
-    const teams = (await requestMain(Main.GET_TEAMS)) || []
+    const teams = (await requestMain(Main.GET_TEAMS, { id: providerId })) || []
     if (!teams.length) {
-        const addTeam = "Get added to a team, or create one in B1.church>Serving>Plans>Ministry>Teams!"
-        const msg = auto ? "You can setup cloud sync with ChurchApps, but no teams were found in your account. " + addTeam : "No teams were found in your account. " + addTeam
-        alertMessage.set(msg + "<br><br>If you already did, try disconnecting and connecting again!")
-        activePopup.set("alert")
+        if (providerId === "churchApps") {
+            const addTeam = "Get added to a team, or create one in B1.church>Serving>Plans>Ministry>Teams!"
+            const msg = auto ? "You can setup cloud sync with ChurchApps, but no teams were found in your account. " + addTeam : "No teams were found in your account. " + addTeam
+            alertMessage.set(msg + "<br><br>If you already did, try disconnecting and connecting again!")
+            activePopup.set("alert")
+        }
         syncFinished()
         return
     }
 
-    if (auto && !(await confirmCustom("You can sync your data with FreeShow Cloud! Do you want to enable cloud sync now?"))) {
+    if (auto && providerId === "churchApps" && !(await confirmCustom("You can sync your data with FreeShow Cloud! Do you want to enable cloud sync now?"))) {
         syncFinished()
         return
     }
 
     if (teams.length === 1) {
-        chooseTeam({ id: teams[0].id, churchId: teams[0].churchId, name: teams[0].name, count: 1 })
+        chooseTeam({ id: teams[0].id, churchId: teams[0].churchId, name: teams[0].name, count: 1 }, providerId)
         return
     }
 
@@ -88,8 +100,7 @@ export async function changeTeam() {
     activePopup.set("cloud_sync")
 }
 
-export async function chooseTeam(team: { id: string; churchId: string; name: string; count?: number }) {
-    const id = "churchApps"
+export async function chooseTeam(team: { id: string; churchId: string; name: string; count?: number }, id: SyncProviderId = "churchApps") {
     const deviceName = get(cloudSyncData).deviceName || (await requestMain(Main.GET_DEVICE_NAME))
 
     socketDisconnect()
@@ -114,7 +125,8 @@ export async function chooseTeam(team: { id: string; churchId: string; name: str
 export let isSyncing = false
 // let lastSync = 0
 export async function syncWithCloud(initialize: boolean = false, isClosing: boolean = false) {
-    if (!get(providerConnections).churchApps) {
+    // S3 connection is checked by the main process when syncing
+    if (getSyncProvider() === "churchApps" && !get(providerConnections).churchApps) {
         syncFinished()
         return false
     }
@@ -233,6 +245,8 @@ function getCloudSocket() {
 
 async function createCloudSocket(): Promise<SocketHelper | null> {
     if (cloudSocketHelper) return cloudSocketHelper
+    // live presence & settings updates go through ChurchApps
+    if (getSyncProvider() !== "churchApps") return null
 
     const team = get(cloudSyncData).team
     if (!team) return null

@@ -5,13 +5,14 @@
     import { Main } from "../../../types/IPC/Main"
     import type { MediaStyle } from "../../../types/Main"
     import { requestMain, sendMain } from "../../IPC/main"
-    import { activeProject, activeRename, audioChannelsData, focusMode, media, outLocked, outputs, playingVideos, projects, videoMarkers } from "../../stores"
+    import { activeProject, activeRename, audioChannelsData, focusMode, media, outLocked, outputs, playingVideos, projects, styles, videoMarkers } from "../../stores"
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { addVideoMarker, enableSubtitle, encodeFilePath, getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
-    import { getFirstActiveOutput, setOutput } from "../helpers/output"
+    import { getActiveOutputs, getFirstActiveOutput, setOutput } from "../helpers/output"
     import { joinTime, secondsToTime } from "../helpers/time"
+    import FloatingBadge from "../input/FloatingBadge.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import HiddenInput from "../inputs/HiddenInput.svelte"
     import HoverButton from "../inputs/HoverButton.svelte"
@@ -187,16 +188,23 @@
         shouldLoop = typeof projectItem?.loop === "boolean" ? projectItem.loop : videoType === "background" ? true : false
         shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
     }
+
+    // layer type
+    $: isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
+    $: hasOutputWithoutBackground = getActiveOutputs($outputs, true, true, true).some((id) => {
+        const layers = $styles[$outputs[id]?.style || ""]?.layers
+        return Array.isArray(layers) && !layers.includes("background")
+    })
+
     function playVideo(startAt = 0) {
         if ($outLocked) return
 
         let loop = shouldLoop
         let muted = shouldBeMuted
 
-        const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-        if (ignoreLayer) clearSlide(true)
+        if (isStandalone) clearSlide(true)
 
-        let bg: any = { type, startAt, muted, loop, ...mediaStyle, fit: mediaData.fit || "", ignoreLayer }
+        let bg: any = { type, startAt, muted, loop, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
 
         if (type === "player") bg.id = mediaPath
         else {
@@ -364,7 +372,11 @@
 </script>
 
 {#key mediaPath || showId}
-    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;">
+    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;">
+        {#if isStandalone && hasOutputWithoutBackground}
+            <FloatingBadge icon="type_foreground" title="preview.standalone" />
+        {/if}
+
         <!-- TODO: info about: CTRL click to play at current pos -->
         <HoverButton hide={playingInOutput} icon="play" size={10} on:click={(e) => playVideo(e.ctrlKey || e.metaKey ? videoTime : 0)}>
             {#if type === "player"}

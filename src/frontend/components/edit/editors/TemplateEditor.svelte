@@ -3,11 +3,11 @@
     import { activeEdit, activePopup, popupData, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import TemplateSlide from "../../drawer/pages/TemplateSlide.svelte"
-    import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import { getStyles } from "../../helpers/style"
+    import FloatingBadge from "../../input/FloatingBadge.svelte"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
@@ -77,9 +77,7 @@
 </script>
 
 {#if Slide?.isDefault}
-    <div class="default" data-title={translateText("example.default")}>
-        <Icon id="protected" white />
-    </div>
+    <FloatingBadge icon="protected" title="example.default" />
 {/if}
 
 <div class="editArea">
@@ -117,27 +115,6 @@
 </div>
 
 <style>
-    .default {
-        position: absolute;
-        top: 10px;
-        left: 10px;
-
-        width: 42px;
-        height: 42px;
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        background-color: var(--primary-darkest);
-        border: 1px solid var(--primary-lighter);
-
-        padding: 10px;
-        border-radius: 50%;
-
-        z-index: 999;
-    }
-
     .editArea {
         width: 100%;
         height: 100%;

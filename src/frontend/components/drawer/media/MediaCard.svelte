@@ -129,14 +129,14 @@
         let loop = contentProvider || videoType === "foreground" ? false : true
         let muted = videoType === "background" ? true : false
 
-        const ignoreLayer = videoType === "foreground"
-        if (ignoreLayer) clearSlide(true)
+        const isStandalone = videoType === "foreground"
+        if (isStandalone) clearSlide(true)
 
         // get style per output
         activeOutputs.forEach((output) => {
             const currentOutputStyle = $styles[output.style || ""]
             const currentMediaStyle = getMediaStyle($media[path], currentOutputStyle)
-            setOutput("background", { path, type, loop, muted, startAt: 0, ...currentMediaStyle, ignoreLayer }, false, output.id)
+            setOutput("background", { path, type, loop, muted, startAt: 0, ...currentMediaStyle, isStandalone }, false, output.id)
         })
 
         // unsplash requires the download to be triggered when using their images

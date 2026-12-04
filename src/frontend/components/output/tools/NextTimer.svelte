@@ -59,9 +59,15 @@
         })
     }
 
-    function round(value: number, step = 1) {
-        var inv = 1 / step
-        return Math.floor(value * inv) / inv
+    $: duration = currentOutput?.out?.transition?.duration || 0
+    $: hasDecimals = duration % 1 !== 0
+
+    function formatTime(value: number, floor = false) {
+        if (hasDecimals) {
+            const factor = duration < 1 ? 100 : 10
+            return (floor ? Math.floor(value * factor) : Math.round(value * factor)) / factor
+        }
+        return Math.floor(value)
     }
 </script>
 
@@ -76,10 +82,10 @@
         <Button style="flex: 0;" center title={translateText(timer.paused ? "media.play" : "media.pause")} on:click={() => playPause(timer.paused)}>
             <Icon id={timer.paused ? "play" : "pause"} size={1.2} white={timer.paused} />
         </Button>
-        <span style="color: var(--secondary);padding: 0 10px;">{round(timer.time)}</span>
-        <Slider style="flex: 1;" bind:value={timer.time} step={step ? 1 : 0.01} max={timer.max} on:input={transitionChange} on:mousedown={transitionChange} />
+        <span style="color: var(--secondary);padding: 0 10px;">{formatTime(timer.time, true)}</span>
+        <Slider style="flex: 1;" bind:value={timer.time} step={step ? (hasDecimals ? 0.1 : 1) : 0.01} max={timer.max} on:input={transitionChange} on:mousedown={transitionChange} />
         <!-- <input type="range" bind:value={timer.time} step={0.5} max={timer.max} name="" id="" on:input={transitionChange} /> -->
-        <span style="padding: 0 10px;">{round(currentOutput?.out?.transition?.duration || 0)}</span>
+        <span style="padding: 0 10px;">{formatTime(duration)}</span>
     </span>
 {/if}
 
