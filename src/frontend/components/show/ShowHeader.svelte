@@ -24,6 +24,7 @@
     $: isLocked = currentShow?.locked || profile.global === "read" || profile[currentShow?.category || ""] === "read"
 
     $: currentShow = $showsCache[showId]
+    $: hasReference = !!currentShow?.reference
     $: layouts = currentShow?.layouts
 
     $: isTemplate = !!$editingProjectTemplate
@@ -188,7 +189,7 @@
                 {#if activeLayoutData}
                     <MaterialDropdown label="show.arrangement" options={sortedLayouts.map((layout) => ({ value: layout.id, label: layout.name }))} value={activeLayout} class="context #layout" on:change={(e) => setLayout(e.detail)} addNew={disabledLayouts ? "" : "show.new_arrangement"} on:new={addLayout} inline />
                 {/if}
-            {:else if !disabledLayouts && !$focusMode}
+            {:else if !disabledLayouts && !hasReference && !$focusMode}
                 <MaterialButton on:click={() => addLayout()} style="margin-left: 3px;padding: 3px 4px 2px 4px;" title="show.new_arrangement" center>
                     <Icon id="add" white />
                 </MaterialButton>
