@@ -479,6 +479,7 @@ export type Popups =
     | "cloud_sync"
     | "cloud_update"
     | "cloud_method"
+    | "cloud_s3"
     | "sync_categories"
     | "effect_items"
     | "timeline"

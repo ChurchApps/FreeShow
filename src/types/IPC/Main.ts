@@ -2,6 +2,8 @@ import type { Display } from "electron"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
+import type { S3Config } from "../../electron/cloud/s3/S3Client"
+import type { S3PublicConfig } from "../../electron/cloud/S3SyncManager"
 import type { SyncProviderId } from "../../electron/cloud/syncManager"
 import type { ContentFile, ContentLibraryCategory, ContentProviderId, MediaLicense } from "../../electron/contentProviders/base/types"
 import type { PCOFolderTreeNode } from "../../electron/contentProviders/planningCenter/request"
@@ -155,6 +157,8 @@ export enum Main {
     RESTORE_CLOUD_BACKUP = "RESTORE_CLOUD_BACKUP",
     GET_CONVERSATION_ID = "GET_CONVERSATION_ID",
     SEND_SOCKET_MESSAGE = "SEND_SOCKET_MESSAGE",
+    S3_SYNC_GET_CONFIG = "S3_SYNC_GET_CONFIG",
+    S3_SYNC_SET_CONFIG = "S3_SYNC_SET_CONFIG",
     // Provider-based routing
     PROVIDER_LOAD_SERVICES = "PROVIDER_LOAD_SERVICES",
     PROVIDER_CONNECTIONS = "PROVIDER_CONNECTIONS",
@@ -279,6 +283,8 @@ export interface MainSendPayloads {
     [Main.RESTORE_CLOUD_BACKUP]: { id: SyncProviderId; churchId: string; teamId: string }
     [Main.GET_CONVERSATION_ID]: { teamId: string }
     [Main.SEND_SOCKET_MESSAGE]: { churchId: string; teamId: string; displayName: string; content: string }
+    [Main.S3_SYNC_GET_CONFIG]: undefined
+    [Main.S3_SYNC_SET_CONFIG]: S3Config | null
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: { providerId: ContentProviderId; cloudOnly?: boolean; data?: any }
     [Main.PROVIDER_DISCONNECT]: { providerId: ContentProviderId; scope?: string }
@@ -399,6 +405,8 @@ export interface MainReturnPayloads {
     [Main.CLOUD_SYNC]: Promise<{ success?: boolean; error?: string; changedFiles?: any[]; downloadedShowIds?: string[]; replacedShows?: string[] }>
     [Main.GET_CONVERSATION_ID]: Promise<string | null>
     [Main.SEND_SOCKET_MESSAGE]: Promise<boolean>
+    [Main.S3_SYNC_GET_CONFIG]: S3PublicConfig | null
+    [Main.S3_SYNC_SET_CONFIG]: Promise<{ success: boolean; error?: string }>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }

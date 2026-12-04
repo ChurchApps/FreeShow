@@ -552,6 +552,7 @@
         "cloud_sync": "Cloud sync",
         "cloud_update": "Syncing with cloud",
         "cloud_method": "Data location",
+        "cloud_s3": "Custom S3 endpoint",
         "shortcuts": "Shortcuts",
         "icon": "Icons",
         "manage_groups": "Manage groups",

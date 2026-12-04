@@ -23,6 +23,7 @@ import ChooseStyle from "../components/main/popups/ChooseStyle.svelte"
 import ChurchAppsSyncCategories from "../components/main/popups/ChurchAppsSyncCategories.svelte"
 import CleaningUtility from "../components/main/popups/CleaningUtility.svelte"
 import CloudMethod from "../components/main/popups/CloudMethod.svelte"
+import CloudS3 from "../components/main/popups/CloudS3.svelte"
 import CloudSync from "../components/main/popups/CloudSync.svelte"
 import CloudUpdate from "../components/main/popups/CloudUpdate.svelte"
 import Color from "../components/main/popups/Color.svelte"
@@ -176,6 +177,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     cloud_sync: CloudSync,
     cloud_update: CloudUpdate,
     cloud_method: CloudMethod,
+    cloud_s3: CloudS3,
     sync_categories: ChurchAppsSyncCategories,
     effect_items: EffectItems,
     timeline: TimelineSettings,

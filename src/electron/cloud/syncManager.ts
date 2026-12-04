@@ -11,11 +11,13 @@ import { sendMain } from "../IPC/main"
 import { asyncPool, createFolder, deleteFile, deleteFolderAsync, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, getTimePointString, loadShows, moveFileAsync, readFileAsync, readFolderAsync, writeFileAsync } from "../utils/files"
 import { clone, getMachineId } from "../utils/helpers"
 import { getChurchAppsSyncManager } from "./ChurchAppsSyncManager"
+import { getS3SyncManager } from "./S3SyncManager"
 import { SyncLedger, type Changes } from "./syncLedger"
 
-export type SyncProviderId = "churchApps"
+export type SyncProviderId = "churchApps" | "s3"
 const getManager = {
-    churchApps: getChurchAppsSyncManager
+    churchApps: getChurchAppsSyncManager,
+    s3: getS3SyncManager
 }
 
 export async function canSync({ id }: { id: SyncProviderId } = { id: "churchApps" }): Promise<boolean> {
