@@ -1,11 +1,16 @@
-// ----- FreeShow -----
 // Minimal client for S3 compatible object storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO, Wasabi, ...).
-// Only the few calls needed for cloud sync are implemented, so no SDK dependency is needed.
 
-import { S3Error } from "./S3Error"
 import { EMPTY_PAYLOAD_HASH, encodePath, sha256Hex, signRequest } from "./sigv4"
 
-export { S3Error }
+export class S3Error extends Error {
+    constructor(
+        public statusCode: number,
+        public code: string,
+        message: string
+    ) {
+        super(message)
+    }
+}
 
 export interface S3Config {
     // e.g. https://<account>.r2.cloudflarestorage.com or http://localhost:9000 (empty for AWS)
@@ -23,21 +28,25 @@ export interface S3Config {
 export interface S3ObjectInfo {
     etag: string
     lastModified: number
-    size: number
 }
 
 const DEFAULT_TIMEOUT = 2 * 60 * 1000
+const HTML_ENTITIES: { [key: string]: string } = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
 
 export function normalizeS3Config(config: S3Config): S3Config {
     const endpoint = (config.endpoint || "").trim().replace(/\/+$/, "")
+    const [bucket, ...rest] = (config.bucket || "")
+        .trim()
+        .replace(/^\/+|\/+$/g, "")
+        .split("/")
+    const prefix = (config.prefix || rest.join("/") || "").trim().replace(/^\/+|\/+$/g, "")
     return {
         endpoint: endpoint && !/^https?:\/\//i.test(endpoint) ? "https://" + endpoint : endpoint,
         region: (config.region || "").trim() || "us-east-1",
-        bucket: (config.bucket || "").trim(),
-        prefix: (config.prefix || "").trim().replace(/^\/+|\/+$/g, ""),
+        bucket: bucket || "",
+        prefix,
         accessKeyId: (config.accessKeyId || "").trim(),
         secretAccessKey: (config.secretAccessKey || "").trim(),
-        // custom endpoints are most compatible with path style, AWS prefers virtual hosted style
         pathStyle: config.pathStyle ?? !!endpoint
     }
 }
@@ -55,42 +64,34 @@ export class S3Client {
 
     getUrl(key = "", query: { [key: string]: string } = {}) {
         const { endpoint, region, bucket, pathStyle } = this.config
-        const base = new URL(endpoint || `https://s3.${region}.amazonaws.com`)
-
+        const url = new URL(endpoint || `https://s3.${region}.amazonaws.com`)
         const encodedKey = key ? encodePath(key) : ""
+
         if (pathStyle) {
-            base.pathname = `/${encodePath(bucket)}/${encodedKey}`
+            url.pathname = `/${encodePath(bucket)}/${encodedKey}`
         } else {
-            base.hostname = `${bucket}.${base.hostname}`
-            base.pathname = `/${encodedKey}`
+            url.hostname = `${bucket}.${url.hostname}`
+            url.pathname = `/${encodedKey}`
         }
 
-        Object.entries(query).forEach(([k, v]) => base.searchParams.set(k, v))
-        return base
+        Object.entries(query).forEach(([k, v]) => url.searchParams.set(k, v))
+        return url
     }
 
-    private async request(method: string, url: URL, { body, headers, timeout }: { body?: Buffer; headers?: { [key: string]: string }; timeout?: number } = {}) {
-        const payloadHash = body ? sha256Hex(body) : EMPTY_PAYLOAD_HASH
-        const signedHeaders = signRequest({ method, url, headers, payloadHash }, this.config)
+    private async request(method: string, url: URL, { body, headers, timeout = DEFAULT_TIMEOUT }: { body?: Buffer; headers?: { [key: string]: string }; timeout?: number } = {}) {
+        const signedHeaders = signRequest({ method, url, headers, payloadHash: body ? sha256Hex(body) : EMPTY_PAYLOAD_HASH }, this.config)
+        const res = await fetch(url, { method, headers: signedHeaders, body: body ? new Uint8Array(body) : undefined, signal: AbortSignal.timeout(timeout) })
 
-        const response = await fetch(url, {
-            method,
-            headers: signedHeaders,
-            body: body ? new Uint8Array(body) : undefined,
-            signal: AbortSignal.timeout(timeout || DEFAULT_TIMEOUT)
-        })
-
-        if (!response.ok) {
-            const text = method === "HEAD" ? "" : await response.text().catch(() => "")
-            const code = text.match(/<Code>([^<]+)<\/Code>/)?.[1] || response.statusText || "Error"
-            const message = text.match(/<Message>([^<]+)<\/Message>/)?.[1] || `${method} ${url.pathname} failed (${response.status})`
-            throw new S3Error(response.status, code, message)
+        if (!res.ok) {
+            const text = method === "HEAD" ? "" : await res.text().catch(() => "")
+            const code = text.match(/<Code>([^<]+)<\/Code>/)?.[1] || res.statusText || "Error"
+            const message = text.match(/<Message>([^<]+)<\/Message>/)?.[1] || `${method} ${url.pathname} failed (${res.status})`
+            throw new S3Error(res.status, code, message)
         }
 
-        return response
+        return res
     }
 
-    // check that the bucket exists and the credentials can list it
     async testConnection(): Promise<{ success: true } | { success: false; error: string }> {
         if (!this.config.bucket) return { success: false, error: "Missing bucket name" }
         if (!this.config.accessKeyId || !this.config.secretAccessKey) return { success: false, error: "Missing access key" }
@@ -105,56 +106,42 @@ export class S3Client {
         }
     }
 
-    // null if the object does not exist
     async headObject(key: string): Promise<S3ObjectInfo | null> {
         try {
-            const response = await this.request("HEAD", this.getUrl(key), { timeout: 20000 })
-            return getObjectInfo(response)
+            return getObjectInfo(await this.request("HEAD", this.getUrl(key), { timeout: 20000 }))
         } catch (err) {
             if (err instanceof S3Error && err.statusCode === 404) return null
             throw err
         }
     }
 
-    // null if the object does not exist
     async getObject(key: string): Promise<{ data: Buffer; info: S3ObjectInfo } | null> {
         try {
-            const response = await this.request("GET", this.getUrl(key))
-            const data = Buffer.from(await response.arrayBuffer())
-            return { data, info: getObjectInfo(response) }
+            const res = await this.request("GET", this.getUrl(key))
+            return { data: Buffer.from(await res.arrayBuffer()), info: getObjectInfo(res) }
         } catch (err) {
             if (err instanceof S3Error && err.statusCode === 404) return null
             throw err
         }
     }
 
-    // returns the ETag of the stored object
     async putObject(key: string, body: Buffer, contentType = "application/octet-stream"): Promise<string> {
-        const response = await this.request("PUT", this.getUrl(key), { body, headers: { "content-type": contentType } })
-        return cleanEtag(response.headers.get("etag"))
+        const res = await this.request("PUT", this.getUrl(key), { body, headers: { "content-type": contentType } })
+        return (res.headers.get("etag") || "").replace(/"/g, "")
     }
 }
 
-function cleanEtag(etag: string | null) {
-    return (etag || "").replace(/"/g, "")
-}
-
-function getObjectInfo(response: Response): S3ObjectInfo {
-    const lastModified = response.headers.get("last-modified")
+function getObjectInfo(res: Response): S3ObjectInfo {
+    const lastModified = res.headers.get("last-modified")
     return {
-        etag: cleanEtag(response.headers.get("etag")),
-        lastModified: lastModified ? new Date(lastModified).getTime() : 0,
-        size: Number(response.headers.get("content-length") || 0)
+        etag: (res.headers.get("etag") || "").replace(/"/g, ""),
+        lastModified: lastModified ? new Date(lastModified).getTime() : 0
     }
 }
 
-// error text partly comes from the storage server, and alerts are rendered as HTML
+// error text may come from the storage server, and alerts are rendered as HTML
 export function getErrorMessage(err: any): string {
-    return escapeHtml(describeError(err))
-}
-
-function escapeHtml(text: string) {
-    return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+    return describeError(err).replace(/[&<>"']/g, (c) => HTML_ENTITIES[c])
 }
 
 function describeError(err: any): string {

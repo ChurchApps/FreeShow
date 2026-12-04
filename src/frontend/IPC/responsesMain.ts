@@ -350,8 +350,7 @@ export const mainResponses: MainResponses = {
         if (data.isFirstConnection) {
             newToast("main.finished")
 
-            // don't replace an active S3 cloud sync setup
-            if (data.providerId === "churchApps" && get(cloudSyncData).id !== "s3") {
+            if (data.providerId === "churchApps" && (!get(cloudSyncData).enabled || get(cloudSyncData).id === "churchApps")) {
                 setTimeout(() => setupCloudSync(false, "churchApps"), 1000)
             }
         }

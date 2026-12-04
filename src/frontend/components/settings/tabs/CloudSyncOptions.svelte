@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte"
+    import type { SyncProviderId } from "../../../../electron/cloud/syncManager"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, alertMessage, cloudSyncData, special, statusIndicator } from "../../../stores"
@@ -54,8 +55,8 @@
     }
 
     async function restoreCloudBackupState() {
-        const id = $cloudSyncData.id === "s3" ? "s3" : "churchApps"
-        if (!$cloudSyncData.id || !$cloudSyncData.team?.churchId || !$cloudSyncData.team?.id) return
+        const id = ($cloudSyncData.id || "churchApps") as SyncProviderId
+        if (!$cloudSyncData.team?.churchId || !$cloudSyncData.team?.id) return
 
         const result = await requestMain(Main.RESTORE_CLOUD_BACKUP, { id, churchId: $cloudSyncData.team.churchId, teamId: $cloudSyncData.team.id })
 

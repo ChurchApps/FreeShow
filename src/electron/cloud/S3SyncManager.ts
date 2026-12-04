@@ -1,6 +1,5 @@
-// ----- FreeShow -----
 // Cloud sync to any S3 compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO, Wasabi, ...).
-// Stores the same current.zip / previous.zip pair as the ChurchApps sync, inside the configured bucket & prefix.
+// Stores the same current.zip / previous.zip pair as ChurchApps sync inside the configured bucket & prefix.
 
 import crypto from "crypto"
 import { app } from "electron"
@@ -15,14 +14,10 @@ const ZIP_TYPE = "application/zip"
 const CURRENT = "current.zip"
 const PREVIOUS = "previous.zip"
 
-// CONFIG
-
-// the secret is never sent back to the renderer
 export type S3PublicConfig = Omit<S3Config, "secretAccessKey">
 
 export function getS3Config(): S3Config | null {
-    const secrets = getStoreValue({ file: "ACCESS", key: "secrets" }) || {}
-    const config = secrets.s3Sync as S3Config | undefined
+    const config = getStoreValue({ file: "ACCESS", key: "secrets" })?.s3Sync as S3Config | undefined
     if (!config?.bucket || !config.accessKeyId || !config.secretAccessKey) return null
     return normalizeS3Config(config)
 }
@@ -31,35 +26,29 @@ export function getS3PublicConfig(): S3PublicConfig | null {
     const config = getS3Config()
     if (!config) return null
 
-    const publicConfig: Partial<S3Config> = { ...config }
-    delete publicConfig.secretAccessKey
-    return publicConfig as S3PublicConfig
+    const { secretAccessKey: _, ...publicConfig } = config
+    return publicConfig
 }
 
-// test before saving, an empty secret keeps the stored one (so the form can be edited without re-entering it)
+// Test before saving; an empty secret keeps the stored one so the form can be edited without re-entering it
 export async function setS3Config(input: S3Config | null): Promise<{ success: boolean; error?: string }> {
-    const secrets = getStoreValue({ file: "ACCESS", key: "secrets" }) || {}
+    const secrets = { ...(getStoreValue({ file: "ACCESS", key: "secrets" }) || {}) }
 
     if (!input) {
-        const rest = { ...secrets }
-        delete rest.s3Sync
-        setStoreValue({ file: "ACCESS", key: "secrets", value: rest })
-        resetS3SyncManager()
+        delete secrets.s3Sync
+        setStoreValue({ file: "ACCESS", key: "secrets", value: secrets })
+        syncManager = null
         return { success: true }
     }
 
-    const previous = getS3Config()
-    const config = normalizeS3Config({ ...input, secretAccessKey: input.secretAccessKey || previous?.secretAccessKey || "" })
-
+    const config = normalizeS3Config({ ...input, secretAccessKey: input.secretAccessKey || getS3Config()?.secretAccessKey || "" })
     const result = await new S3Client(config).testConnection()
     if (!result.success) return result
 
     setStoreValue({ file: "ACCESS", key: "secrets", value: { ...secrets, s3Sync: config } })
-    resetS3SyncManager()
+    syncManager = null
     return { success: true }
 }
-
-// MANAGER
 
 class S3SyncManager {
     private static offlineAlerted = false
@@ -75,7 +64,7 @@ class S3SyncManager {
         return result.success
     }
 
-    // S3 has no teams, the bucket location is the one "team"
+    // S3 has no teams; the bucket/prefix location is the single sync target
     getTeams(): Promise<{ id: string; churchId: string; name: string }[]> {
         const { bucket, prefix } = this.client.config
         const location = prefix ? `${bucket}/${prefix}` : bucket
@@ -86,7 +75,7 @@ class S3SyncManager {
         try {
             return !!(await this.client.headObject(this.client.getKey(CURRENT)))
         } catch (err) {
-            this.handleError(err, "check")
+            this.handleError(err)
             return false
         }
     }
@@ -148,7 +137,7 @@ class S3SyncManager {
         try {
             return (await this.client.headObject(this.client.getKey(PREVIOUS)))?.lastModified || 0
         } catch (err) {
-            this.handleError(err, "")
+            this.handleError(err)
             return 0
         }
     }
@@ -159,7 +148,7 @@ class S3SyncManager {
 
     // CACHE
 
-    // Keep a copy of the last current.zip downloaded/uploaded with its ETag, so it's only downloaded again when another device changed it.
+    // Keep a local copy of current.zip with its ETag so we only re-download when another device changed it
     private getCachePaths() {
         const { endpoint, region, bucket, prefix } = this.client.config
         const id = crypto.createHash("sha1").update([endpoint, region, bucket, prefix].join("|")).digest("hex").slice(0, 16)
@@ -191,9 +180,7 @@ class S3SyncManager {
         }
     }
 
-    // ERRORS
-
-    private handleError(err: any, action: "check" | "download" | "upload" | "") {
+    private handleError(err: any, action: "download" | "upload" | "" = "") {
         if (isOfflineError(err)) {
             if (S3SyncManager.offlineAlerted) return
             S3SyncManager.offlineAlerted = true
@@ -216,8 +203,4 @@ export function getS3SyncManager() {
 
     syncManager = new S3SyncManager(config)
     return syncManager
-}
-
-function resetS3SyncManager() {
-    syncManager = null
 }

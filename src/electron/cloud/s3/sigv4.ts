@@ -1,4 +1,3 @@
-// ----- FreeShow -----
 // AWS Signature Version 4 request signing for S3 compatible storage.
 // https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html
 
@@ -15,7 +14,6 @@ export interface SigningCredentials {
 export interface SignRequestInput {
     method: string
     url: URL
-    // headers to sign (in addition to host, x-amz-date and x-amz-content-sha256)
     headers?: { [key: string]: string }
     payloadHash?: string
     date?: Date
@@ -30,39 +28,31 @@ function hmac(key: string | Buffer, data: string) {
     return crypto.createHmac("sha256", key).update(data, "utf8").digest()
 }
 
-// RFC 3986 encoding as required by SigV4 (encodeURIComponent leaves !'()* unescaped)
+// RFC 3986 encoding as required by SigV4
 export function uriEncode(value: string) {
     return encodeURIComponent(value).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
 }
 
-// S3 object keys are encoded per segment, keeping the slashes
 export function encodePath(path: string) {
-    return path
-        .split("/")
-        .map((segment) => uriEncode(segment))
-        .join("/")
+    return path.split("/").map(uriEncode).join("/")
 }
 
 function getCanonicalQuery(url: URL) {
-    const params: [string, string][] = []
-    url.searchParams.forEach((value, key) => params.push([uriEncode(key), uriEncode(value)]))
-    params.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : 1) : a[0] < b[0] ? -1 : 1))
-    return params.map(([key, value]) => `${key}=${value}`).join("&")
+    const params = [...url.searchParams.entries()].map(([k, v]) => [uriEncode(k), uriEncode(v)])
+    params.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])))
+    return params.map(([k, v]) => `${k}=${v}`).join("&")
 }
 
-function getAmzDate(date: Date) {
-    return date.toISOString().replace(/[:-]|\.\d{3}/g, "")
-}
-
-// returns the headers to send with the request, including the Authorization header
 export function signRequest(input: SignRequestInput, credentials: SigningCredentials): { [key: string]: string } {
     const service = input.service || "s3"
     const payloadHash = input.payloadHash || EMPTY_PAYLOAD_HASH
-    const amzDate = getAmzDate(input.date || new Date())
+    const amzDate = (input.date || new Date()).toISOString().replace(/[:-]|\.\d{3}/g, "")
     const dateStamp = amzDate.slice(0, 8)
 
     const headers: { [key: string]: string } = {}
-    Object.entries(input.headers || {}).forEach(([key, value]) => (headers[key.toLowerCase()] = String(value).trim().replace(/\s+/g, " ")))
+    Object.entries(input.headers || {}).forEach(([key, value]) => {
+        headers[key.toLowerCase()] = String(value).trim().replace(/\s+/g, " ")
+    })
     headers.host = input.url.host
     headers["x-amz-date"] = amzDate
     headers["x-amz-content-sha256"] = payloadHash
@@ -71,10 +61,7 @@ export function signRequest(input: SignRequestInput, credentials: SigningCredent
     const canonicalHeaders = sortedKeys.map((key) => `${key}:${headers[key]}\n`).join("")
     const signedHeaders = sortedKeys.join(";")
 
-    // the URL pathname is already percent-encoded by the caller (see encodePath)
-    const canonicalUri = input.url.pathname || "/"
-    const canonicalRequest = [input.method.toUpperCase(), canonicalUri, getCanonicalQuery(input.url), canonicalHeaders, signedHeaders, payloadHash].join("\n")
-
+    const canonicalRequest = [input.method.toUpperCase(), input.url.pathname || "/", getCanonicalQuery(input.url), canonicalHeaders, signedHeaders, payloadHash].join("\n")
     const scope = `${dateStamp}/${credentials.region}/${service}/aws4_request`
     const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256Hex(canonicalRequest)].join("\n")
 

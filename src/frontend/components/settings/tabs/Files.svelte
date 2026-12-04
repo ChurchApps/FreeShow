@@ -3,7 +3,7 @@
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { activePopup, autosave, cloudSyncData, dataPath, driveData, driveKeys, providerConnections, saved, special, statusIndicator } from "../../../stores"
+    import { activePopup, autosave, cloudSyncData, dataPath, driveData, driveKeys, popupData, providerConnections, saved, special, statusIndicator } from "../../../stores"
     import { changeTeam, setupCloudSync, socketDisconnect, syncWithCloud, updateCloudDeviceName } from "../../../utils/cloudSync"
     import { previousAutosave, startAutosave, wait } from "../../../utils/common"
     import { validateKeys } from "../../../utils/drive"
@@ -21,7 +21,6 @@
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import CloudSyncOptions from "./CloudSyncOptions.svelte"
-    import CloudSyncS3 from "./CloudSyncS3.svelte"
 
     function updateSpecial(value, key) {
         special.update((a) => {
@@ -77,6 +76,7 @@
     onMount(() => {
         checkTimes()
         updater = setInterval(checkTimes, 1000)
+        loadS3Config()
     })
     onDestroy(() => {
         if (updater) clearInterval(updater)
@@ -169,9 +169,11 @@
 
     // CLOUD
 
-    // only one cloud sync provider can be active at a time
-    $: churchAppsSyncEnabled = !!$cloudSyncData.enabled && $cloudSyncData.id !== "s3"
-    $: s3SyncEnabled = !!$cloudSyncData.enabled && $cloudSyncData.id === "s3"
+    // active cloud sync provider
+    $: providerId = $cloudSyncData.id || "churchApps"
+    $: isProviderConnected = providerId === "churchApps" ? !!$providerConnections.churchApps : true
+    $: activeProvider = $cloudSyncData.enabled && isProviderConnected ? providerId : ""
+    $: churchAppsConnected = !!$providerConnections.churchApps && ($special.churchAppsCloudOnly || activeProvider === "churchApps")
 
     function updateCloudData(key: string, value: any) {
         cloudSyncData.update((a) => {
@@ -194,7 +196,7 @@
             sendMain(Main.PROVIDER_LOAD_SERVICES, { providerId, cloudOnly: true })
         } else {
             if (providerId === "churchApps" && !$special.churchAppsCloudOnly) {
-                const enabled = !churchAppsSyncEnabled
+                const enabled = activeProvider !== "churchApps"
                 cloudSyncData.set({ enabled, id: "churchApps" })
                 toggleSync(enabled)
                 return
@@ -217,9 +219,10 @@
 
     let resetValue = 0
     $: if ($activePopup) resetValue++
-    function toggleSync(enabled: boolean) {
+    function toggleSync(enabled: boolean, id: "churchApps" | "s3" = "churchApps") {
         if (enabled) {
-            setupCloudSync(false, "churchApps")
+            if (id === "s3") cloudSyncData.update((a) => ({ ...a, enabled: true, id: "s3" }))
+            setupCloudSync(false, id)
         } else {
             updateCloudData("enabled", false)
         }
@@ -227,6 +230,25 @@
 
     function syncNow() {
         syncWithCloud()
+    }
+
+    // S3
+    let s3Config: { endpoint?: string; region: string; bucket: string; prefix?: string; accessKeyId: string; pathStyle?: boolean } | null = null
+    async function loadS3Config() {
+        s3Config = (await requestMain(Main.S3_SYNC_GET_CONFIG)) || null
+    }
+    function getS3Location(c: { bucket: string; prefix?: string } | null) {
+        if (!c) return ""
+        return c.prefix ? `${c.bucket}/${c.prefix}` : c.bucket
+    }
+    function openS3Setup() {
+        popupData.set({ config: s3Config, onSave: loadS3Config })
+        activePopup.set("cloud_s3")
+    }
+    async function disconnectS3() {
+        await requestMain(Main.S3_SYNC_SET_CONFIG, null)
+        if ($cloudSyncData.id === "s3") cloudSyncData.set({})
+        s3Config = null
     }
 </script>
 
@@ -245,33 +267,25 @@
 <!-- cloud -->
 <Title label="settings.cloud" icon="cloud" title="cloud.info" />
 
-{#if s3SyncEnabled}
-    <!-- ChurchApps sync is hidden while S3 sync is active -->
-{:else if !$providerConnections.churchApps || (!$special.churchAppsCloudOnly && !churchAppsSyncEnabled)}
-    <InputRow>
-        <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;" icon="login">
-            <T id="settings.connect_to" replace={["ChurchApps"]} />
-        </MaterialButton>
-    </InputRow>
-{:else}
+{#if activeProvider === "churchApps" || (!activeProvider && churchAppsConnected)}
     <InputRow>
         <MaterialButton disabled={disconnecting} on:click={() => contentProviderConnect("churchApps")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
             <T id="settings.disconnect_from" replace={["ChurchApps"]} />
         </MaterialButton>
-        {#if churchAppsSyncEnabled}
+        {#if activeProvider === "churchApps"}
             <MaterialButton icon="cloud_sync" disabled={$statusIndicator === "syncing"} on:click={syncNow}>
                 <T id="cloud.sync" />
             </MaterialButton>
         {/if}
     </InputRow>
 
-    <InputRow arrow={churchAppsSyncEnabled}>
+    <InputRow arrow={activeProvider === "churchApps"}>
         <InputRow style="flex: 1;">
             {#key resetValue}
-                <MaterialToggleSwitch label="cloud.enable_sync" data={churchAppsSyncEnabled ? $cloudSyncData?.team?.name : ""} checked={churchAppsSyncEnabled} style="flex: 1;" on:change={(e) => toggleSync(e.detail)} />
+                <MaterialToggleSwitch label="cloud.enable_sync" data={activeProvider === "churchApps" ? $cloudSyncData?.team?.name : ""} checked={activeProvider === "churchApps"} style="flex: 1;" on:change={(e) => toggleSync(e.detail)} />
             {/key}
 
-            {#if churchAppsSyncEnabled && ($cloudSyncData.team?.count || 0) > 1}
+            {#if activeProvider === "churchApps" && ($cloudSyncData.team?.count || 0) > 1}
                 <MaterialButton variant="outlined" icon="people" on:click={changeTeam}><T id="cloud.change_team" /></MaterialButton>
             {/if}
         </InputRow>
@@ -282,12 +296,39 @@
             <CloudSyncOptions />
         </svelte:fragment>
     </InputRow>
-{/if}
+{:else if activeProvider === "s3" || (!activeProvider && s3Config)}
+    <InputRow>
+        <MaterialButton on:click={disconnectS3} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
+            <T id="settings.disconnect_from" replace={[getS3Location(s3Config)]} />
+        </MaterialButton>
+        <MaterialButton icon="edit" title="titlebar.edit" on:click={openS3Setup} />
+        {#if activeProvider === "s3"}
+            <MaterialButton icon="cloud_sync" disabled={$statusIndicator === "syncing"} on:click={syncNow}>
+                <T id="cloud.sync" />
+            </MaterialButton>
+        {/if}
+    </InputRow>
 
-<!-- S3 compatible storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO, ...) -->
-{#if !churchAppsSyncEnabled}
-    <Title label="cloud.s3" icon="cloud" title="cloud.s3_tip" />
-    <CloudSyncS3 />
+    <InputRow arrow={activeProvider === "s3"}>
+        {#key resetValue}
+            <MaterialToggleSwitch label="cloud.enable_sync" data={getS3Location(s3Config)} checked={activeProvider === "s3"} style="flex: 1;" on:change={(e) => toggleSync(e.detail, "s3")} />
+        {/key}
+
+        <svelte:fragment slot="menu">
+            <CloudSyncOptions />
+        </svelte:fragment>
+    </InputRow>
+{:else}
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;" icon="login">
+            <T id="settings.connect_to" replace={["ChurchApps"]} />
+        </MaterialButton>
+    </InputRow>
+    <InputRow>
+        <MaterialButton on:click={openS3Setup} style="flex: 1;" icon="login">
+            <T id="settings.connect_to" replace={["S3"]} />
+        </MaterialButton>
+    </InputRow>
 {/if}
 
 <!-- DEPRECATED: -->
