@@ -86,7 +86,7 @@
         "chord-transposer": "^3.0.9",
         "cross-env": "^7.0.3",
         "dayjs": "^1.11.13",
-        "electron": "^45.1.0",
+        "electron": "^45.6.1",
         "electron-builder": "^26.18.0",
         "eslint": "^8.57.1",
         "eslint-config-prettier": "^8.10.2",
