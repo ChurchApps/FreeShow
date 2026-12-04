@@ -6,6 +6,7 @@ import AiModelManager from "../ai/components/popups/AiModelManager.svelte"
 import About from "../components/main/popups/About.svelte"
 import Action from "../components/main/popups/Action.svelte"
 import ActionHistory from "../components/main/popups/ActionHistory.svelte"
+import ActiveLayers from "../components/main/popups/ActiveLayers.svelte"
 import AddAudioEffect from "../components/main/popups/AddAudioEffect.svelte"
 import Alert from "../components/main/popups/Alert.svelte"
 import AspectRatio from "../components/main/popups/AspectRatio.svelte"
@@ -132,6 +133,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     add_audio_effect: AddAudioEffect,
     now_playing: NowPlaying,
     aspect_ratio: AspectRatio,
+    active_layers: ActiveLayers,
     max_lines: MaxLines,
     transition: Transition,
     media_fit: MediaFit,

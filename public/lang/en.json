@@ -503,6 +503,7 @@
         "node_options": "Node options",
         "now_playing": "Now playing file",
         "aspect_ratio": "Change aspect ratio",
+        "active_layers": "Active layers",
         "max_lines": "Set max lines",
         "transition": "Transition",
         "media_fit": "Change media fit",

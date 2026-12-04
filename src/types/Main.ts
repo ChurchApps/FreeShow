@@ -434,6 +434,7 @@ export type Popups =
     | "add_audio_effect"
     | "now_playing"
     | "aspect_ratio"
+    | "active_layers"
     | "max_lines"
     | "transition"
     | "media_fit"

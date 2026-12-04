@@ -11,6 +11,7 @@
     export let value: any
     export let defaultValue: any = null
     export let name: string
+    export let nameIcon = ""
     export let icon = ""
     export let data: any | null = null
     export let popupId: Popups
@@ -80,6 +81,7 @@
                 <!-- {#if icon}<Icon id={icon} white />{/if} -->
 
                 {#if name}
+                    {#if nameIcon}<Icon id={nameIcon} size={0.85} style="margin-right: 2px;vertical-align: -2px;" white />{/if}
                     {@html translateText(name)}
                 {:else}
                     <span style="opacity: 0.7;font-style: italic;">{translateText("main.unnamed")}</span>

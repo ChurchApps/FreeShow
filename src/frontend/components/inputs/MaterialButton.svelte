@@ -12,6 +12,7 @@
     export let white = false
     export let isActive = false
     export let showOutline = false
+    export let showHighlight = false
     export let disabled = false
     export let gradient = false
     export let small = false
@@ -91,6 +92,7 @@
     data-title={translateText(title, $dictionary)}
     class:isActive
     class:showOutline
+    class:showHighlight
     class:white
     class:small
     class:tab
@@ -115,6 +117,10 @@
 
     {#if info}
         <span class="info">{info}</span>
+    {/if}
+
+    {#if showHighlight}
+        <div class="highlight" class:active={isActive}></div>
     {/if}
 
     {#each ripples as { x, y, size, id } (id)}
@@ -156,7 +162,29 @@
         font-size: 0.9em;
     }
 
-    button.isActive {
+    /* highlight */
+    button.showHighlight {
+        padding-bottom: 0.9rem;
+    }
+    .highlight {
+        position: absolute;
+        bottom: 5px;
+        left: 50%;
+        transform: translateX(-50%);
+
+        height: 2px;
+        width: 50%;
+
+        background-color: var(--primary-lighter);
+        transition: 0.2s background-color ease;
+    }
+    .highlight.active {
+        background-color: var(--secondary);
+
+        box-shadow: 0 0 3px rgb(255 255 255 / 0.2);
+    }
+
+    button.isActive:not(.showHighlight) {
         background-color: var(--primary-darkest) !important;
         /* background-color: var(--primary-lighter) !important; */
         border-bottom: 2px solid var(--secondary) !important;
