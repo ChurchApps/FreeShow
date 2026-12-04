@@ -2517,7 +2517,11 @@ const formatting = {
         }
     },
     uppercase: (t: string) => t.toUpperCase(),
-    lowercase: (t: string) => t.toLowerCase(),
+    lowercase: (t: string) =>
+        t
+            .split(VIRTUAL_BREAK_CHAR)
+            .map((part) => part.toLowerCase())
+            .join(VIRTUAL_BREAK_CHAR),
     // capitalize first letter in line, and any letter right after [_VB]
     capitalize: (t: string) =>
         t
