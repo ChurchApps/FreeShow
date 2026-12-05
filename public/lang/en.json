@@ -1844,9 +1844,15 @@
         "processing": "Processing...",
         "transcription": "Transcription",
         "auto_present": "Auto present",
+        "confidence_off": "Off (log only)",
         "confidence_ask": "Always ask",
         "confidence_highest": "If confident",
         "confidence_high": "If high confidence",
-        "confidence_medium": "If medium confidence"
+        "confidence_medium": "If medium confidence",
+        "shadow_mode_info": "Detected references are logged to the console but never shown or suggested. Use this to check detection quality before trusting it during a live service.",
+        "detection_bible": "Detection Bible",
+        "no_local_bible": "Auto-detection needs a Bible - import one to get started.",
+        "needs_download": "Needs download",
+        "scripture_downloaded": "Bible downloaded and set for detection"
     }
 }

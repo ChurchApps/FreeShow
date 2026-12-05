@@ -35,7 +35,7 @@ interface LlmSettings {
     model?: string
 }
 
-export type ConfidenceLevels = "ask" | "highest" | "high" | "medium"
+export type ConfidenceLevels = "off" | "ask" | "highest" | "high" | "medium"
 interface AiScriptureSettings {
     confidence?: ConfidenceLevels
 }

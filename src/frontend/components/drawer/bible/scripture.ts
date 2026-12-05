@@ -24,11 +24,11 @@ import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
 
-const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
+export const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
 let hasChecked = false
 let customApiBibleKey: string = ""
-async function getCustomApiBibleKey() {
+export async function getCustomApiBibleKey() {
     if (hasChecked) return customApiBibleKey
 
     const customKey = await requestMain(Main.GET_CONFIG_DATA, { key: "customApiBibleKey" })

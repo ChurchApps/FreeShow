@@ -135,6 +135,13 @@ export class AiManager {
 
         if (match.type !== "scripture" && match.type !== "scripture_version") return // WIP only scripture is implemented
 
+        // shadow mode: log what would have been detected without ever surfacing it - lets a church
+        // calibrate detection quality against a real service before trusting it to show anything live
+        if (match.type === "scripture" && (get(ai).scripture?.confidence || "ask") === "off") {
+            console.info(`[AI] Shadow mode match (not shown): ${match.content} (confidence ${match.confidence})`)
+            return
+        }
+
         let suggestionDraft: any = {
             id: uid(5),
             timestamp: Date.now(),
