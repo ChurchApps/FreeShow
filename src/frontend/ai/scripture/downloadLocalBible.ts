@@ -1,7 +1,6 @@
 import { ApiBible as JsonBibleApi } from "json-bible/lib/api"
-import type { CustomBibleListContent } from "json-bible/lib/api/ApiBible"
 import type { Bible } from "json-bible/lib/Bible"
-import { uid } from "uid"
+import { get } from "svelte/store"
 import { getCustomApiBibleKey, SCRIPTURE_API_URL } from "../../components/drawer/bible/scripture"
 import { scriptures, scripturesCache } from "../../stores"
 import { getKey } from "../../values/keys"
@@ -27,14 +26,21 @@ async function runPool<T>(limit: number, items: T[], run: (item: T) => Promise<v
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
 }
 
-// Downloads a complete translation from the same API.Bible/ChurchApps content source already used
-// for on-demand browsing, then stores it as a local (non-API) scripture so it can be used for
-// auto-detection offline. Takes a book-by-book, chapter-by-chapter pass (the content API has no
-// bulk "whole bible" endpoint), reusing the same json-bible client as regular API-bible browsing.
-export async function downloadBibleToLocal(bible: CustomBibleListContent, onProgress?: (progress: DownloadBibleProgress) => void): Promise<string> {
+// Fetches the complete text of an existing API-backed scripture (added the normal way, through
+// FreeShow's own "Import scripture" popup) and upgrades that same entry to a local one, in place -
+// same store id, same name/metadata, just no longer `api: true`. This is the same content source
+// already used for on-demand API-bible browsing; the only thing this adds is walking every book and
+// chapter once instead of one at a time as the operator happens to browse to them, so the result can
+// be used for auto-detection (which needs the complete text available locally) and reused offline
+// afterwards. Persistence is free - FreeShow's existing scripture backup/save path already writes
+// anything in scripturesCache out to disk, the same way an imported Bible is stored.
+export async function downloadBibleContentToLocal(scriptureId: string, onProgress?: (progress: DownloadBibleProgress) => void): Promise<void> {
+    const entry = get(scriptures)[scriptureId]
+    if (!entry?.api || !entry.id) throw new Error("Not a downloadable API scripture")
+
     const customKey = await getCustomApiBibleKey()
     const key = getKey("bibleapi")
-    const instance = await JsonBibleApi(customKey || key, bible.sourceKey, customKey ? "" : SCRIPTURE_API_URL)
+    const instance = await JsonBibleApi(customKey || key, entry.id, customKey ? "" : SCRIPTURE_API_URL)
 
     const booksData = instance.getBooksData()
     const fullBooks: Bible["books"] = []
@@ -56,24 +62,12 @@ export async function downloadBibleToLocal(bible: CustomBibleListContent, onProg
 
     fullBooks.sort((a, b) => a.number - b.number)
 
-    const id = uid()
     const fullBible: Bible = {
-        name: bible.name,
-        abbreviation: bible.abbreviation,
-        metadata: { ...instance.getMetadata(), copyright: bible.copyright },
+        name: entry.name,
+        metadata: { ...instance.getMetadata(), ...entry.metadata },
         books: fullBooks
     }
 
-    scripturesCache.update((cache) => ({ ...cache, [id]: fullBible }))
-    scriptures.update((all) => ({
-        ...all,
-        [id]: {
-            name: bible.name,
-            metadata: { copyright: bible.copyright },
-            attributionRequired: bible.attributionRequired,
-            attributionString: bible.attributionString
-        }
-    }))
-
-    return id
+    scripturesCache.update((cache) => ({ ...cache, [scriptureId]: fullBible }))
+    scriptures.update((all) => ({ ...all, [scriptureId]: { ...all[scriptureId], api: false } }))
 }

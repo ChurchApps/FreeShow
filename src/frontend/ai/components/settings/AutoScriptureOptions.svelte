@@ -1,19 +1,16 @@
 <script lang="ts">
-    import type { CustomBibleListContent } from "json-bible/lib/api/ApiBible"
-    import { customBibleData, getApiBiblesList } from "../../../components/drawer/bible/scripture"
     import { keysToID } from "../../../components/helpers/array"
     import { setDrawerTabData } from "../../../components/helpers/historyHelpers"
     import T from "../../../components/helpers/T.svelte"
     import Title from "../../../components/input/Title.svelte"
     import MaterialButton from "../../../components/inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../../components/inputs/MaterialDropdown.svelte"
-    import MaterialTextInput from "../../../components/inputs/MaterialTextInput.svelte"
     import Loader from "../../../components/main/Loader.svelte"
     import Tip from "../../../components/main/Tip.svelte"
-    import { ai, drawerTabsData, scriptures } from "../../../stores"
+    import { activePopup, ai, drawerTabsData, scriptures } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
-    import { downloadBibleToLocal, type DownloadBibleProgress } from "../../scripture/downloadLocalBible"
+    import { downloadBibleContentToLocal, type DownloadBibleProgress } from "../../scripture/downloadLocalBible"
 
     $: settings = $ai.scripture || {}
 
@@ -34,62 +31,46 @@
     ]
 
     // DETECTION BIBLE
-    // detection only ever runs against whichever local Bible is the active Scripture drawer tab -
-    // this picker lets that be set directly instead of requiring a trip through the Scripture drawer
+    // detection only ever runs against whichever local Bible is the active Scripture drawer tab - this
+    // picker lets that be set directly, from any Bible already known to FreeShow (the same list the
+    // Scripture drawer itself shows: same $scriptures store), instead of requiring a separate trip
+    // through that drawer. Picking one that's still API-backed downloads its full text first and
+    // upgrades that same entry to local in place, rather than creating a separate copy.
 
-    $: localBibles = keysToID($scriptures).filter((a) => !a.api && !a.collection)
-    $: localBibleOptions = localBibles.map((a) => ({ value: a.id, label: a.customName || a.name }))
+    $: bibleOptions = keysToID($scriptures)
+        .filter((a) => !a.collection)
+        .sort((a, b) => (a.customName || a.name).localeCompare(b.customName || b.name))
+        .map((a) => ({ value: a.id, label: a.customName || a.name, data: a.api ? translateText("ai.needs_download") : "" }))
+
     $: activeBibleId = $drawerTabsData?.scripture?.activeSubTab || ""
 
-    function selectDetectionBible(id: string) {
-        setDrawerTabData("scripture", id)
-    }
-
-    // DOWNLOAD A TRANSLATION FOR OFFLINE/LOCAL DETECTION
-
-    let showDownloadList = false
-    let availableBibles: CustomBibleListContent[] = []
-    let loadingList = false
-    let searchValue = ""
-    let downloadingKey = ""
+    let downloading = false
     let downloadProgress: DownloadBibleProgress | null = null
 
-    async function openDownloadList() {
-        showDownloadList = true
-        if (availableBibles.length || loadingList) return
-
-        loadingList = true
-        try {
-            const list = await getApiBiblesList()
-            availableBibles = list.map((a) => customBibleData(a)).sort((a, b) => a.name.localeCompare(b.name))
-        } catch (err) {
-            console.error("Error loading Bible list:", err)
-            newToast("error.bible_api")
-        } finally {
-            loadingList = false
+    async function selectDetectionBible(id: string) {
+        const entry = $scriptures[id]
+        if (!entry?.api) {
+            setDrawerTabData("scripture", id)
+            return
         }
-    }
 
-    $: filteredBibles = searchValue.trim().length < 2 ? availableBibles : availableBibles.filter((a) => a.name.toLowerCase().includes(searchValue.toLowerCase()))
-
-    async function download(bible: CustomBibleListContent) {
-        if (downloadingKey) return
-
-        downloadingKey = bible.sourceKey
+        downloading = true
         downloadProgress = null
-
         try {
-            const id = await downloadBibleToLocal(bible, (progress) => (downloadProgress = progress))
-            selectDetectionBible(id)
-            showDownloadList = false
+            await downloadBibleContentToLocal(id, (progress) => (downloadProgress = progress))
+            setDrawerTabData("scripture", id)
             newToast("ai.scripture_downloaded")
         } catch (err) {
             console.error("Failed to download Bible for detection:", err)
             newToast("error.bible_api")
         } finally {
-            downloadingKey = ""
+            downloading = false
             downloadProgress = null
         }
+    }
+
+    function openImportScripture() {
+        activePopup.set("import_scripture")
     }
 </script>
 
@@ -101,85 +82,32 @@
     <Tip type="info" value="ai.shadow_mode_info" top={10} />
 {/if}
 
-{#if localBibleOptions.length}
-    <MaterialDropdown label="ai.detection_bible" options={localBibleOptions} value={activeBibleId} on:change={(e) => selectDetectionBible(e.detail)} />
+{#if bibleOptions.length}
+    <MaterialDropdown label="ai.detection_bible" options={bibleOptions} value={activeBibleId} disabled={downloading} on:change={(e) => selectDetectionBible(e.detail)} />
+
+    {#if downloading}
+        <div class="downloading">
+            <Loader size={0.8} />
+            {#if downloadProgress}
+                {downloadProgress.completedBooks}/{downloadProgress.totalBooks}
+            {/if}
+        </div>
+    {/if}
 {:else}
     <Tip type="warning" value="ai.no_local_bible" top={10} bottom={10} />
 {/if}
 
-{#if !showDownloadList}
-    <MaterialButton variant="outlined" icon="download" style="width: 100%;" on:click={openDownloadList}>
-        <T id="ai.download_bible" />
-    </MaterialButton>
-{:else}
-    <div class="downloadList">
-        <MaterialTextInput label="main.search" value={searchValue} on:input={(e) => (searchValue = e.detail)} autofocus />
-
-        {#if loadingList}
-            <Loader />
-        {:else}
-            <div class="list">
-                {#each filteredBibles as bible}
-                    <div class="bibleRow">
-                        <span class="name">{bible.name}</span>
-
-                        {#if downloadingKey === bible.sourceKey}
-                            <span class="progress">
-                                <Loader size={0.8} />
-                                {#if downloadProgress}
-                                    {downloadProgress.completedBooks}/{downloadProgress.totalBooks}
-                                {/if}
-                            </span>
-                        {:else}
-                            <MaterialButton icon="download" disabled={!!downloadingKey} on:click={() => download(bible)} title="ai.download_bible" />
-                        {/if}
-                    </div>
-                {/each}
-            </div>
-        {/if}
-
-        <MaterialButton variant="outlined" style="width: 100%;margin-top: 10px;" on:click={() => (showDownloadList = false)}>
-            <T id="actions.cancel" />
-        </MaterialButton>
-    </div>
-{/if}
+<MaterialButton variant="outlined" icon="scripture" style="width: 100%;" on:click={openImportScripture} title="popup.import_scripture">
+    <T id="popup.import_scripture" />
+</MaterialButton>
 
 <style>
-    .downloadList {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    .list {
-        display: flex;
-        flex-direction: column;
-        max-height: 40vh;
-        overflow: auto;
-
-        background-color: var(--primary-darker);
-        border-radius: 8px;
-    }
-
-    .bibleRow {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 14px;
-    }
-    .bibleRow:not(:last-child) {
-        border-bottom: 1px solid var(--primary-lighter);
-    }
-
-    .name {
-        font-size: 0.95em;
-    }
-
-    .progress {
+    .downloading {
         display: flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.8em;
-        opacity: 0.7;
+        padding: 8px 0;
+        font-size: 0.85em;
+        opacity: 0.8;
     }
 </style>
