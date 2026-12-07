@@ -465,10 +465,10 @@ export function changeVariable(data: API_variable) {
         value = Number(calculated)
         key = "number"
     } else if (data.variableAction || variable.type === "number") {
-        value = Number(variable.number || variable.default || 0)
-        if (data.variableAction === "increment" || key === "increment") value += Number(data.value || variable.step || 1)
-        else if (data.variableAction === "decrement" || key === "decrement") value -= Number(data.value || variable.step || 1)
-        else if (!data.variableAction) value = Number(data.value || variable.default || 0)
+        value = Number(variable.number ?? variable.default ?? 0)
+        if (data.variableAction === "increment" || key === "increment") value += Number(data.value ?? variable.step ?? 1)
+        else if (data.variableAction === "decrement" || key === "decrement") value -= Number(data.value ?? variable.step ?? 1)
+        else if (!data.variableAction) value = Number(data.value ?? variable.default ?? 0)
         key = "number"
     } else if (variable.type === "text_set") {
         if (key === "text_set") {
@@ -497,6 +497,12 @@ export function changeVariable(data: API_variable) {
         value = !variable.enabled
     }
     if (value === undefined) return
+
+    if (key === "number" && !isNaN(value)) {
+        const min = Number(variable.minValue ?? 0)
+        const max = Number(variable.maxValue ?? 1000)
+        value = Math.min(Math.max(value, min), max)
+    }
 
     updateVariable(value, id, key!)
 }
