@@ -322,7 +322,13 @@
             <div style="display: flex;align-items: center;gap: 3px;">
                 {#if actionId && !mode}
                     <MaterialButton style="padding: 5px;{hasCondition ? `background-color: var(${conditionMet ? '--connected' : '--disconnected'});` : ''}" title="actions.conditions" on:click={() => dispatch("conditions")}>
-                        <Icon id="light" white />
+                        <Icon id="light" size={0.9} white />
+                    </MaterialButton>
+                {/if}
+
+                {#if actionId && actionData[getActionTriggerId(actionId)]?.canAddMultiple}
+                    <MaterialButton style="padding: 5px;" title="actions.duplicate" on:click={() => dispatch("duplicate")}>
+                        <Icon id="duplicate" size={0.9} white />
                     </MaterialButton>
                 {/if}
 
