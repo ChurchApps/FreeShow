@@ -23,7 +23,9 @@ export async function getAllProjectItems(projectShows: ProjectShowRef[]) {
             a.name = get(overlays)[a.id]?.name
             a.icon = "overlays"
         } else if (a.type === "player") {
-            a.name = get(playerVideos)[a.id]?.name
+            const player = get(playerVideos)[a.id]
+            a.name = player?.name
+            if (player?.type === "website") a.icon = "web"
         }
 
         if (!a.name) a.name = translateText("main.unnamed")
