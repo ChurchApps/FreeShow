@@ -276,7 +276,8 @@ const namedObjects = {
     start_audio_stream: () => get(audioStreams),
     start_playlist: () => get(audioPlaylists),
     id_select_stage_layout: () => get(stageShows),
-    start_output_recording: () => get(outputs)
+    start_output_recording: () => get(outputs),
+    stop_output_recording: () => get(outputs)
 }
 export function getActionName(actionId: string, actionValue: any): string {
     if (!actionValue) return ""

@@ -138,7 +138,8 @@
         stop_webrtc_stream: () => [{ value: "", label: translateText("actions.all_outputs") }, ...getOutputsWithKey("webrtc")],
         start_rtmp_stream: () => [{ value: "", label: translateText("actions.all_outputs") }, ...getOutputsWithKey("rtmp")],
         stop_rtmp_stream: () => [{ value: "", label: translateText("actions.all_outputs") }, ...getOutputsWithKey("rtmp")],
-        start_output_recording: () => convertToOptions($outputs)
+        start_output_recording: () => convertToOptions($outputs),
+        stop_output_recording: () => [{ value: "", label: translateText("actions.all_outputs") }, ...convertToOptions($outputs)]
     }
 
     function getOutputsWithKey(key: string) {

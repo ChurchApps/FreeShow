@@ -12,7 +12,7 @@ import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, act
 import { newToast } from "../../utils/common"
 import { send } from "../../utils/request"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
-import { isOutputRecording, startOutputRecording, stopOutputRecording } from "../drawer/live/recorder"
+import { isOutputRecording, startOutputRecording, stopMediaRecorder, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { keysToID, removeDeleted, sortByName } from "../helpers/array"
 import { ondrop } from "../helpers/drop"
@@ -372,6 +372,11 @@ export function moveStageConnection(id: string) {
 export function toggleOutputRecording(data: API_toggle_id = {}) {
     if ((data.value as any) === "false") data.value = false
     if ((data.value as any) === "true") data.value = true
+
+    if (data.value === false && !data.id) {
+        if (isOutputRecording()) stopMediaRecorder()
+        return
+    }
 
     const outputId = data.id || getFirstActiveOutput()?.id || getFirstOutput()?.id || "default"
     const isRecording = isOutputRecording(outputId)
