@@ -453,8 +453,15 @@ export function changeVariable(data: API_variable) {
     if (key === "expression") {
         const stringValue = (data.value || "").toString()
         const replacedValues = stringValue.includes("{") ? getDynamicValue(stringValue) : stringValue
-        // eslint-disable-next-line
-        const calculated = new Function(`return ${replacedValues}`)()
+        let calculated: unknown
+        try {
+            // eslint-disable-next-line
+            calculated = new Function(`return ${replacedValues}`)()
+        } catch (error) {
+            console.error("Invalid variable expression:", replacedValues, error)
+            newToast("Invalid variable expression: " + replacedValues)
+            return
+        }
         value = Number(calculated)
         key = "number"
     } else if (data.variableAction || variable.type === "number") {
