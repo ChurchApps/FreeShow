@@ -4,7 +4,7 @@ import { OUTPUT } from "../../../../types/Channels"
 import type { Condition, ConditionValue, Item, ItemType, Slide } from "../../../../types/Show"
 import type { StageItem } from "../../../../types/Stage"
 import { AudioMicrophone } from "../../../audio/audioMicrophone"
-import { activeEdit, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, outputs, outputSlideCache, overlays, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
+import { activeEdit, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, os, outputs, outputSlideCache, overlays, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
 import { isOutputWindow } from "../../../utils/common"
 import { send } from "../../../utils/request"
 import { addSlideAction } from "../../actions/actions"
@@ -482,7 +482,7 @@ export function checkConditionValue(cVal: ConditionValue, itemsText: string, typ
         } else {
             value = "-60"
         }
-    }
+    } else if (element === "computerName") value = get(os)?.name || ""
 
     if (operator === "is") {
         return value === dataValue

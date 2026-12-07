@@ -1,20 +1,20 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
-    import { audioRouting, timers } from "../../../stores"
+    import { audioRouting, os, timers } from "../../../stores"
+    import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
-    import { clone, sortByName } from "../../helpers/array"
     import { _getVariableValue, getDynamicValue } from "../../edit/scripts/itemHelpers"
+    import { clone, sortByName } from "../../helpers/array"
     import { getDynamicIds, getVariablesIds } from "../../helpers/showActions"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
-    import { newToast } from "../../../utils/common"
 
     export let input: { [key: string]: string }
     export let isAction = false
     export let updater = 0
 
-    $: elementOptionsList = isAction ? conditionValues.element.filter((a) => a.value !== "text") : conditionValues.element
+    $: elementOptionsList = isAction ? [...conditionValues.element.filter((a) => a.value !== "text"), { value: "computerName", label: translateText("settings.device_name"), data: $os.name }] : conditionValues.element
     $: elementId = input.element ?? elementOptionsList[0]?.value
     $: operatorOptions = customOperators[elementId] ? customOperators[elementId] : conditionValues.operator
     $: operatorId = input.operator ? input.operator : operatorOptions[0]?.value
@@ -110,6 +110,11 @@
         }
 
         dispatch("change", { key: conditionId, value: e.detail })
+
+        // auto fill in Computer name
+        if (conditionId === "element" && e.detail === "computerName" && $os.name) {
+            dispatch("change", { key: "value", value: $os.name })
+        }
     }
 </script>
 
