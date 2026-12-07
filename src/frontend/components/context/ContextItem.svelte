@@ -96,6 +96,10 @@
         delete: () => {
             if ($selected.id === "show" || $selected.id === "show_drawer") {
                 hide = !!$selected.data?.length && $selected.data?.every((a) => !!$shows[a?.id]?.locked)
+            } else if (contextElem?.classList.contains("#output_screen") || contextElem?.classList.contains("#output_screen_stage")) {
+                const output = $outputs[contextElem.id]
+                // disable if currently Live streaming
+                if (output?.rtmpData?.streaming || output?.webrtcData?.streaming) disabled = true
             }
         },
         private: () => {
