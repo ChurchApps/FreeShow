@@ -61,7 +61,7 @@ export function createGlobalTimerFromLocalTimer(showId: string | undefined) {
         const items: Item[] = currentShow.slides[slideId]?.items
         if (!Array.isArray(items)) return
 
-        let timerIndex = items.findIndex((a) => !a?.timerId && a?.timer && !a?.timer?.id)
+        let timerIndex = items.findIndex((a) => !a?.timerId && a?.timer && a?.timer?.id === undefined)
         while (timerIndex >= 0) {
             timerCreated = true
             const globalTimerId = uid()
@@ -79,7 +79,7 @@ export function createGlobalTimerFromLocalTimer(showId: string | undefined) {
                 return t
             })
 
-            timerIndex = items.findIndex((a) => !a.timerId && a.timer && !a.timer.id)
+            timerIndex = items.findIndex((a) => !a.timerId && a.timer && a.timer?.id === undefined)
         }
 
         // create global timer from show item.timer data if the global timer doesn't exist

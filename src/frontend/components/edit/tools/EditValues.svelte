@@ -310,7 +310,7 @@
     function getOptions(options: string | any[]): any[] {
         if (typeof options === "string") {
             if (options === "timers") {
-                return getSortedTimers($timers, { showHours: item?.timer?.showHours !== false, firstActive: isStage }).map((a) => ({ value: a.id, label: a.name, data: a.extraInfo }))
+                return getSortedTimers($timers, { showHours: item?.timer?.showHours !== false, firstActive: true }).map((a) => ({ value: a.id, label: a.name, data: a.extraInfo }))
             } else if (options === "actions") {
                 return sortByName(keysToID($actions)).map((a) => ({ value: a.id, label: a.name || "" }))
             } else if (options === "outputWindows") {
