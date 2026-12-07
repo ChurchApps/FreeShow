@@ -56,7 +56,10 @@ export async function exportProject(project: Project, projectId: string, savePat
 
                     // actions
                     const actionIds = data.actions?.slideActions || []
-                    actionIds.forEach((a) => getAction(a.id))
+                    actionIds.forEach((a) => {
+                        const actualId = a.actionValues?.run_action?.id || a.id
+                        getAction(actualId)
+                    })
                 })
             })
 
