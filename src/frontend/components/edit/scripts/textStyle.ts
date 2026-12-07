@@ -157,9 +157,12 @@ export function getSelectionRange(): { start: number; end: number }[] {
         let lineIndex = lines.findIndex((line) => line === node || line.contains(node))
         if (lineIndex < 0) {
             if (node === parent) {
-                lineIndex = Math.min(offset, lines.length - 1)
-                if (lineIndex < 0) return null
-                return { line: lineIndex, pos: lineLength(lines[lineIndex]) }
+                if (offset >= lines.length) {
+                    lineIndex = lines.length - 1
+                    if (lineIndex < 0) return null
+                    return { line: lineIndex, pos: lineLength(lines[lineIndex]) }
+                }
+                return { line: Math.max(0, offset), pos: 0 }
             }
             return null
         }
