@@ -861,8 +861,12 @@ export function getVariableValue(dynamicId: string, ref: any = null): string | s
             }
         }
         if (!variable && nameId.includes("__")) {
-            const textSetId = nameId.slice(0, nameId.indexOf("__")).replace(/#\d+/, "")
-            variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === textSetId)
+            const rawTextSetId = nameId.slice(0, nameId.indexOf("__"))
+            variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === rawTextSetId)
+            if (!variable) {
+                const textSetId = rawTextSetId.replace(/#\d+/, "")
+                variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === textSetId)
+            }
         }
         if (!variable) return ""
 
@@ -966,8 +970,9 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
     const processed = new Set<string>()
 
     for (const token of matches) {
-        // Parse dynamicId by ignoring optional offset ([+-]\d+), index (#\d+), or fallbacks (|/?) before the closing brace
-        const dynamicId = token.slice(1, -1).match(/^([^#|?]+?)(?:[+-]\d+)?(?:#\d+)?(?:[|?].*)?$/)?.[1] || ""
+        // Parse dynamicId by checking full ID first (supports # in variable names), then ignoring optional offset ([+-]\d+), index (#\d+), or fallbacks (|/?)
+        const baseWithoutFallback = token.slice(1, -1).replace(/[|?].*$/, "")
+        const dynamicId = validIds.has(baseWithoutFallback) ? baseWithoutFallback : baseWithoutFallback.match(/^(.+?)(?:[+-]\d+)?(?:#\d+)?$/)?.[1] || ""
         if (!dynamicId || processed.has(dynamicId) || !validIds.has(dynamicId)) continue
         processed.add(dynamicId)
 
