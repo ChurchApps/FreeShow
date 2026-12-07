@@ -161,8 +161,9 @@
             return a
         })
     })
+    const EMPTY_TEXT_SET = [{}]
     const { dragOverIndex: dragOverSetIndex, draggedIndices: draggedSetIndices } = dragReorderSets
-    $: displayTextSets = dragReorderSets.getReorderedList(currentVariable.textSets?.length ? currentVariable.textSets : [{}], $draggedSetIndices, $dragOverSetIndex)
+    $: displayTextSets = dragReorderSets.getReorderedList(currentVariable.textSets?.length ? currentVariable.textSets : EMPTY_TEXT_SET, $draggedSetIndices, $dragOverSetIndex)
 
     const dragReorderKeys = createDragReorder((fromIndices, toIndex) => {
         currentVariable.textSetKeys = dragReorderKeys.getReorderedList(currentVariable.textSetKeys || [], fromIndices, toIndex)
