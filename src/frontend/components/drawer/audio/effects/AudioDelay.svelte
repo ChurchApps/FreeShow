@@ -87,7 +87,7 @@
     $: delayMs = Math.round(config.delayTime * 1000)
 </script>
 
-<div class="delay-container" style="--accent: #adad52;">
+<div class="delay-container" style="--accent: #5273ad;">
     <div class="viz-wrap">
         <div class="viz-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} on:wheel={handleWheel} title="Drag first tap for delay & wet • Drag second tap or scroll for feedback">
             <svg width={canvasW} height={canvasH} class="viz-svg">

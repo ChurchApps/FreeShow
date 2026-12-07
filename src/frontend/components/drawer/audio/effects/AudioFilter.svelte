@@ -2,6 +2,7 @@
     import { onDestroy, onMount } from "svelte"
     import { subscribeEffect } from "../../../../audio/effects/audioEffectsHelpers"
     import { GAIN_FILTER_TYPES, updateFilterConfig, type FilterConfig, type FilterType } from "../../../../audio/effects/audioFilter"
+    import AudioKnob from "./AudioKnob.svelte"
 
     export let effectId: string = ""
     export let channelId: string = ""
@@ -116,7 +117,7 @@
     $: freqText = config.frequency >= 1000 ? `${(config.frequency / 1000).toFixed(1)}kHz` : `${Math.round(config.frequency)}Hz`
 </script>
 
-<div class="filter-container" style="--accent: #ad8652;">
+<div class="filter-container" style="--accent: #52ad7a;">
     <div class="viz-wrap" class:dragging={isDragging}>
         <div
             class="viz-svg-wrap"
@@ -157,6 +158,14 @@
                 {opt.short}
             </button>
         {/each}
+    </div>
+
+    <div class="knob-rack">
+        <AudioKnob label="audio.frequency" value={config.frequency} defaultValue={1000} min={20} max={20000} step={1} logarithmic formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`)} on:change={(e) => updateFilterConfig({ frequency: e.detail }, channelId, effectId)} />
+        <AudioKnob label="audio.q_factor" value={config.q} defaultValue={1.0} min={0.1} max={30} step={0.1} maxDecimals={1} logarithmic on:change={(e) => updateFilterConfig({ q: e.detail }, channelId, effectId)} />
+        {#if showGain}
+            <AudioKnob label="audio.gain" value={config.gain} defaultValue={0} min={-24} max={24} step={0.5} maxDecimals={1} unit="dB" bipolar centerValue={0} on:change={(e) => updateFilterConfig({ gain: e.detail }, channelId, effectId)} />
+        {/if}
     </div>
 </div>
 
@@ -222,7 +231,17 @@
     .mode-btn.active {
         opacity: 1;
         color: var(--accent);
-        background: rgba(173, 134, 82, 0.16);
+        background: color-mix(in srgb, var(--accent) 16%, transparent);
         border-color: var(--accent);
+    }
+
+    .knob-rack {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
+        background: var(--primary-darker);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        padding: 8px;
     }
 </style>

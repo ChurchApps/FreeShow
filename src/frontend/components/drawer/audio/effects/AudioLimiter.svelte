@@ -85,7 +85,7 @@
     $: signalY = dbToY(Math.max(MIN_DB, Math.min(MAX_DB, transferOutput(inputLevelDb, config.ceiling))))
 </script>
 
-<div class="limiter-container" style="--accent: #5284ad;">
+<div class="limiter-container" style="--accent: #ad5252;">
     <div class="curve-wrap">
         <div class="curve-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} on:mousedown={handleMouseDown} role="presentation" title="Drag horizontally to adjust ceiling">
             <svg width={canvasW} height={canvasH} class="curve-svg">
@@ -119,6 +119,7 @@
     </div>
 
     <div class="knob-rack">
+        <AudioKnob label="audio.ceiling" value={config.ceiling} defaultValue={-3} min={-30} max={0} step={0.5} maxDecimals={1} unit="dB" on:change={(e) => handleChange("ceiling", e.detail)} />
         <AudioKnob label="audio.release" value={Math.round(config.release * 1000)} defaultValue={50} min={1} max={500} step={1} unit="ms" on:change={(e) => handleChange("release", e.detail / 1000)} />
     </div>
 </div>
@@ -197,7 +198,8 @@
 
     .knob-rack {
         display: flex;
-        justify-content: center;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
         background: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
