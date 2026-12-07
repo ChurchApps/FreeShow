@@ -471,6 +471,7 @@ export interface Action {
     customIcon?: string // file path
     triggers: string[]
     actionValues?: any
+    conditions?: { [key: string]: Condition }
     tags?: string[]
     // action?: string
     // actionData?: any

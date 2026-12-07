@@ -5,7 +5,7 @@ import { actionHistory, actions, audioPlaylists, audioRouting, audioStreams, out
 import { newToast, wait } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { getShowBPM } from "../drawer/audio/metronome"
-import { getDynamicValue } from "../edit/scripts/itemHelpers"
+import { getDynamicValue, isConditionMet } from "../edit/scripts/itemHelpers"
 import { clone, keysToID } from "../helpers/array"
 import { history } from "../helpers/history"
 import { getFirstActiveOutput } from "../helpers/output"
@@ -66,6 +66,7 @@ export async function runAction(action, { midiIndex = -1, slideIndex = -1, sourc
     }
 
     const actionValues = action.actionValues || {}
+    const actionConditions = action.conditions || {}
 
     // set to active
     runningActions.set([...get(runningActions), action.id])
@@ -87,6 +88,9 @@ export async function runAction(action, { midiIndex = -1, slideIndex = -1, sourc
     }, 20)
 
     async function runTrigger(actionId: string) {
+        const condition = actionConditions[actionId]
+        if (condition && !isConditionMet(condition, "", "default", null, true)) return
+
         let triggerData = actionValues[actionId] || {}
         if (midiIndex > -1) triggerData = { ...triggerData, index: midiIndex }
 

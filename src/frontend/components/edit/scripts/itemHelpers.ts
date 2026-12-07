@@ -411,7 +411,7 @@ function getTempItems(item: Item, allItems: Item[]) {
 
 const conditionResultCache = new Map<string, { result: boolean; timestamp: number }>()
 
-export function isConditionMet(condition: Condition | undefined, itemsText: string, type: "default" | "stage", _updater: any = null) {
+export function isConditionMet(condition: Condition | undefined, itemsText: string, type: "default" | "stage", _updater: any = null, noCache = false) {
     if (!condition) return true
 
     if (!Array.isArray(condition)) {
@@ -420,9 +420,11 @@ export function isConditionMet(condition: Condition | undefined, itemsText: stri
     if (!condition.length) return true
 
     const cacheKey = `${type}_${itemsText}_${_updater || 0}_${JSON.stringify(condition)}`
-    const cached = conditionResultCache.get(cacheKey)
-    if (cached && Date.now() - cached.timestamp < 200) {
-        return cached.result
+    if (!noCache) {
+        const cached = conditionResultCache.get(cacheKey)
+        if (cached && Date.now() - cached.timestamp < 200) {
+            return cached.result
+        }
     }
 
     // remove unused scripture dynamic values ({scripture_X} / {scriptureNUM_X})
@@ -440,8 +442,10 @@ export function isConditionMet(condition: Condition | undefined, itemsText: stri
         })
     })
 
-    if (conditionResultCache.size > 200) conditionResultCache.clear()
-    conditionResultCache.set(cacheKey, { result: conditionMet, timestamp: Date.now() })
+    if (!noCache) {
+        if (conditionResultCache.size > 200) conditionResultCache.clear()
+        conditionResultCache.set(cacheKey, { result: conditionMet, timestamp: Date.now() })
+    }
 
     return conditionMet
 }

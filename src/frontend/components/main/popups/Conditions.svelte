@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import type { Condition, ConditionValue } from "../../../../types/Show"
-    import { activeEdit, activeShow, activeStage, overlays, popupData, showsCache, stageShows, templates } from "../../../stores"
+    import { actions, activeEdit, activePopup, activeShow, activeStage, overlays, popupData, showsCache, stageShows, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { checkConditionValue, isConditionMet } from "../../edit/scripts/itemHelpers"
     import { getItemText, getSlideText } from "../../edit/scripts/textStyle"
@@ -17,7 +17,13 @@
     import { getSlideTextItems } from "../../stage/stage"
 
     const obj = $popupData.obj || {}
-    onMount(() => popupData.set({}))
+    const isAction = $popupData.mode === "action"
+    const actionMainId = $popupData.id || ""
+    const actionTriggerId = $popupData.actionId || ""
+    const revert = $popupData.revert || ""
+    onMount(() => {
+        if (!revert) popupData.set({})
+    })
 
     const DEFAULT_CONDITIONS: { [key: string]: Condition } = { showItem: [] }
 
@@ -27,18 +33,18 @@
     let slideId = ref[edit.slide || 0]?.id || ""
 
     const stageElem = obj.contextElem?.classList.contains("stage_item") ? obj.contextElem : obj.contextElem?.closest(".stage_item")
-    const isStage = !!stageElem
-    const isOverlay = edit.type === "overlay"
-    const isTemplate = edit.type === "template"
+    const isStage = !isAction && !!stageElem
+    const isOverlay = !isAction && edit.type === "overlay"
+    const isTemplate = !isAction && edit.type === "template"
 
     let itemIndex = isStage ? stageElem.id || $activeStage.items[0] : Number(edit.items[0] || 0)
-    let slide = isStage ? $stageShows[$activeStage.id || ""] : isOverlay ? $overlays[edit.id!] : isTemplate ? $templates[edit.id!] : $showsCache[showId]?.slides?.[slideId]
+    let slide = isAction ? null : isStage ? $stageShows[$activeStage.id || ""] : isOverlay ? $overlays[edit.id!] : isTemplate ? $templates[edit.id!] : $showsCache[showId]?.slides?.[slideId]
     let item = slide?.items[itemIndex]
-    let itemText = (item.type || "text") === "text" || isStage || isTemplate ? getItemText(item) : getSlideText(slide as any)
+    let itemText = isAction || !item ? "" : (item.type || "text") === "text" || isStage || isTemplate ? getItemText(item) : getSlideText(slide as any)
 
-    let conditions = item?.conditions || clone(DEFAULT_CONDITIONS)
+    let conditions: any = isAction ? { showItem: clone($actions[actionMainId]?.conditions?.[actionTriggerId] || []) } : item?.conditions || clone(DEFAULT_CONDITIONS)
 
-    const itemOptions = Object.entries(slide?.items || {})?.map(([a, i]) => ({ value: a, label: getItemText(i).slice(0, 30) || i.type, data: (isStage ? "" : Number(a) + 1).toString() }))
+    const itemOptions = isAction ? [] : Object.entries(slide?.items || {})?.map(([a, i]) => ({ value: a, label: getItemText(i).slice(0, 30) || i.type, data: (isStage ? "" : Number(a) + 1).toString() }))
     function updateItemIndex(e: any) {
         itemIndex = isStage ? e.detail : Number(e.detail)
         slide = isStage ? $stageShows[$activeStage.id || ""] : isOverlay ? $overlays[edit.id!] : isTemplate ? $templates[edit.id!] : $showsCache[showId]?.slides?.[slideId]
@@ -49,7 +55,7 @@
     }
 
     onMount(() => {
-        if (item?.conditions) return
+        if (isAction || item?.conditions) return
         // guess most likely condition
 
         // timer
@@ -96,6 +102,18 @@
     }
 
     function updateItem() {
+        if (isAction) {
+            actions.update((a) => {
+                if (!a[actionMainId]) return a
+                const actionConditions = a[actionMainId].conditions || {}
+                if (conditions.showItem?.length) actionConditions[actionTriggerId] = clone(conditions.showItem)
+                else delete actionConditions[actionTriggerId]
+                a[actionMainId].conditions = actionConditions
+                return a
+            })
+            return
+        }
+
         if (isStage) {
             const stageId = $activeStage.id || ""
             stageShows.update((a) => {
@@ -220,6 +238,19 @@
     let zoom = 1
 </script>
 
+{#if revert}
+    <MaterialButton
+        class="popup-back"
+        icon="back"
+        iconSize={1.3}
+        title="actions.back"
+        on:click={() => {
+            if (isAction) popupData.set({ id: actionMainId })
+            activePopup.set(revert)
+        }}
+    />
+{/if}
+
 {#if itemOptions.length > 1}
     <MaterialDropdown label="tools.item" style="margin-bottom: 10px;" options={itemOptions} value={itemIndex.toString()} on:change={updateItemIndex} />
 
@@ -237,7 +268,7 @@
 <div class="zoom center">
     <div class="nodes checkered" style="zoom: {zoom};">
         <div class="node root" class:isActive={showItemState}>
-            <p>{translateText("conditions.show_item")}</p>
+            <p>{translateText(`conditions.${isAction ? "trigger_if" : "show_item"}`)}</p>
         </div>
 
         {#each OUTER_OR as outerAnd, a}
@@ -274,7 +305,7 @@
                                             </div>
                                         {/if}
 
-                                        <ConditionsBox input={CONTENT} on:change={(e) => updateContent(e.detail.key, e.detail.value, a, b, c, d)} />
+                                        <ConditionsBox input={CONTENT} {isAction} on:change={(e) => updateContent(e.detail.key, e.detail.value, a, b, c, d)} />
                                     </div>
                                 {/each}
 

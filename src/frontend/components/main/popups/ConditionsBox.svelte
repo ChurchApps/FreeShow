@@ -10,8 +10,10 @@
     import { newToast } from "../../../utils/common"
 
     export let input: { [key: string]: string }
+    export let isAction = false
 
-    $: elementId = input.element ?? conditionValues.element[0]?.value
+    $: elementOptionsList = isAction ? conditionValues.element.filter((a) => a.value !== "text") : conditionValues.element
+    $: elementId = input.element ?? elementOptionsList[0]?.value
     $: operatorOptions = customOperators[elementId] ? customOperators[elementId] : conditionValues.operator
     $: operatorId = input.operator ? input.operator : operatorOptions[0]?.value
 
@@ -110,7 +112,7 @@
 <div class="box">
     {#each Object.entries(conditionValues) as [conditionId, condition]}
         {#if (conditionId === "element" || input.element) && (conditionId !== "data" || !noData.includes(operatorId))}
-            {@const options = conditionId === "operator" ? operatorOptions : conditionId === "data" && customData[elementId] ? customData[elementId] : condition}
+            {@const options = conditionId === "element" ? elementOptionsList : conditionId === "operator" ? operatorOptions : conditionId === "data" && customData[elementId] ? customData[elementId] : condition}
             {@const value = options.find((a) => a.value === input[conditionId]) || options[0]}
             {@const label = conditionId === "operator" ? "actions.mode" : conditionId === "data" ? "variables.value" : "sort.type"}
 
@@ -118,7 +120,7 @@
                 <MaterialDropdown {label} {options} value={conditionId === "element" ? input[conditionId] : value?.value} on:change={(e) => setValue(conditionId, e)} />
             {/if}
 
-            {#if conditionId === "element" && elementOptions[value.value]}
+            {#if conditionId === "element" && input.element && elementOptions[value.value]}
                 <MaterialDropdown label="tools.item" options={elementOptions[value.value]} value={input.elementId} on:change={(e) => setValue("elementId", e)} />
 
                 {#if input.element === "variable" && input.elementId?.includes("__")}
