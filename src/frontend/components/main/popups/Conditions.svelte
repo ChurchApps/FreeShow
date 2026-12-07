@@ -223,7 +223,7 @@
     let updaterInterval: NodeJS.Timeout
     $: {
         clearInterval(updaterInterval)
-        updaterInterval = setInterval(() => conditionsUpdater++, isMic ? 100 : 2000)
+        updaterInterval = setInterval(() => conditionsUpdater++, isMic ? 100 : 1000)
     }
     onDestroy(() => clearInterval(updaterInterval))
 
@@ -305,7 +305,7 @@
                                             </div>
                                         {/if}
 
-                                        <ConditionsBox input={CONTENT} {isAction} on:change={(e) => updateContent(e.detail.key, e.detail.value, a, b, c, d)} />
+                                        <ConditionsBox input={CONTENT} {isAction} updater={conditionsUpdater} on:change={(e) => updateContent(e.detail.key, e.detail.value, a, b, c, d)} />
                                     </div>
                                 {/each}
 

@@ -3,6 +3,7 @@
     import { audioRouting, timers } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { clone, sortByName } from "../../helpers/array"
+    import { _getVariableValue, getDynamicValue } from "../../edit/scripts/itemHelpers"
     import { getDynamicIds, getVariablesIds } from "../../helpers/showActions"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
@@ -11,6 +12,7 @@
 
     export let input: { [key: string]: string }
     export let isAction = false
+    export let updater = 0
 
     $: elementOptionsList = isAction ? conditionValues.element.filter((a) => a.value !== "text") : conditionValues.element
     $: elementId = input.element ?? elementOptionsList[0]?.value
@@ -77,9 +79,9 @@
 
     $: elementOptions = {
         timer: [{ value: "", label: translateText("stage.first_active_timer") }, ...convertToOptions($timers)],
-        variable: getVariables(),
+        variable: getVariables(updater, input.index),
         // , text.includes("{scripture") ? "scripture" : null
-        dynamicValue: getDynamicIds(true).map((a) => ({ value: a, label: a })),
+        dynamicValue: getDynamicIds(true).map((a) => ({ value: a, label: a, data: getDynamicValue(a)?.toString().slice(0, 30) || "" })),
         volume: channelNodesList
     }
     export function convertToOptions(object) {
@@ -87,13 +89,15 @@
         return sortByName(options, "label")
     }
 
-    function getVariables() {
+    function getVariables(_updater = 0, index: any = 0) {
         const variablesList = getVariablesIds()
 
         return variablesList.map((id) => {
             let name = id.replace("$", "").replace("variable_set_", "Set: ").replaceAll("__", ": ").replaceAll("_", " ")
             name = name[0].toUpperCase() + name.slice(1)
-            return { value: id, label: name }
+            const val = _getVariableValue(id)
+            const preview = Array.isArray(val) ? val[Number(index ?? 0)] : val
+            return { value: id, label: name, data: preview?.toString().slice(0, 30) || "" }
         })
     }
 
