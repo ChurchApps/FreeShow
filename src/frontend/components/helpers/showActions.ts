@@ -797,6 +797,7 @@ export function getDynamicIds(noVariables = false, mode: null | "scripture" | "d
                 timersList.push(`timer_s_${getVariableNameId(name)}`)
                 timersList.push(`timer_mp_${getVariableNameId(name)}`)
                 timersList.push(`timer_sp_${getVariableNameId(name)}`)
+                timersList.push(`timer_seconds_${getVariableNameId(name)}`)
             }
         })
 
@@ -1014,20 +1015,26 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
         }
 
         if (dynamicId.startsWith("timer_")) {
+            let totalSec = dynamicId.startsWith("timer_seconds_")
             let minP = dynamicId.startsWith("timer_mp_")
             let secP = dynamicId.startsWith("timer_sp_")
             let min = !minP && dynamicId.startsWith("timer_m_")
-            let sec = !secP && dynamicId.startsWith("timer_s_")
+            let sec = !secP && !totalSec && dynamicId.startsWith("timer_s_")
 
-            const nameId = dynamicId.slice(min || sec ? 8 : minP || secP ? 9 : 6)
+            const nameId = dynamicId.slice(totalSec ? 14 : min || sec ? 8 : minP || secP ? 9 : 6)
             const timer = keysToID(get(timers)).find((a) => getVariableNameId(a.name) === nameId)
-            if (!timer) return minP || secP ? "00" : min || sec ? "0" : "00:00"
+            if (!timer) return minP || secP ? "00" : min || sec || totalSec ? "0" : "00:00"
 
             const today = new Date()
             const currentTime = Math.floor(getCurrentTimerValue(timer, { id: timer.id }, today))
 
             const overflow = !!timer.overflow
             const isOverflowing = getTimerOverflow()
+
+            if (totalSec) {
+                if (isOverflowing) return `-${Math.abs(currentTime)}`
+                return currentTime.toString()
+            }
 
             if ((min || sec || minP || secP) && isOverflowing) {
                 if (min || minP || !overflow) return minP || secP ? "00" : "0"
