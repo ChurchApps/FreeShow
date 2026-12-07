@@ -52,6 +52,7 @@
     let itemStyles: any = {}
     $: itemStyles = getStyles(item.style, true)
     $: fontSize = Number(itemStyles?.["font-size"] || 0) || 100 // item.autoFontSize ||
+    $: hasLineFontSize = !!item?.lines?.some((line: any) => line.text?.some((t: any) => t.style?.includes("font-size")))
 
     $: isAutoSized = item?.type === "text" ? (item.textFit || "none") !== "none" : item?.textFit !== "none"
 
@@ -214,7 +215,7 @@
             {:else if item.type === "slide_notes" || id.includes("notes")}
                 <SlideNotes {currentSlide} {slideOffset} {autoSize} />
             {:else if item.type === "text"}
-                <Textbox {item} showId={id} autoSize={isAutoSized} {fontSize} />
+                <Textbox {item} showId={id} autoSize={isAutoSized} fontSize={hasLineFontSize ? 0 : fontSize} />
                 <!-- STAGE VV -->
             {:else if item.type === "slide_tracker" || id.includes("slide_tracker")}
                 <SlideProgress tracker={item.tracker || {}} {autoSize} />
