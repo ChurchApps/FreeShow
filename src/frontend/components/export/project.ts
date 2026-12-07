@@ -6,7 +6,7 @@ import { EXPORT } from "../../../types/Channels"
 import type { Effects } from "../../../types/Effects"
 import type { Project, ProjectShowRef } from "../../../types/Projects"
 import type { Action, Overlays, Shows, SlideData } from "../../../types/Show"
-import { actions as actionsStores, categories, effects as effectsStores, folders, media, overlays as overlayStores, showsCache, special, variables } from "../../stores"
+import { actions as actionsStores, actionTags, categories, effects as effectsStores, folders, globalTags, media, mediaTags, overlays as overlayStores, showsCache, special, variables, variableTags } from "../../stores"
 import { send } from "../../utils/request"
 import { getSlidesText, getSlideText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
@@ -170,6 +170,24 @@ export async function exportProject(project: Project, projectId: string, savePat
         projectData.files = [...new Set(resolvedFiles)]
         if (Object.keys(mediaData).length) projectData.media = mediaData
     }
+
+    // used tags
+    const tagSources: [string, string[], { [id: string]: { name: string; color?: string } }][] = [
+        ["show", Object.values(shows).flatMap((show) => show?.quickAccess?.tags || []), get(globalTags)],
+        ["action", Object.values(actions).flatMap((action: any) => action?.tags || []), get(actionTags)],
+        ["variable", Object.values(projectData.variables || {}).flatMap((v: any) => v?.tags || []), get(variableTags)],
+        ["media", Object.values(projectData.media || {}).flatMap((m: any) => m?.tags || []), get(mediaTags)]
+    ]
+    const usedTags: Record<string, any> = {}
+    tagSources.forEach(([key, ids, allTags]) => {
+        const used: { [id: string]: { name: string; color: string } } = {}
+        ids.forEach((id) => {
+            const tag = allTags[id]
+            if (tag?.name) used[id] = { name: tag.name, color: tag.color || "" }
+        })
+        if (Object.keys(used).length) usedTags[key] = used
+    })
+    if (Object.keys(usedTags).length) projectData.tags = usedTags
 
     // export to file
     send(EXPORT, ["GENERATE"], { type: "project", name: formatToFileName(project.name), file: projectData, path: savePath })

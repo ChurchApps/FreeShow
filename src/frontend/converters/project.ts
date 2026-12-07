@@ -8,7 +8,7 @@ import { history } from "../components/helpers/history"
 import { getExtension, getFileName, getMediaType, removeExtension } from "../components/helpers/media"
 import { checkName } from "../components/helpers/show"
 import { sendMain } from "../IPC/main"
-import { actions as actionsStores, activePage, activePopup, activeProject, activeShow, alertMessage, categories as categoriesStore, editingProjectTemplate, effects as effectsStores, focusMode, folders, media as mediaStores, overlays as overlayStores, projects, projectTemplates, projectView, recentFiles, variables as variablesStore } from "../stores"
+import { actions as actionsStores, actionTags, activePage, activePopup, activeProject, activeShow, alertMessage, categories as categoriesStore, editingProjectTemplate, effects as effectsStores, focusMode, folders, globalTags, media as mediaStores, mediaTags, overlays as overlayStores, projects, projectTemplates, projectView, recentFiles, variables as variablesStore, variableTags } from "../stores"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
 import { confirmCustom } from "../utils/popup"
@@ -16,7 +16,7 @@ import { audioExtensions, mediaExtensions } from "../values/extensions"
 
 export function importProject(files: { content: string; path?: string; name?: string; extension?: string }[]) {
     files.forEach(({ content, path }) => {
-        const { project, parentFolder, shows, overlays, effects, actions, media, categories, variables } = JSON.parse(content)
+        const { project, parentFolder, shows, overlays, effects, actions, media, categories, tags, variables } = JSON.parse(content)
         if (!project) return
 
         // find any parent folder with the same name as previous parent, or place at root
@@ -32,6 +32,20 @@ export function importProject(files: { content: string; path?: string; name?: st
                     if (!a[id]) a[id] = { name: cat.name, icon: cat.icon ?? null }
                 })
                 return a
+            })
+        }
+
+        // create any missing tags
+        if (tags) {
+            const tagStores = { show: globalTags, action: actionTags, variable: variableTags, media: mediaTags }
+            Object.entries(tagStores).forEach(([key, store]) => {
+                if (!tags[key]) return
+                store.update((a) => {
+                    Object.entries(tags[key]).forEach(([id, tag]: any) => {
+                        if (!a[id] && tag?.name) a[id] = { name: tag.name, color: tag.color || "" }
+                    })
+                    return a
+                })
             })
         }
 
