@@ -208,6 +208,22 @@
         setBoxInputValue(stageSections, "default", "tracker.projectMetadata", "hidden", item?.tracker?.type !== "project")
     }
 
+    $: if (item?.type === "media" && stageSections) {
+        const isInput = item.mediaType === "input"
+        setBoxInputValue(stageSections, "default", "src", "hidden", isInput)
+        setBoxInputValue(stageSections, "default", "device", "hidden", !isInput)
+        setBoxInputValue(stageSections, "default", "loop", "hidden", isInput)
+        setBoxInputValue(stageSections, "default", "volume", "hidden", isInput)
+        setBoxInputValue(stageSections, "default", "speed", "hidden", isInput)
+        setBoxInputValue(stageSections, "default", "fromTime", "hidden", isInput)
+        setBoxInputValue(stageSections, "default", "toTime", "hidden", isInput)
+        if (isInput && item.device) {
+            if (item.device.name) setBoxInputValue(stageSections, "default", "device", "name", item.device.name)
+            if (item.device.type) setBoxInputValue(stageSections, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")
+        }
+    }
+
+    // DEPRECATED in 1.6.8
     $: if (item?.type === "camera") {
         if (item.device?.name) setBoxInputValue(stageSections, "default", "device", "name", item.device.name)
         if (item.device?.type) setBoxInputValue(stageSections, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")

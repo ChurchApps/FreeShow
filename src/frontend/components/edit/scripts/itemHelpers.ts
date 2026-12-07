@@ -82,13 +82,18 @@ export function addItem(type: ItemType, id: string | null = null, options: any =
             styleString += `${key}: ${value};`
         })
         newData.style = styleString
-    } else if (type === "media") newData.src = options.src || ""
-    else if (type === "camera") {
-        newData.device = options.device || {
-            id: options.id || "",
-            type: options.type || "camera",
-            name: options.name || "",
-            group: options.group || options.cameraGroup || ""
+    } else if (type === "media") {
+        // Media input type
+        if (options.mediaType === "input" || options.device) {
+            newData.mediaType = "input"
+            newData.device = options.device || {
+                id: options.id || "",
+                type: options.type || "camera",
+                name: options.name || "",
+                group: options.group || options.cameraGroup || ""
+            }
+        } else {
+            newData.src = options.src || ""
         }
     } else if (type === "variable") newData.variable = { id: "" }
     else if (type === "web") newData.web = { url: "" }

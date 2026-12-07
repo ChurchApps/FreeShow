@@ -543,8 +543,8 @@ export const dropActions = {
                     type: device.type || drag.id,
                     group: device.cameraGroup || device.group || ""
                 }
-                // if (isStage) addStageItem("camera", { device: deviceData })
-                addItem("camera", null, { device: deviceData })
+                // if (isStage) addStageItem("media", { mediaType: "input", device: deviceData })
+                addItem("media", null, { mediaType: "input", device: deviceData })
             })
         } else if (drag.id === "global_timer") {
             drag.data.forEach((a) => {

@@ -164,14 +164,25 @@
     }
 
     $: if (id === "media" && item) {
+        const isInput = item.mediaType === "input"
         const extension = getExtension(item.src || "")
-        const isVideo = getMediaType(extension) === "video"
+        const isVideo = !isInput && getMediaType(extension) === "video"
+        setBoxInputValue(box, "default", "src", "hidden", isInput)
+        setBoxInputValue(box, "default", "device", "hidden", !isInput)
+
         // setBoxInputValue(box, "default", "muted", "hidden", !isVideo)
         setBoxInputValue(box, "default", "loop", "hidden", !isVideo)
         setBoxInputValue(box, "default", "volume", "hidden", !isVideo)
         setBoxInputValue(box, "default", "speed", "hidden", !isVideo)
         setBoxInputValue(box, "default", "fromTime", "hidden", !isVideo)
         setBoxInputValue(box, "default", "toTime", "hidden", !isVideo)
+
+        if (isInput && item.device) {
+            setBoxInputValue(box, "default", "device", "value", item.device)
+            setBoxInputValue(box, "default", "device", "values", { name: item.device.name || item.device.id || "live.cameras" })
+            if (item.device.name) setBoxInputValue(box, "default", "device", "name", item.device.name)
+            if (item.device.type) setBoxInputValue(box, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")
+        }
 
         // set default values to any global options
         const globalMedia = (item.src && $media[item.src]) || {}
@@ -211,6 +222,7 @@
     }
     let mediaDurations: { [path: string]: number } = {}
 
+    // DEPRECATED in 1.6.8
     $: if (id === "camera" && item) {
         if (item.device) {
             setBoxInputValue(box, "default", "device", "value", item.device)
@@ -240,6 +252,7 @@
         setBoxInputValue(box, "default", "clock.offsetDays", "hidden", !showOffsetDays)
         setBoxInputValue(box, "default", "tip", "hidden", clockType !== "custom")
     }
+    // DEPRECATED in 1.6.8
     $: if (id === "camera" && item) {
         if (item.device?.name) setBoxInputValue(box, "default", "device", "name", item.device.name)
         if (item.device?.type) setBoxInputValue(box, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")

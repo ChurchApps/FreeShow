@@ -129,6 +129,7 @@ export interface Item {
 
     src?: string // media item path
     customSvg?: string
+    mediaType?: "file" | "input"
     device?: { id: string; group?: string; name: string; type?: string } // (camera) input data
     fit?: string
     filter?: string

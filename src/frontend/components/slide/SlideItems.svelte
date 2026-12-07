@@ -88,11 +88,11 @@
     $: resolvedFontSize = noAutoSize ? itemFontSize : edit ? autoSize : fontSize
 
     $: cameraCropState = getCropState(item.cropping, cropPreviewMode, item.style)
-    $: cameraStyleString = `${cameraCropState.mediaCropGeometry}object-fit: ${cameraCropState.cropHasValues ? (item.fit === "cover" ? "cover" : "fill") : item.fit || "contain"};filter: ${item.filter};transform: scale(${item.flipped ? "-1" : "1"}, ${item.flippedY ? "-1" : "1"});`
+    $: cameraStyleString = `${cameraCropState.mediaCropGeometry}object-fit: ${cameraCropState.cropHasValues ? (item.fit === "cover" ? "cover" : "fill") : item.fit || "contain"};filter: ${item.filter};transform: scale(${item.flipped ? "-1" : "1"}, ${item.flippedY ? "-1" : "1"});${item.blend ? `mix-blend-mode: ${item.blend};` : ""}`
     $: variableStyleString = typeof item.style === "string" ? (item.style.includes("font-size") && item.style.split("font-size:")[1].trim()[0] !== "0" ? "" : `font-size: ${resolvedFontSize}px;`) : ""
 </script>
 
-{#if item.type === "media"}
+{#if item.type === "media" && item.mediaType !== "input"}
     <MediaItem {item} {outputId} slideRef={{ ...ref, slideIndex }} preview={preview || isStage} {miniPreview} {edit} {cropPreviewMode} />
 {:else if item.type === "web"}
     <Website src={item.web?.src || ""} navigation={!edit && !item.web?.noNavigation} zoom={item.web?.zoom} clickable={!edit && $currentWindow === "output"} {outputId} {ratio} disablePreview={isTemplatePreview || (ref?.type === "overlay" && !outputId && miniPreview)} />
@@ -100,7 +100,8 @@
     <Timer {item} id={item.timer?.id || item.timerId || ""} {today} style="font-size: {resolvedFontSize}px;" {edit} />
 {:else if item.type === "clock"}
     <Clock {item} fontStyle="font-size: {resolvedFontSize}px;" style={false} {...item.clock} />
-{:else if item.type === "camera"}
+{:else if item.type === "camera" || (item.type === "media" && item.mediaType === "input")}
+    <!-- item.type === "camera" is DEPRECATED in 1.6.8 -->
     {#if item.device}
         {#if item.device.type === "screen"}
             <div class="mediaContainer" style={cameraCropState.mediaContainerStyle}>

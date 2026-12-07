@@ -329,7 +329,21 @@ function getCroppingRowsPercentage() {
 const mediaSections: { [key: string]: EditBoxSection } = {
     default: {
         inputs: splitIntoRows([
+            {
+                id: "mediaType",
+                type: "dropdown",
+                value: "file",
+                values: {
+                    label: "sort.type",
+                    defaultValue: "file",
+                    options: [
+                        { value: "file", label: "titlebar.file" },
+                        { value: "input", label: "midi.input" }
+                    ]
+                }
+            },
             { id: "src", type: "media", value: "", values: { label: "items.media" } },
+            { id: "device", type: "popup", value: "", values: { label: "popup.choose_media_input", icon: "camera", popupId: "choose_media_input" } },
             { id: "fit", type: "dropdown", value: "contain", values: { label: "media.fit", defaultValue: "contain", options: mediaFitOptions } },
             // { name: "popup.media_fit", id: "fit", input: "popup", popup: "media_fit" }, // WIP
             { id: "blend", type: "dropdown", value: "normal", values: { label: "media.blend", defaultValue: "normal", options: mediaBlendOptions } },
@@ -350,6 +364,7 @@ const mediaSections: { [key: string]: EditBoxSection } = {
         inputs: filterSection
     }
 }
+// DEPRECATED in 1.6.8 (use media item with mediaType: "input")
 const cameraSections: { [key: string]: EditBoxSection } = {
     default: {
         inputs: splitIntoRows([
@@ -420,6 +435,7 @@ export const itemBoxes: Box2 = {
         icon: "image",
         sections: mediaSections
     },
+    // DEPRECATED in 1.6.8
     camera: {
         icon: "camera",
         sections: cameraSections

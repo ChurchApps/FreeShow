@@ -67,6 +67,7 @@ export interface StageItem {
 
     // other items
     variable?: { id: string } // variable data
+    mediaType?: "file" | "input"
     device?: { id: string; group?: string; name: string; type?: string } // (camera) input data
     src?: string // media path
     tracker?: any // slide tracker data
