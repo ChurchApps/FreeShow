@@ -89,7 +89,7 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
         return
     }
 
-    if (window.getSelection()?.toString()) {
+    if (!shouldDuplicate && window.getSelection()?.toString()) {
         navigator.clipboard.writeText(window.getSelection()!.toString())
         return
     }
@@ -133,7 +133,7 @@ export function paste(clip: Clipboard | null = null, extraData: any = {}, custom
     // if (clip.id === null || activeElem?.classList?.contains("edit")) {
 
     // edit item has its own paste function
-    if (activeElem?.closest(".editItem")) return
+    if (!isDuplicating && activeElem?.closest(".editItem")) return
 
     if (!isDuplicating && customElem?.closest(".edit")) activeElem = customElem
     if (!isDuplicating && activeElem?.closest(".edit")) {
