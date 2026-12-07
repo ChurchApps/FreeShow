@@ -462,3 +462,77 @@ export function setCaretAtEnd(elem: any) {
     sel.removeAllRanges()
     sel.addRange(range)
 }
+
+function getSelectionPoint(editElem: Element, line: number, pos: number) {
+    const lineElem = editElem.querySelectorAll(".break")[line] || editElem.children[line] || editElem.childNodes[line]
+    if (!lineElem) return null
+
+    let count = 0
+    let lastNode: Node | null = null
+    let lastLen = 0
+
+    const walker = document.createTreeWalker(lineElem, NodeFilter.SHOW_TEXT)
+    let currentNode: Node | null = walker.nextNode()
+
+    while (currentNode) {
+        const textLength = currentNode.textContent?.replaceAll("\n", "")?.length ?? 0
+        lastNode = currentNode
+        lastLen = textLength
+
+        if (pos <= count + textLength) {
+            return { node: currentNode, offset: Math.min(textLength, Math.max(0, pos - count)) }
+        }
+
+        count += textLength
+        currentNode = walker.nextNode()
+    }
+
+    return lastNode ? { node: lastNode, offset: lastLen } : { node: lineElem, offset: 0 }
+}
+
+export function isSelectionBackward(sel: Selection | null): boolean {
+    if (!sel?.anchorNode || !sel.focusNode) return false
+    if (sel.anchorNode === sel.focusNode) return sel.anchorOffset > sel.focusOffset
+    return !!(sel.anchorNode.compareDocumentPosition(sel.focusNode) & Node.DOCUMENT_POSITION_PRECEDING)
+}
+
+export function getSavedRange(editElem: Element, savedSelection: { start: number; end: number }[]) {
+    const selectedLines = savedSelection.map((line, i) => ({ ...line, line: i })).filter((line) => line.start !== undefined && line.end !== undefined)
+    if (!selectedLines.length) return null
+
+    const startPoint = getSelectionPoint(editElem, selectedLines[0].line, selectedLines[0].start)
+    const endPoint = getSelectionPoint(editElem, selectedLines[selectedLines.length - 1].line, selectedLines[selectedLines.length - 1].end)
+    if (!startPoint || !endPoint) return null
+
+    const range = document.createRange()
+    try {
+        range.setStart(startPoint.node, startPoint.offset)
+        range.setEnd(endPoint.node, endPoint.offset)
+    } catch {
+        return null
+    }
+
+    return { range, startPoint, endPoint }
+}
+
+export function restoreSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false): Range | null {
+    const saved = getSavedRange(editElem, savedSelection)
+    if (!saved) return null
+
+    const sel = window.getSelection()
+    if (sel) {
+        const isFocusedInEdit = !!(document.activeElement as HTMLElement | null)?.closest?.(".edit")
+        if (!isFocusedInEdit) {
+            sel.removeAllRanges()
+        } else if (sel.setBaseAndExtent) {
+            const { startPoint, endPoint } = saved
+            if (keepBackwardSelection) sel.setBaseAndExtent(endPoint.node, endPoint.offset, startPoint.node, startPoint.offset)
+            else sel.setBaseAndExtent(startPoint.node, startPoint.offset, endPoint.node, endPoint.offset)
+        } else {
+            sel.removeAllRanges()
+            sel.addRange(saved.range)
+        }
+    }
+
+    return saved.range
+}
