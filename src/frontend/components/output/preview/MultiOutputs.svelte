@@ -435,11 +435,13 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         letter-spacing: 0.5px;
     }
     .stat-details {
-        background-color: rgba(0, 0, 0, 0.72);
-        border: 1px solid var(--primary-lighter);
+        color: var(--text);
         font-family: monospace;
-        font-weight: 500;
-        color: rgba(255, 255, 255, 0.9);
+        font-weight: normal;
+
+        border: 1px solid var(--primary-lighter);
+        background-color: rgba(0, 0, 0, 0.6);
+        opacity: 0.9;
     }
     .stat-sep {
         opacity: 0.45;
@@ -451,6 +453,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         inset-inline-end: 10px;
 
         color: var(--text);
+        font-family: monospace;
         font-size: 0.85em;
         line-height: 1.1em;
         text-align: end;
@@ -461,9 +464,9 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         transition: opacity ease-in-out 0.2s;
 
         border-radius: 6px;
-        border: 2px solid var(--primary-lighter);
-        background-color: var(--primary-darker);
-        opacity: 0.7;
+        border: 1px solid var(--primary-lighter);
+        background-color: rgba(0, 0, 0, 0.6);
+        opacity: 0.8;
 
         z-index: 30;
     }
