@@ -482,8 +482,8 @@ export class BibleSearchDetector {
         if (isCancelled?.()) return null
 
         const mishearingsCorrected = normalizeMishearings(transcript)
-        const rawNormalizedNumbers = normalizeNumbers(transcript)
-        const mishearingsNormalizedNumbers = normalizeNumbers(mishearingsCorrected)
+        const rawNormalizedNumbers = normalizeNumbers(transcript, this.cacheData.bookNames)
+        const mishearingsNormalizedNumbers = normalizeNumbers(mishearingsCorrected, this.cacheData.bookNames)
 
         const rawNormalized = normalizeReferences(rawNormalizedNumbers, this.cacheData)
         const mishearingsNormalized = normalizeReferences(mishearingsNormalizedNumbers, this.cacheData)

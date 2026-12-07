@@ -23,7 +23,7 @@ const mockCacheData: BibleCacheData = {
     wordPostings: new Uint32Array(),
     verseTokensOffsets: new Uint32Array(),
     verseTokens: new Uint32Array(),
-    bookNames: ["Jean", "Romains", "Juan", "Johannes", "John", "1 Jean", "1 Johannes"],
+    bookNames: ["Jean", "Romains", "Romans", "Revelation", "Juan", "Johannes", "John", "1 Jean", "1 Johannes"],
     refRegex: null,
     totalVerses: 300
 }
@@ -77,6 +77,9 @@ describe("normalizeReferences - Multilingual", () => {
         const numNorm = normalizeNumbers("John chapter three verse sixteen")
         expect(numNorm).toBe("john chapter 3 verse 16")
         expect(normalizeReferences(numNorm, mockCacheData)).toBe("john 3:16")
+
+        expect(normalizeReferences(normalizeNumbers("let's go to Romans chapter eight verse one then", mockCacheData.bookNames), mockCacheData)).toBe("let's go to romans 8:1 then")
+        expect(normalizeReferences(normalizeNumbers("look at Revelation chapter one verse seven"), mockCacheData)).toBe("look at revelation 1:7")
     })
 
     it("normalizes spoken Norwegian references", () => {
