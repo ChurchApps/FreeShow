@@ -632,7 +632,7 @@
         scheduleRestore()
     }
 
-    $: boxSections = box?.sections || {}
+    $: boxSections = id === "icon" && item?.id === "empty" ? Object.fromEntries(Object.entries(box?.sections || {}).filter(([k]) => k !== "shadow")) : box?.sections || {}
     function updateValue2(e: any) {
         const input = e.detail
         input.value = input.values.value
