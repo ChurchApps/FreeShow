@@ -309,6 +309,21 @@ function setMainListeners() {
     mainWindow.on("close", callClose)
     mainWindow.once("closed", exitApp)
 
+    // mainWindow.on("unresponsive", () => console.warn("[Main] Window became unresponsive"))
+    // mainWindow.on("responsive", () => console.info("[Main] Window became responsive again"))
+
+    let lastReload = 0
+    mainWindow.webContents.on("render-process-gone", (_event, details) => {
+        if (details.reason === "clean-exit" || !mainWindow || mainWindow.isDestroyed()) return
+        console.error(`[Main] Renderer gone (${details.reason}), reloading...`)
+
+        // there has to be minimum 60 seconds between reloads
+        if (Date.now() - lastReload < 60_000) return
+        lastReload = Date.now()
+
+        mainWindow.webContents.reload()
+    })
+
     mainWindow.webContents.on("context-menu", (_, a) => spellcheck(a))
 }
 
