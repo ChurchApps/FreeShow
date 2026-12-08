@@ -331,8 +331,19 @@
     const intervalTime = disableStagePreview || preview ? 5000 : 1000
     const condIntervalTime = disableStagePreview || preview ? 5000 : 3000
 
-    updaterInterval = setInterval(() => conditionsUpdater++, condIntervalTime)
-    cssInterval = setInterval(() => updateTrigger++, intervalTime)
+    $: hasConditions = edit && !!Object.keys(item?.conditions || {}).length
+    $: if (hasConditions && !updaterInterval) updaterInterval = setInterval(() => conditionsUpdater++, condIntervalTime)
+    $: if (!hasConditions && updaterInterval) {
+        clearInterval(updaterInterval)
+        updaterInterval = null
+    }
+
+    $: hasCssVar = !!(item?.style?.includes("var(--") || item?.align?.includes("var(--") || item?.lines?.some((l) => l.text?.some((t) => t.style?.includes("var(--"))))
+    $: if (hasCssVar && !cssInterval) cssInterval = setInterval(() => updateTrigger++, intervalTime)
+    $: if (!hasCssVar && cssInterval) {
+        clearInterval(cssInterval)
+        cssInterval = null
+    }
 
     onDestroy(() => {
         if (updaterInterval) clearInterval(updaterInterval)
@@ -345,7 +356,7 @@
     // fixed letter width
     $: fixedWidth = item?.type === "timer" || item?.type === "clock" ? "font-feature-settings: 'tnum' 1;" : ""
 
-    $: cssVariables = createCSSVariables($variables, $outputs, "stage", updateTrigger)
+    $: cssVariables = hasCssVar ? createCSSVariables($variables, $outputs, "stage", updateTrigger) : ""
 
     // flash background (on mount & text changes)
     $: flashColor = item?.flash?.color || "#FF0000"

@@ -757,10 +757,17 @@
 
     let updateTrigger = 0
     const cssIntervalTime = preview || isTemplatePreview ? 3000 : 1000
-    let cssInterval = setInterval(() => updateTrigger++, cssIntervalTime)
+    let cssInterval: NodeJS.Timeout | null = null
+
+    $: hasCssVar = !!(item?.style?.includes("var(--") || item?.lines?.some((l) => l.text?.some((t) => t.style?.includes("var(--"))))
+    $: if (hasCssVar && !cssInterval) cssInterval = setInterval(() => updateTrigger++, cssIntervalTime)
+    $: if (!hasCssVar && cssInterval) {
+        clearInterval(cssInterval)
+        cssInterval = null
+    }
 
     // give CSS access to certain dynamic values
-    $: cssVariables = createCSSVariables($variables, $outputs, isStage ? "stage" : "default", updateTrigger)
+    $: cssVariables = hasCssVar ? createCSSVariables($variables, $outputs, isStage ? "stage" : "default", updateTrigger) : ""
 
     // initialize default filter values to get the transition working (should use animation)
     // https://stackoverflow.com/questions/68632554/css-backdrop-filter-does-not-work-with-transition
