@@ -499,10 +499,8 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     } else playOutputStyleTemplateActions(outputIds)
 
     function nextSlideTimers(outputId) {
-        // clear any active slide timers
-        Object.keys(get(slideTimers)).forEach((id) => {
-            if (outputIds.includes(id)) get(slideTimers)[id].timer?.clear()
-        })
+        // clear any active slide timer for this output
+        get(slideTimers)[outputId]?.timer?.clear()
 
         if ((duration || 0) > 0) {
             // outTransition.set({ duration })
