@@ -45,13 +45,14 @@ export const slideItems: AddItemGroup[] = [
                 icon: "arrow_back_modern",
                 label: "main.more",
                 children: [
-                    { id: "web", icon: "web", label: "items.web" },
                     { id: "qr_code", icon: "qr_code", label: "items.qr_code" },
                     { id: "slide_tracker", icon: "percentage", label: "items.slide_tracker" },
                     { id: "events", icon: "calendar", label: "items.events" },
-                    { id: "weather", icon: "cloud", label: "items.weather" },
                     { id: "visualizer", icon: "visualizer", label: "items.visualizer" },
-                    { id: "captions", icon: "captions", label: "items.captions" }
+                    { id: "web", icon: "web", label: "items.web" },
+                    // "Integration" items:
+                    { id: "weather", icon: "cloud", label: "items.weather" }, // MET Norway weather API
+                    { id: "captions", icon: "captions", label: "items.captions" } // Caption.ninja closed captioning service
                 ]
             }
         ]
