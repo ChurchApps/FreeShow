@@ -295,7 +295,7 @@ export class AudioAnalyser {
     }
 
     static shouldAnalyse() {
-        return this.getActiveAudio() || this.getActiveVideos() || this.sendOutputShowAudio()
+        return this.getActiveAudio() || this.getActiveVideos() || this.sendOutputShowAudio() || Object.keys(this.sources).some((k) => k.startsWith("vdo:"))
     }
 
     private static getActiveAudio() {

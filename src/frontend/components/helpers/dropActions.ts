@@ -35,7 +35,7 @@ function getId(drag: Selected): string {
     if (drag.id === "files" && getMediaType(extension) === "audio") return "audio"
     if (drag.id === "show" && drag.data[0]?.type === "audio") return "audio"
     if (drag.id === "effect") return "overlay"
-    if ((drag.id === "show" && ["media", "image", "video"].includes(drag.data[0]?.type)) || drag.id === "media" || drag.id === "files" || drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "player" || (drag.id === "urls" && (drag.data?.[0]?.includes?.("youtube.com") || drag.data?.[0]?.includes?.("youtu.be") || drag.data?.[0]?.includes?.("vimeo.com")))) return "media"
+    if ((drag.id === "show" && ["media", "image", "video"].includes(drag.data[0]?.type)) || drag.id === "media" || drag.id === "files" || drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "vdo" || drag.id === "player" || (drag.id === "urls" && (drag.data?.[0]?.includes?.("youtube.com") || drag.data?.[0]?.includes?.("youtu.be") || drag.data?.[0]?.includes?.("vimeo.com")))) return "media"
     // if (drag.id === "audio") return "audio"
     // if (drag.id === "global_group") return "global_group"
     return drag.id || id
@@ -225,7 +225,7 @@ export const dropActions = {
                 const playerData = get(playerVideos)[a] || {}
                 return { id: a, type: "player", data: { type: playerData.type, id: playerData.id, name: playerData.name } }
             })
-        } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic") {
+        } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "vdo") {
             data = data.map((a) => ({ id: a.id, name: a.name, type: a.type || drag.id, data: { groupId: a.cameraGroup } }))
         } else if (drag.id === "scripture") {
             const biblesContent = await getActiveScripturesContent()
@@ -535,7 +535,7 @@ export const dropActions = {
                 if (isStage) addStageItem("media", { src })
                 else addItem("media", null, { src })
             })
-        } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic") {
+        } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "vdo") {
             drag.data.forEach((device) => {
                 const deviceData = {
                     id: device.id,
@@ -616,7 +616,7 @@ export const dropActions = {
             if (!newOverlays.length) return
             key = "overlays"
             value = removeDuplicates([...(scene.content?.overlays || []), ...newOverlays])
-        } else if (["camera", "screen", "ndi", "omt", "blackmagic"].includes(drag.id || "") && drag.data?.[0]) {
+        } else if (["camera", "screen", "ndi", "omt", "blackmagic", "vdo"].includes(drag.id || "") && drag.data?.[0]) {
             const item = drag.data[0]
             key = "media"
             value = { id: item.id || "", name: item.name || "", type: item.type || drag.id, group: item.group || item.cameraGroup || "" }
@@ -706,6 +706,7 @@ const slideDrop = {
         else if (drag.id === "ndi") data[0].type = "ndi"
         else if (drag.id === "omt") data[0].type = "omt"
         else if (drag.id === "blackmagic") data[0].type = "blackmagic"
+        else if (drag.id === "vdo") data[0].type = "vdo"
         else if (drag.id === "player") {
             data = data.map((id: string) => {
                 const playerData = get(playerVideos)[id] || {}

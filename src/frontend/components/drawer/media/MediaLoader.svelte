@@ -12,6 +12,7 @@
     import Capture from "../live/Capture.svelte"
     import NdiStream from "../live/NDIStream.svelte"
     import OmtStream from "../live/OMTStream.svelte"
+    import VdoNinjaStream from "../live/VDONinjaStream.svelte"
 
     export let name = ""
     export let path: string
@@ -166,6 +167,8 @@
             <NdiStream screen={{ id: path, name }} background />
         {:else if type === "omt"}
             <OmtStream screen={{ id: path, name }} background />
+        {:else if type === "vdo"}
+            <VdoNinjaStream screen={{ id: path, name }} background />
         {:else if readyToLoad}
             {#if ghost && !thumbnailPath}
                 <!-- show nothing if ghost without thumbnail -->

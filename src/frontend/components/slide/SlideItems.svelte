@@ -7,6 +7,7 @@
     import Cam from "../drawer/live/Cam.svelte"
     import NDIStream from "../drawer/live/NDIStream.svelte"
     import OMTStream from "../drawer/live/OMTStream.svelte"
+    import VDONinjaStream from "../drawer/live/VDONinjaStream.svelte"
     import autosize from "../edit/scripts/autosize"
     import { getCropState } from "../helpers/cropping"
     import { getStyles } from "../helpers/style"
@@ -123,6 +124,12 @@
             <div class="mediaContainer" style={cameraCropState.mediaContainerStyle}>
                 {#key item.device.id}
                     <BMDStream screen={{ id: item.device.id, name: item.device.name }} background {outputId} style={cameraStyleString} />
+                {/key}
+            </div>
+        {:else if item.device.type === "vdo"}
+            <div class="mediaContainer" style={cameraCropState.mediaContainerStyle}>
+                {#key item.device.id}
+                    <VDONinjaStream screen={{ id: item.device.id, name: item.device.name }} background {outputId} style={cameraStyleString} />
                 {/key}
             </div>
         {:else}

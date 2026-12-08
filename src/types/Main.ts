@@ -110,6 +110,7 @@ export type SelectIds =
     | "ndi"
     | "omt"
     | "blackmagic"
+    | "vdo"
     | "camera"
     | "microphone"
     | "player"

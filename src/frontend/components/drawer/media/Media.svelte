@@ -23,6 +23,7 @@
     import Cameras from "../live/Cameras.svelte"
     import NDIStreams from "../live/NDIStreams.svelte"
     import OMTStreams from "../live/OMTStreams.svelte"
+    import VDONinjaStreams from "../live/VDONinjaStreams.svelte"
     import Screens from "../live/Screens.svelte"
     import Windows from "../live/Windows.svelte"
     import PlayerVideos from "../player/PlayerVideos.svelte"
@@ -136,7 +137,7 @@
 
     $: currentOutput = getFirstActiveOutput($outputs)
 
-    let inputsTab = $drawerTabsData.media?.openedSubSubTab?.cameras || "cameras"
+    let inputsTab = $drawerTabsData.media?.openedSubSubTab?.inputs || "cameras"
     function clickInput(e: any, item: any, type: string) {
         if ($outLocked || e.ctrlKey || e.metaKey) return
         if (currentOutput?.out?.background?.id === item.id) clearBackground()
@@ -530,6 +531,10 @@
             <Icon size={1.2} id="blackmagic" white />
             <p>Blackmagic</p>
         </MaterialButton>
+        <MaterialButton style="flex: 1;" isActive={inputsTab === "vdo"} on:click={() => setSubSubTab("vdo")}>
+            <Icon size={1.2} id="vdo" white />
+            <p>VDO.Ninja</p>
+        </MaterialButton>
     </div>
 {:else if active === "online"}
     <div class="tabs">
@@ -591,6 +596,8 @@
                     <OMTStreams on:click={({ detail }) => clickInput(detail.event, detail.screen, "omt")} />
                 {:else if inputsTab === "blackmagic"}
                     <BMDStreams on:click={({ detail }) => clickInput(detail.event, detail.screen, "blackmagic")} />
+                {:else if inputsTab === "vdo"}
+                    <VDONinjaStreams on:click={({ detail }) => clickInput(detail.event, detail.screen, "vdo")} />
                 {/if}
             </div>
         {:else if searchedFiles.length}
