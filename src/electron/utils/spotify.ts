@@ -96,7 +96,6 @@ if (process.env.SPOTIFY_BRIDGE === "true") {
                 if (typeof activeClient.removeAllListeners === "function") {
                     activeClient.removeAllListeners()
                 }
-                activeClient.stop()
                 activeClient.close()
             } catch {}
         }

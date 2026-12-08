@@ -72,8 +72,9 @@ export class CanvaProvider extends ContentProvider<CanvaScopes, CanvaAuthData> {
 
     async getContentLibrary(): Promise<ContentLibraryCategory[]> {
         try {
-            return CanvaContentLibrary.getContentLibrary()
+            return await CanvaContentLibrary.getContentLibrary()
         } catch (err) {
+            console.error("Failed to load Canva content library:", err)
             return []
         }
     }

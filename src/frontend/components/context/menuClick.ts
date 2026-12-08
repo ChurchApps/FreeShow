@@ -901,6 +901,8 @@ const clickActions = {
         toggleOutputEnabled.set(true) // disable preview output transitions (to prevent visual svelte bug)
         setTimeout(() => {
             outputs.update((output) => {
+                if (!output[outputId]) return output
+
                 const allEnabledList = Object.values(output).filter((a) => a.enabled)
                 const newValue = !output[outputId].hideFromPreview
 

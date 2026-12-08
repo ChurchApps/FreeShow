@@ -40,12 +40,14 @@
         const ref = getLayoutRef(showId)
         const refSlide = ref[index] || {}
         const currentSlideGroup = refSlide.type === "parent" ? show.slides?.[refSlide.id]?.globalGroup : null
-        const shortcut = ($groups[currentSlideGroup || ""]?.shortcut || "").toUpperCase()
+        const groupShortcut = $groups[currentSlideGroup || ""]?.shortcut
+        const shortcut = typeof groupShortcut === "string" ? groupShortcut.toUpperCase() : ""
         if (!shortcut) return null
 
         // check if group shortcut is in use as slide shortcut
         const isSlideShortcut = ref.some((a) => {
-            const slideShortcut = (a.data?.actions?.slide_shortcut?.key || "").toUpperCase()
+            const slideShortcutKey = a.data?.actions?.slide_shortcut?.key
+            const slideShortcut = typeof slideShortcutKey === "string" ? slideShortcutKey.toUpperCase() : ""
             return slideShortcut === shortcut
         })
         if (isSlideShortcut) return null
