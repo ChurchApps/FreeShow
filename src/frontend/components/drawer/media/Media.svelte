@@ -10,6 +10,7 @@
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
     import { splitPath } from "../../helpers/get"
+    import { setDrawerTabData } from "../../helpers/historyHelpers"
     import { countFolderMediaItems, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, isMediaExtension, removeExtension } from "../../helpers/media"
     import { getFirstActiveOutput, setOutput } from "../../helpers/output"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
@@ -190,11 +191,7 @@
         const tabId = keysToID($audioFolders).find((a) => a.path === path)?.id
         if (!tabId) return
 
-        drawerTabsData.update((a) => {
-            if (!a.audio) a.audio = { enabled: true, activeSubTab: tabId }
-            else a.audio.activeSubTab = tabId
-            return a
-        })
+        setDrawerTabData("audio", tabId)
         activeDrawerTab.set("audio")
     }
     function createAudioFolder() {

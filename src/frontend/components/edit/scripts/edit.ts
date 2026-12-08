@@ -1,8 +1,9 @@
 import { get } from "svelte/store"
 import type { Popups } from "../../../../types/Main"
 import type { DrawerTabIds } from "../../../../types/Tabs"
-import { activeDrawerTab, activePage, activePopup, drawer, drawerTabsData } from "../../../stores"
+import { activeDrawerTab, activePage, activePopup, drawer } from "../../../stores"
 import { hexToRgb } from "../../helpers/color"
+import { setDrawerTabData } from "../../helpers/historyHelpers"
 
 // COLOR
 
@@ -98,14 +99,7 @@ export function openDrawer(id: string, openPopup = false) {
     else if (id === drawerPageId) id = "all"
     else if (id === "media_inputs" || id === "audio_inputs") id = "inputs"
 
-    if (id) {
-        drawerTabsData.update((a) => {
-            if (!a[drawerPageId]) a[drawerPageId] = { enabled: true, activeSubTab: null }
-            a[drawerPageId].activeSubTab = id
-
-            return a
-        })
-    }
+    if (id) setDrawerTabData(drawerPageId, id)
 
     activeDrawerTab.set(drawerPageId)
 

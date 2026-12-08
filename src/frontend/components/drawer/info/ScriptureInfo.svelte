@@ -131,10 +131,7 @@
 
         // activeDrawerTab.set("templates")
         // closeDrawer()
-        // drawerTabsData.update(a => {
-        //     a.template.activeSubTab = "all"
-        //     return a
-        // })
+        // setDrawerTabData("templates", "all")
         activeEdit.set({ type: "template", id: templateId, items: [] })
         activePage.set("edit")
     }

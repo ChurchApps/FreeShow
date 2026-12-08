@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { REMOTE } from "../../../types/Channels"
+import type { DrawerTabIds } from "../../../types/Tabs"
 import { ShowObj } from "../../classes/Show"
 import { actions, activeDrawerTab, activeEdit, activeProject, activeRename, activeShow, activeStage, activeTagFilter, audioPlaylists, currentOutputSettings, dictionary, drawerTabsData, editingProjectTemplate, effects, events, focusMode, folders, globalTags, groups, interactions, notFound, openedFolders, overlays, playerVideos, profiles, projects, projectTemplates, projectView, scenes, shows, showsCache, special, stageShows, styles, theme, themes } from "../../stores"
 import { translateText } from "../../utils/language"
@@ -17,7 +18,7 @@ import { checkName } from "./show"
 import { _show } from "./shows"
 import { addZero, getMonthName, getWeekday } from "./time"
 
-const getDefaultCategoryUpdater = (tabId: string) => ({
+const getDefaultCategoryUpdater = (tabId: DrawerTabIds) => ({
     empty: { ...EMPTY_CATEGORY, icon: tabId === "shows" ? "song" : null },
     select: (id: string) => {
         setDrawerTabData(tabId, id)
@@ -769,9 +770,9 @@ function clearOverlayOutput(slideId: string) {
     }
 }
 
-export function setDrawerTabData(tabId, data) {
+export function setDrawerTabData(tabId: DrawerTabIds, data: string | null) {
     drawerTabsData.update((a) => {
-        if (!a[tabId]) a[tabId] = { enabled: true, activeSubTab: "" }
+        if (!a[tabId]) a[tabId] = { enabled: true, activeSubTab: null }
         a[tabId].activeSubTab = data
 
         return a

@@ -12,6 +12,7 @@
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
     import { splitPath } from "../../helpers/get"
+    import { setDrawerTabData } from "../../helpers/historyHelpers"
     import { getExtension, getFileName, getMediaType } from "../../helpers/media"
     import { joinTime, secondsToTime } from "../../helpers/time"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
@@ -252,10 +253,7 @@
             return a
         })
 
-        drawerTabsData.update((a) => {
-            a.audio.activeSubTab = playlistId
-            return a
-        })
+        setDrawerTabData("audio", playlistId)
 
         if (!playlistName || !files.length) {
             activeRename.set("category_audio_" + playlistId)

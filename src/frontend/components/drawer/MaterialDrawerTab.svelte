@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { SelectIds } from "../../../types/Main"
-    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeVariableTagFilter, activeTimerTagFilter, audioPlaylists, drawerTabsData, outputs, selected, templates } from "../../stores"
+    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeTimerTagFilter, activeVariableTagFilter, audioPlaylists, drawerTabsData, outputs, selected, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { customIconsColors } from "../../values/customIcons"
     import { getActionIcon } from "../actions/actions"
@@ -51,9 +51,12 @@
         if (shift) return
 
         drawerTabsData.update((a) => {
+            if (!a[drawerId]) a[drawerId] = { enabled: true, activeSubTab: null }
+
             a[drawerId].activeSubTab = parentId || id
             if (isSubmenu) a[drawerId].activeSubmenu = id
             else delete a[drawerId].activeSubmenu
+
             return a
         })
     }
