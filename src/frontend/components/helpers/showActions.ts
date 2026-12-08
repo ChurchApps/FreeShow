@@ -551,10 +551,6 @@ function playOutputStyleTemplateActions(outputIds: string[]) {
     })
 }
 
-export function startShowSync(showId: string) {
-    startShow(showId)
-}
-
 export async function startShow(showId: string) {
     if (!showId) return
 
