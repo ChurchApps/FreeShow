@@ -121,12 +121,13 @@ export class ChurchAppsExport {
                 }
                 slide.items.forEach((item) => {
                     item.lines?.forEach((line) => {
-                        songData.lyrics += line.text?.[0]?.value + "\n" || ""
+                        const text = line.text?.map((t) => t.value || "").join("") || ""
+                        if (text) songData.lyrics += text + "\n"
                     })
                 })
                 songData.lyrics += "\n"
             })
-            songData.lyrics = songData.lyrics.replaceAll("\n\n", "\n")
+            songData.lyrics = songData.lyrics.replace(/\n{3,}/g, "\n\n").trim()
 
             songList.push(songData)
         })
