@@ -30,14 +30,19 @@ export function checkName(name = "", showId = "") {
     return (number > 1 ? `${name} ${number}` : name).trim()
 }
 
+const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 export function formatToFileName(name = "") {
     if (typeof name !== "string") return ""
 
     name = name.replaceAll(":", ",")
-    // remove illegal file name characters
-    name = name.trim().replace(/[/\\?%*:|│"<>╠┤╡╝╖┐¬]/g, "")
-    // max 255 length
-    if (name.length > 255) name = name.slice(0, 255)
+    // remove illegal file name characters and ASCII control chars
+    name = name.replace(/[/\\?%*:|│"<>╠┤╡╝╖┐¬\x00-\x1F]/g, "")
+    // trim leading/trailing whitespace and trailing dots (Windows disallows trailing dots/spaces)
+    name = name.trim().replace(/[.\s]+$/g, "")
+    // avoid Windows reserved device names
+    if (WINDOWS_RESERVED_NAMES.test(name)) name += "_"
+    // leave room for duplicate number suffix and file extension (max 255 bytes/chars on NTFS)
+    if (name.length > 240) name = name.slice(0, 240).replace(/[.\s]+$/g, "")
 
     return name
 }

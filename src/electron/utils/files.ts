@@ -244,6 +244,7 @@ export function getFileStats(filePath: string, disableLog = false) {
     }
 }
 
+const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 export function sanitizeFileName(name: string) {
     if (!name || typeof name !== "string") return ""
 
@@ -253,6 +254,10 @@ export function sanitizeFileName(name: string) {
     name = name.replace(/\s+/g, " ").trim()
     // Remove trailing dots/spaces (Windows disallows these)
     name = name.replace(/[.\s]+$/g, "")
+    // Avoid Windows reserved device names
+    if (WINDOWS_RESERVED_NAMES.test(name)) name += "_"
+    // Leave room for file extension (max 255 chars on NTFS)
+    if (name.length > 240) name = name.slice(0, 240).replace(/[.\s]+$/g, "")
 
     return name
 }

@@ -9,7 +9,7 @@ import { startBackup } from "../data/backup"
 import { defaultSettings, defaultSyncedSettings } from "../data/defaults"
 import { _store, safeStoreSet } from "../data/store"
 import { sendMain, sendToMain } from "../IPC/main"
-import { deleteFile, doesPathExist, getDataFolderPath, parseShow, readFile, writeFile } from "../utils/files"
+import { deleteFile, doesPathExist, getDataFolderPath, parseShow, readFile, sanitizeFileName, writeFile } from "../utils/files"
 import { checkIfMatching, clone, wait } from "../utils/helpers"
 import { renameShows } from "../utils/shows"
 
@@ -89,7 +89,8 @@ async function saveData(data: SaveData) {
     if (data.showsCache) Object.entries(data.showsCache).forEach(saveShow)
     function saveShow([id, value]: [string, any]) {
         if (!value || !isValidJSON(value)) return
-        const filePath: string = path.join(showsPath, String(value.name || id) + ".show")
+        const safeName = sanitizeFileName(String(value.name || "")) || id
+        const filePath: string = path.join(showsPath, safeName + ".show")
         writeFile(filePath, JSON.stringify([id, value]), id)
     }
 
