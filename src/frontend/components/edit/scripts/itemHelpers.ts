@@ -1,12 +1,16 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../../../types/Channels"
+import { Main } from "../../../../types/IPC/Main"
+import { ToMain } from "../../../../types/IPC/ToMain"
 import type { Condition, ConditionValue, Item, ItemType, Slide } from "../../../../types/Show"
 import type { StageItem } from "../../../../types/Stage"
 import { AudioMicrophone } from "../../../audio/audioMicrophone"
-import { activeEdit, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, os, outputs, outputSlideCache, overlays, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
+import { destroyMain, receiveToMain, sendMain } from "../../../IPC/main"
+import { activeEdit, activePopup, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, os, outputs, outputSlideCache, overlays, popupData, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
 import { isOutputWindow } from "../../../utils/common"
 import { send } from "../../../utils/request"
+import { mediaExtensions } from "../../../values/extensions"
 import { addSlideAction } from "../../actions/actions"
 import { createNewTimer, getCurrentTimerValue } from "../../drawer/timers/timers"
 import { clone, keysToID, sortByName } from "../../helpers/array"
@@ -647,4 +651,34 @@ export function deleteLinkedItemFromSlides(itemIndex: number, scope: "other" | "
     }
 
     history({ id: "UPDATE", newData: { data: slides, key: "slides" }, oldData: { id: showId }, location: { page: "edit", id: "show_key", override: "delete_linked_item" } })
+}
+
+let activeMediaPickerListener = ""
+export function handleEmptyMediaClick(e: MouseEvent, item: Item | StageItem | null | undefined, onUpdate: (key: "src" | "device", value: any) => void) {
+    const isInput = item?.type === "camera" || (item?.type === "media" && item.mediaType === "input")
+    if (!item || (isInput ? item.device : item.type !== "media" || item.src)) return
+
+    window.addEventListener(
+        "mouseup",
+        (up) => {
+            if (Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) >= 4) return
+
+            if (isInput) {
+                popupData.set({ active: "", id: "device", trigger: (v) => v && onUpdate("device", v) })
+                activePopup.set("choose_media_input")
+                return
+            }
+
+            if (activeMediaPickerListener) destroyMain(activeMediaPickerListener)
+            const id = uid()
+            activeMediaPickerListener = receiveToMain(ToMain.OPEN_FILE2, (data) => {
+                if (data.id !== id || data.channel !== "MEDIA") return
+                destroyMain(activeMediaPickerListener)
+                activeMediaPickerListener = ""
+                if (data.files?.[0]) onUpdate("src", data.files[0])
+            })
+            sendMain(Main.OPEN_FILE, { channel: "MEDIA", id, filter: { name: "Media files", extensions: mediaExtensions }, multiple: false })
+        },
+        { once: true }
+    )
 }

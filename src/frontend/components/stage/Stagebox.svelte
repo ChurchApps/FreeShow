@@ -9,8 +9,9 @@
     import { videoExtensions } from "../../values/extensions"
     import EditboxLines from "../edit/editbox/EditboxLines.svelte"
     import autosize, { getAutoSizeOptions } from "../edit/scripts/autosize"
-    import { isConditionMet } from "../edit/scripts/itemHelpers"
+    import { handleEmptyMediaClick, isConditionMet } from "../edit/scripts/itemHelpers"
     import { getItemText } from "../edit/scripts/textStyle"
+    import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, loadThumbnail, mediaSize } from "../helpers/media"
     import { getActiveOutputs, getStageResolution, percentageStylePos } from "../helpers/output"
@@ -28,7 +29,7 @@
     import Movebox from "../system/Movebox.svelte"
     import SlideNotes from "./items/SlideNotes.svelte"
     import SlideText from "./items/SlideText.svelte"
-    import { getCustomStageLabel, getSlideTextItems, stageItemToItem } from "./stage"
+    import { getCustomStageLabel, getSlideTextItems, stageItemToItem, updateStageShow } from "./stage"
     import StageLayout from "./StageLayout.svelte"
 
     export let id: string
@@ -98,6 +99,14 @@
                 },
                 { once: true }
             )
+        }
+
+        if (!e.shiftKey && e.button !== 2 && e.buttons !== 2 && !e.target.closest(".line, .square, .actions, .label")) {
+            handleEmptyMediaClick(e, item, (key, value) => {
+                if (!$activeStage.id) return
+                history({ id: "UPDATE", newData: { data: value, key: "items", subkey: key, keys: [id] }, oldData: { id: $activeStage.id }, location: { page: "stage", id: "stage_item_content", override: $activeStage.id + id } })
+                updateStageShow()
+            })
         }
 
         // deselect selected text

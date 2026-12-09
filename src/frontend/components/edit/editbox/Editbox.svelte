@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Item, Slide } from "../../../../types/Show"
-    import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, showsCache, templates, variables } from "../../../stores"
+    import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, overlays, showsCache, templates, variables } from "../../../stores"
     import { startResizing } from "../../../utils/cursor"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
@@ -14,6 +14,7 @@
     import { getItemStyle, getStyles } from "../../helpers/style"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import SlideItems from "../../slide/SlideItems.svelte"
+    import { handleEmptyMediaClick } from "../scripts/itemHelpers"
     import { getShapeGuideStyle, getShapeOutsideStyle, parseShapeOutsideValue } from "../scripts/shapeOutside"
     import { addStyleString } from "../scripts/textStyle"
     import EditboxCropping from "./EditboxCropping.svelte"
@@ -61,6 +62,19 @@
 
     $: isAboveSelected = overlapsSelected(itemElem, $activeEdit.items, index, item?.style, slide?.items)
 
+    function updateEmptyMedia(key: "src" | "device", value: any) {
+        const refType = ref.type || "show"
+        if (refType === "overlay" || refType === "template") {
+            ;(refType === "overlay" ? overlays : templates).update((a) => {
+                if (a[ref.id]?.items?.[index]) a[ref.id].items[index][key] = value
+                return a
+            })
+            return
+        }
+
+        history({ id: "setItems", newData: { style: { key, values: [value] } }, location: { page: "edit", show: $activeShow!, slide: ref.id, items: [index] } })
+    }
+
     export let mouse: any = {}
     function mousedown(e: any) {
         if (e.target.closest(".chords") || e.target.closest(".editTools")) return
@@ -106,6 +120,10 @@
                 },
                 { once: true }
             )
+        }
+
+        if (!plain && !isLocked && !rightClick && !e.shiftKey && !e.target.closest(".line, .square, .rotate, .radius, .cropHandle, .cropOverlay, .shapeOutsideGuide")) {
+            handleEmptyMediaClick(e, item, updateEmptyMedia)
         }
 
         // deselect selected text
