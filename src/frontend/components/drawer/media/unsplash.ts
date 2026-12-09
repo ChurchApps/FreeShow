@@ -5,6 +5,9 @@ import { getExtension } from "../../helpers/media"
 
 const cache: any = {}
 
+// a stalled request would otherwise leave the search drawer loading forever
+const FETCH_TIMEOUT_MS = 15000
+
 export async function loadFromUnsplash(query = ""): Promise<any[]> {
     return new Promise((resolve) => {
         if (cache[query]) return resolve(cache[query])
@@ -13,7 +16,7 @@ export async function loadFromUnsplash(query = ""): Promise<any[]> {
         url += encodeURIComponent(query)
 
         let results: any = []
-        fetch(url)
+        fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
             .then((response) => response.json())
             .then((data) => {
                 results = data.results.map((media) => {

@@ -5,6 +5,9 @@ import { getExtension } from "../../helpers/media"
 
 const cache: any = {}
 
+// a stalled request would otherwise leave the search drawer loading forever
+const FETCH_TIMEOUT_MS = 15000
+
 export async function loadFromPixabay(query = "", video = false): Promise<any[]> {
     return new Promise((resolve) => {
         if (cache[query + video]) return resolve(cache[query + video])
@@ -13,7 +16,7 @@ export async function loadFromPixabay(query = "", video = false): Promise<any[]>
         url += encodeURIComponent(query)
 
         let hits: any = []
-        fetch(url)
+        fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
             .then((response) => response.json())
             .then((data) => {
                 // https://pixabay.com/api/?key={API_KEY}&q=yellow+flowers&image_type=photo&pretty=true
