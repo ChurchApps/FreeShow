@@ -127,7 +127,8 @@ export function applyGraphicsDeviceSelection() {
         // scrambled/garbled display on dual-GPU AMD).
         const isWayland = Boolean(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland")
         const ozonePlatform = app.commandLine.getSwitchValue("ozone-platform")
-        const isOzoneWayland = ozonePlatform === "wayland" || (!app.commandLine.hasSwitch("ozone-platform") && isWayland)
+        // applyLinuxSwitches() defaults to --ozone-platform=x11 whenever DISPLAY is present
+        const isOzoneWayland = ozonePlatform === "wayland" || (!app.commandLine.hasSwitch("ozone-platform") && isWayland && !process.env.DISPLAY)
 
         if (isOzoneWayland && !process.env.FS_LINUX_RENDER_NODE) {
             const vendor = linuxNodeVendor(node)

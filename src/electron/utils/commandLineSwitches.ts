@@ -16,6 +16,22 @@ export function applyCommandLineSwitches() {
 }
 
 function applyLinuxSwitches() {
+    // Electron 38+ defaults --ozone-platform-hint to "auto", which selects native Wayland when
+    // WAYLAND_DISPLAY is set. Default to XWayland (x11) when an X11/XWayland DISPLAY is available
+    // and the user did not explicitly pass --ozone-platform.
+    // Pros:
+    //  - Multi-monitor output window positioning (setPosition/setBounds) works; native Wayland
+    //    intentionally forbids clients from setting global window coordinates, stacking all outputs.
+    //  - Ctrl+click window dragging and fullscreen/kiosk placement work reliably.
+    //  - Avoids native Wayland multi-GPU DMA-BUF quirks (scrambled AMD output, NVIDIA error 7).
+    // Cons:
+    //  - Fractional HiDPI scaling (e.g. 125%/150%) can look slightly softer than native Wayland.
+    //  - Users on pure Wayland without XWayland (no DISPLAY) or who want native Wayland can still
+    //    opt in explicitly via --ozone-platform=wayland.
+    if (process.env.DISPLAY && !app.commandLine.hasSwitch("ozone-platform")) {
+        app.commandLine.appendSwitch("ozone-platform", "x11")
+    }
+
     // Offscreen windows on Linux need throttling disabled so paint events keep arriving
     app.commandLine.appendSwitch("disable-gpu-vsync")
     app.commandLine.appendSwitch("disable-frame-rate-limit")
