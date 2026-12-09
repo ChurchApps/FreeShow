@@ -42,6 +42,28 @@
 
     $: currentShow = stageLayout === null ? ($activeStage.id ? $stageShows[$activeStage.id] : null) : stageLayout
 
+    let itemElem: HTMLElement | undefined
+
+    // reduce opacity of all items on top, so we can fully see and control the selected item
+    function overlapsSelected(elem: HTMLElement | undefined, isEdit: boolean, selectedItems: string[], currentId: string, _style?: string, _stageItems?: { [key: string]: StageItem }) {
+        if (!isEdit || !elem || !selectedItems.length || selectedItems.includes(currentId)) return false
+
+        const parent = elem.parentElement
+        if (!parent) return false
+
+        const stageElems = Array.from(parent.querySelectorAll(".stage_item"))
+        const rect = elem.getBoundingClientRect()
+        return selectedItems.some((selectedId) => {
+            const selectedElem = stageElems.find((el) => el.id === selectedId)
+            if (!selectedElem) return false
+            if (!(selectedElem.compareDocumentPosition(elem) & Node.DOCUMENT_POSITION_FOLLOWING)) return false
+            const sRect = selectedElem.getBoundingClientRect()
+            return rect.left < sRect.right && rect.right > sRect.left && rect.top < sRect.bottom && rect.bottom > sRect.top
+        })
+    }
+
+    $: isAboveSelected = overlapsSelected(itemElem, edit, $activeStage.items, id, item?.style, currentShow?.items)
+
     $: slideOffset = item?.type ? Number(item.slideOffset || 0) : id.includes("next") ? 1 : 0
 
     export let mouse: any = null
@@ -382,11 +404,13 @@
 <svelte:window on:mousedown={deselect} on:keydown={keydown} on:keyup={keyup} />
 
 <div
+    bind:this={itemElem}
     {id}
     class="stage_item item {edit ? `context #${contextId}` : ''}"
     class:border={currentShow?.settings?.labels}
     class:outline={edit}
     class:selected={edit && $activeStage.items.includes(id)}
+    class:aboveSelected={isAboveSelected}
     class:isDisabledVariable
     class:isOutput={!!$currentWindow}
     class:isShiftPressed
@@ -666,6 +690,11 @@
         animation-duration: 600ms;
         animation-timing-function: ease-out;
         animation-fill-mode: forwards;
+    }
+
+    .stage_item.aboveSelected {
+        pointer-events: none !important;
+        opacity: 0.2 !important;
     }
 
     :global(.stage_item.isShiftPressed),
