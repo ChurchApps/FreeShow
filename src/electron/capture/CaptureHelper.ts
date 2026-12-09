@@ -146,12 +146,8 @@ export class CaptureHelper {
     }
 
     static getWindowScreen(window: BrowserWindow) {
-        return electron.screen.getDisplayMatching({
-            x: window.getBounds().x,
-            y: window.getBounds().y,
-            width: window.getBounds().width,
-            height: window.getBounds().height
-        })
+        if (window.isDestroyed()) return null
+        return electron.screen.getDisplayMatching(window.getBounds())
     }
 
     // fallback for an output nothing is capturing

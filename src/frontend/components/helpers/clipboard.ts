@@ -769,6 +769,7 @@ const deleteActions = {
         if (get(activePage) === "edit") refreshEditSlide.set(true)
     },
     group: (data: any) => {
+        if (!Array.isArray(data)) return
         history({ id: "SLIDES", oldData: { type: "delete_group", data: data.map(({ id }: any) => ({ id })) } })
     },
     action: (data: any) => {

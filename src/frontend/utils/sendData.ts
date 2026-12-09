@@ -130,11 +130,23 @@ export function timedout(id: Clients, msg: ClientMessage, run: () => void) {
     const timeID = id + (msg.id || "") + msg.channel
     if (!timeouts[timeID]) {
         timeouts[timeID] = true
-        const first: string = JSON.stringify(msg.data)
+        let first: string | undefined
+        try {
+            first = JSON.stringify(msg.data)
+        } catch {
+            first = undefined
+        }
         run()
         // TODO: msg does not change!!!
         setTimeout(() => {
-            if (JSON.stringify(msg.data) !== first) run()
+            let changed = false
+            try {
+                changed = JSON.stringify(msg.data) !== first
+            } catch {
+                changed = true
+            }
+
+            if (changed) run()
             delete timeouts[timeID]
         }, time)
     }
@@ -143,7 +155,13 @@ export function timedout(id: Clients, msg: ClientMessage, run: () => void) {
 // check previous
 const sent: any = { REMOTE: {}, STAGE: {} }
 function checkSent(id: Clients, msg: any): boolean {
-    const serialized = JSON.stringify(msg.data)
+    let serialized: string | undefined
+    try {
+        serialized = JSON.stringify(msg.data)
+    } catch {
+        return false
+    }
+
     if (sent[id][msg.channel] !== serialized) {
         sent[id][msg.channel] = serialized
         return false

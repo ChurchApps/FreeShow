@@ -10,6 +10,8 @@ import { createFolder, getExtension } from "../utils/files"
 // https://www.npmjs.com/package/yazl (compression)
 // https://www.npmjs.com/package/yauzl (decompression)
 
+const STRING_CONVERT_LIMIT = 50 * 1024 * 1024 // 50 MB
+
 export function compressToZip(entries: { name: string; content?: Buffer | string; filePath?: string }[], outputPath: string): Promise<void> {
     return new Promise((resolve, reject) => {
         const zipfile = new yazl.ZipFile()
@@ -181,6 +183,14 @@ function processEntry(entry: yauzl.Entry, zipfile: yauzl.ZipFile, data: { conten
     const extension = getExtension(name)
     // pass the sanitized name to callers that build a destination path, so "../" entries can't escape the target folder
     const outputPath = options?.getOutputPath?.(safeName)
+    // import as string unless asBuffer is true or it's a .pro file (or it's .json)
+    const stringType = extension !== "pro" && (!asBuffer || extension === "json")
+
+    if (!outputPath && stringType && entry.uncompressedSize > STRING_CONVERT_LIMIT) {
+        console.warn(`Skipped converting large file to string: ${name} (${entry.uncompressedSize} bytes)`)
+        zipfile.readEntry()
+        return
+    }
 
     zipfile.openReadStream(entry, (err, readStream) => {
         if (err || !readStream) {
@@ -199,7 +209,7 @@ function processEntry(entry: yauzl.Entry, zipfile: yauzl.ZipFile, data: { conten
         if (outputPath) {
             streamToDisk(readStream, outputPath, safeName, extension, data, zipfile)
         } else {
-            bufferInMemory(readStream, safeName, extension, asBuffer, data, zipfile)
+            bufferInMemory(readStream, safeName, extension, stringType, data, zipfile)
         }
     })
 }
@@ -238,17 +248,22 @@ function streamToDisk(readStream: NodeJS.ReadableStream, outputPath: string, nam
     })
 }
 
-const STRING_CONVERT_LIMIT = 50 * 1024 * 1024 // 50 MB
-function bufferInMemory(readStream: NodeJS.ReadableStream, name: string, extension: string, asBuffer: boolean, data: { content: Buffer | string; name: string; extension: string }[], zipfile: yauzl.ZipFile) {
+function bufferInMemory(readStream: NodeJS.ReadableStream, name: string, extension: string, stringType: boolean, data: { content: Buffer | string; name: string; extension: string }[], zipfile: yauzl.ZipFile) {
     const chunks: Buffer[] = []
 
     readStream.on("data", (chunk: Buffer) => chunks.push(chunk))
 
     readStream.on("end", () => {
-        let content: Buffer | string = Buffer.concat(chunks)
+        let content: Buffer | string
+        try {
+            content = Buffer.concat(chunks)
+        } catch (err) {
+            console.error("Failed to buffer zip entry:", name, err)
+            chunks.length = 0
+            zipfile.readEntry()
+            return
+        }
 
-        // import as string unless asBuffer is true, or it's a .pro file
-        const stringType = extension !== "pro" && (!asBuffer || extension === "json")
         if (stringType) {
             if (content.length > STRING_CONVERT_LIMIT) {
                 console.warn(`Skipped converting large file to string: ${name} (${content.length} bytes)`)

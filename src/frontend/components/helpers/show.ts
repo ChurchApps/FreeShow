@@ -491,7 +491,7 @@ export function getSlideHighlightIndexes(actionId: string, sel = get(selected)):
     }
 
     if (actionId === "delete_group" || sel.id === "group") {
-        const groupIds = sel.id === "group" ? (sel.data || []).map((a: any) => a.id).filter(Boolean) : selectedSlides.map(getParentId).filter((pid) => pid && !showSlides[pid]?.locked)
+        const groupIds = sel.id === "group" ? (Array.isArray(sel.data) ? sel.data : []).map((a: any) => a.id).filter(Boolean) : selectedSlides.map(getParentId).filter((pid) => pid && !showSlides[pid]?.locked)
         const targetGroupIds = new Set(groupIds)
         return targetGroupIds.size ? ref.map((_, i) => i).filter((i) => targetGroupIds.has(getParentId(ref[i]))) : []
     }

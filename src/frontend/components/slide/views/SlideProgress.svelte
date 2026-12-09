@@ -131,6 +131,8 @@
             const slide = slides[ref.id]
             if (!slide) return { name: "—", oneLetterName: "—", index: ref.layoutIndex, child: 0 }
 
+            if (slide.group && typeof slide.group !== "string") slide.group = ""
+
             if (entry.data?.disabled || slide.group?.startsWith("~")) {
                 return { name: "—", oneLetterName: "—", index: ref.layoutIndex, child: 0, hide: true }
             }

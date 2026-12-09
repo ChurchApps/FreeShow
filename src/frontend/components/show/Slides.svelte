@@ -57,6 +57,7 @@
             Object.entries(currentShow.layouts || {}).forEach(([layoutId, layout]) => {
                 if (Array.isArray(layout.slides)) {
                     layout.slides.forEach((slide, i) => {
+                        if (!slide) return
                         let backgroundId = slide.background
                         if (backgroundId && !currentShow.media[backgroundId]) {
                             if (a[showId].layouts?.[layoutId]?.slides?.[i]) {
