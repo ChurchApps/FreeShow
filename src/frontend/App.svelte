@@ -2,6 +2,7 @@
     import MainLayout from "./MainLayout.svelte"
     import MainOutput from "./MainOutput.svelte"
     import MediaSource from "./components/output/layers/MediaSource.svelte"
+    import { hidKeyFilter } from "./components/actions/hidKeys"
     import ContextMenu from "./components/context/ContextMenu.svelte"
     import Pdf from "./components/export/Pdf.svelte"
     import Guide from "./components/guide/Guide.svelte"
@@ -65,7 +66,7 @@
     }
 </script>
 
-<svelte:window on:keydown={keydown} on:mousedown={focusArea} on:click={mainClick} on:error={logerror} on:unhandledrejection={logerror} />
+<svelte:window on:keydown|capture={hidKeyFilter} on:keyup|capture={hidKeyFilter} on:keydown={keydown} on:mousedown={focusArea} on:click={mainClick} on:error={logerror} on:unhandledrejection={logerror} />
 
 {#if $currentWindow === "pdf"}
     <Pdf />

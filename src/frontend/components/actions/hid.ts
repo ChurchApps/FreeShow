@@ -4,15 +4,14 @@ import type { Action } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
 import { actions } from "../../stores"
 import { runAction } from "./actions"
+import { hidKeysPressed, setHidKeyActions } from "./hidKeys"
 
 const activePaths = new Set<string>()
 
 export function hidInListen() {
-    const required = new Set(
-        Object.values(get(actions))
-            .filter((a) => a.customActivation === "hid_input" && a.enabled !== false && a.hid?.device && a.hid?.data?.length)
-            .map((a) => a.hid!.device!)
-    )
+    const hidActions = Object.values(get(actions)).filter((a) => a.customActivation === "hid_input" && a.enabled !== false && a.hid?.device && a.hid?.data?.length)
+    const required = new Set(hidActions.map((a) => a.hid!.device!))
+    setHidKeyActions(hidActions.map((a) => a.hid!.data!))
 
     // Close unused devices
     activePaths.forEach((path) => {
@@ -36,6 +35,7 @@ export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
     const data: number[] = Array.isArray(msg) ? msg : (msg as any)?.data || []
     if (!data.length) return
 
+    let triggered = false
     Object.entries(get(actions)).forEach(([actionId, action]: [string, Action]) => {
         if (action.customActivation !== "hid_input" || action.enabled === false) return
         if (!action.hid?.device || !action.hid?.data?.length) return
@@ -44,6 +44,10 @@ export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
         const matches = action.hid.data.length === data.length && action.hid.data.every((v, i) => v === data[i])
         if (!matches) return
 
+        triggered = true
         runAction({ ...action, id: actionId }, { source: "hid" })
     })
+
+    // don't also run the default shortcut for the same key press when FreeShow is focused
+    if (triggered) hidKeysPressed(data)
 }
