@@ -30,7 +30,8 @@ import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
-import type { API_add_to_project, API_create_project, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
+import type { API_add_to_project, API_create_project, API_create_show, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
+import { convertText } from "../../converters/txt"
 
 export function selectShowById(id: string) {
     if (typeof id !== "string" || !id) return
@@ -1230,12 +1231,29 @@ export function addToProject(data: API_add_to_project) {
 
 // CREATE
 
+export function createShow(data: API_create_show) {
+    const overwrite = data.overwrite || false
+    delete data.overwrite
+
+    // get id of show with the exact same name, if it exists
+    let id = ""
+    if (overwrite && data.name) {
+        id = Object.entries(get(shows)).find(([, show]) => show.name === data.name)?.[0] || ""
+    }
+
+    convertText({ noFormatting: true, open: false, id, ...data })
+}
+
 export function createProject(data: API_create_project) {
     const parentFolder = get(folders)[get(projects)[get(activeProject) || ""]?.parent] ? get(projects)[get(activeProject) || ""]?.parent || "/" : "/"
     history({ id: "UPDATE", save: false, newData: { replace: { parent: parentFolder, name: data.name } }, oldData: { id: data.id }, location: { page: "show", id: "project" } })
 }
 
 // DELETE
+
+export function deleteShow(id: string) {
+    history({ id: "SHOWS", save: false, oldData: { data: [{ id }] }, location: { page: "drawer" } })
+}
 
 export function deleteProject(id: string) {
     history({ id: "UPDATE", save: false, newData: { id }, location: { page: "show", id: "project" } })

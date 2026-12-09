@@ -5,7 +5,6 @@ import { AudioMicrophone } from "../../audio/audioMicrophone"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { AudioPlaylist } from "../../audio/audioPlaylist"
 import { markItemsAsPlayed } from "../../converters/project"
-import { convertText } from "../../converters/txt"
 import { sendMain } from "../../IPC/main"
 import { slideTimelineSpeedMultiplier } from "../../stores"
 import { transposeText } from "../../utils/chordTranspose"
@@ -38,7 +37,9 @@ import {
     changeShowLayout,
     changeVariable,
     createProject,
+    createShow,
     deleteProject,
+    deleteShow,
     disableSlide,
     editTimer,
     getClearedState,
@@ -200,7 +201,7 @@ export type API_add_to_project = { projectId: string; id: string; data?: any }
 
 // CREATE
 
-export type API_create_show = { text: string; name?: string; category?: string }
+export type API_create_show = { text: string; name?: string; category?: string; overwrite?: boolean }
 export type API_create_project = { name: string; id?: string }
 
 // EDIT
@@ -392,10 +393,11 @@ export const API_ACTIONS = {
     add_to_project: (data: API_add_to_project) => addToProject(data),
 
     // CREATE
-    create_show: (data: API_create_show) => convertText({ noFormatting: true, open: false, ...data }),
+    create_show: (data: API_create_show) => createShow(data),
     create_project: (data: API_create_project) => createProject(data),
 
     // DELETE
+    delete_show: (data: API_id) => deleteShow(data.id),
     delete_project: (data: API_id) => deleteProject(data.id),
     remove_project_item: (data: API_id_index) => removeProjectItem(data),
 
