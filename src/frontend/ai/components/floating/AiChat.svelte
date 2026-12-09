@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { onMount } from "svelte"
     import { getEditItems } from "../../../components/edit/scripts/itemHelpers"
     import Icon from "../../../components/helpers/Icon.svelte"
     import { getLayoutRef } from "../../../components/helpers/show"
     import T from "../../../components/helpers/T.svelte"
     import MaterialButton from "../../../components/inputs/MaterialButton.svelte"
+    import ChatView from "../../../components/chat/ChatView.svelte"
     import Center from "../../../components/system/Center.svelte"
     import { activeEdit, activeShow, ai, popupData } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -34,39 +34,26 @@
         return "default"
     }
 
-    let chatInput = ""
     let isSending = false
+    let chatView: ChatView | undefined
 
-    $: chatMessages = $chatSessions[activeSessionKey] || []
+    $: rawMessages = $chatSessions[activeSessionKey] || []
+    $: sharedMessages = rawMessages.map((msg) => ({
+        id: msg.id,
+        text: msg.content,
+        isOutgoing: msg.role === "user",
+        raw: msg
+    }))
 
-    onMount(() => {
-        scrollToBottomChat()
-
-        // auto focus input
-        setTimeout(() => {
-            const chatInputElement = document.querySelector(".chat-input") as HTMLInputElement
-            if (chatInputElement) chatInputElement.focus()
-        }, 50)
-    })
-
-    function scrollToBottomChat() {
-        const messagesContainer = document.querySelector(".chat-messages")
-        if (messagesContainer) {
-            messagesContainer.scrollTop = messagesContainer.scrollHeight
-        }
-    }
-
-    async function sendChatMessage() {
-        const inputPrompt = chatInput.trim()
+    async function sendChatMessage(e: CustomEvent<string>) {
+        const inputPrompt = e.detail.trim()
         if (!inputPrompt || isSending) return
 
         const llm = getLLMManager()
-        chatInput = ""
-
         if (!llm) return
 
         isSending = true
-        setTimeout(scrollToBottomChat)
+        chatView?.scrollToBottom()
 
         try {
             const currentItems = getEditItems()
@@ -75,25 +62,14 @@
             if (res?.action && res.action.type === "APPLY_TO_SLIDE") {
                 ChatAction.handle(res.action)
             }
-            setTimeout(scrollToBottomChat)
+            chatView?.scrollToBottom()
         } catch (err) {
             console.error("Failed to send message:", err)
         } finally {
             isSending = false
-            setTimeout(scrollToBottomChat)
+            chatView?.scrollToBottom()
         }
     }
-
-    function handleChatKeyDown(e: KeyboardEvent) {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault()
-            sendChatMessage()
-        }
-    }
-
-    // function clearChat() {
-    //     clearChatHistory(activeSessionKey)
-    // }
 
     function getActionIcon(actionType: string): string {
         switch (actionType) {
@@ -110,48 +86,37 @@
 </script>
 
 <div class="chat-container">
-    <!-- {#if chatMessages.length > 0}
-        <MaterialButton class="popup-reset" icon="delete" title="Clear" on:click={clearChat} white />
-    {/if} -->
-
     {#if $ai?.llm?.provider && $ai?.llm?.provider !== "none"}
-        <div class="chat-messages">
-            {#if chatMessages.length === 0}
-                <Center faded>
-                    <div class="empty-state">
-                        <Icon id="ai" size={2.2} gradient />
-                        <p class="placeholder"><T id="chat.ask" /></p>
-                    </div>
-                </Center>
-            {:else}
-                {#each chatMessages as msg (msg.id)}
-                    <div class="chat-message {msg.role}">
-                        <p>{msg.content}</p>
+        <ChatView bind:this={chatView} messages={sharedMessages} disabled={isSending} autoFocus on:send={sendChatMessage}>
+            <Center slot="empty" faded>
+                <div class="empty-state">
+                    <Icon id="ai" size={2.2} gradient />
+                    <p class="placeholder"><T id="chat.ask" /></p>
+                </div>
+            </Center>
 
-                        {#if msg.action}
-                            <MaterialButton title="Execute Action" style="margin-top: 10px;padding: 0;border-radius: 50px;" on:click={() => ChatAction.handle(msg.action)}>
-                                <AiRing opacity={0.85}>
-                                    <div style="display: flex;align-items: center;justify-content: space-between;gap: 8px;padding: 8px 14px;">
-                                        <Icon id={getActionIcon(msg.action.type)} size={1.1} white />
+            <svelte:fragment slot="message-extra" let:msg>
+                {#if msg.raw?.action}
+                    <MaterialButton title="Execute Action" style="margin-top: 10px;padding: 0;border-radius: 50px;" on:click={() => ChatAction.handle(msg.raw.action)}>
+                        <AiRing opacity={0.85}>
+                            <div style="display: flex;align-items: center;justify-content: space-between;gap: 8px;padding: 8px 14px;">
+                                <Icon id={getActionIcon(msg.raw.action.type)} size={1.1} white />
 
-                                        <span>{translateText(chatActionLabels[msg.action.type] || "timer.create")}{msg.action.data?.name ? `: ${msg.action.data.name}` : ""}</span>
-                                    </div>
-                                </AiRing>
-                            </MaterialButton>
-                        {/if}
-                    </div>
-                {/each}
+                                <span>{translateText(chatActionLabels[msg.raw.action.type] || "timer.create")}{msg.raw.action.data?.name ? `: ${msg.raw.action.data.name}` : ""}</span>
+                            </div>
+                        </AiRing>
+                    </MaterialButton>
+                {/if}
+            </svelte:fragment>
+
+            <svelte:fragment slot="footer-messages">
                 {#if isSending}
-                    <div class="chat-message assistant placeholder">
+                    <div class="processing-bubble">
                         <p><T id="ai.processing" /></p>
                     </div>
                 {/if}
-            {/if}
-        </div>
-        <div class="chat-input-row">
-            <input type="text" class="chat-input" placeholder={translateText("chat.type_message")} bind:value={chatInput} on:keydown={handleChatKeyDown} />
-            <MaterialButton icon="send" title="chat.send" on:click={sendChatMessage} disabled={!chatInput.trim() || isSending} />
-        </div>
+            </svelte:fragment>
+        </ChatView>
     {:else}
         <Center faded>
             <p class="placeholder">No LLM provider configured in Settings > Smart</p>
@@ -183,69 +148,20 @@
         overflow: hidden;
     }
 
-    .chat-messages {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        flex: 1;
-        padding: 12px;
-        overflow-y: auto;
-    }
-
-    .chat-message {
+    .processing-bubble {
+        align-self: flex-start;
         max-width: 85%;
         padding: 10px 14px;
         border-radius: 12px;
-        font-size: 0.92rem;
-        line-height: 1.45;
-    }
-
-    .chat-message p {
-        margin: 0;
-        white-space: pre-wrap;
-        word-break: break-word;
-
-        user-select: text;
-    }
-
-    .chat-message.user {
-        align-self: flex-end;
-        background-color: var(--secondary-opacity);
-        border: 1px solid var(--secondary);
-        color: #f1f5f9;
-        border-bottom-right-radius: 4px;
-    }
-
-    .chat-message.assistant,
-    .chat-message.ai {
-        align-self: flex-start;
+        border-bottom-left-radius: 4px;
         background-color: rgba(255, 255, 255, 0.08);
         border: 1px solid rgba(255, 255, 255, 0.12);
         color: #e2e8f0;
-        border-bottom-left-radius: 4px;
-    }
-
-    .chat-input-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 12px;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        background-color: rgba(0, 0, 0, 0.15);
-    }
-
-    .chat-input {
-        flex: 1;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 6px;
-        padding: 8px 12px;
-        color: #fff;
+        font-style: italic;
         font-size: 0.92rem;
-        outline: none;
     }
 
-    .chat-input:focus {
-        border-color: var(--secondary);
+    .processing-bubble p {
+        margin: 0;
     }
 </style>

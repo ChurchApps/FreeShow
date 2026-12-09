@@ -719,6 +719,16 @@ export const itemBoxes: Box2 = {
             }
         }
     },
+    chat: {
+        icon: "message",
+        sections: {
+            default: {
+                inputs: splitIntoRows([
+                    { id: "chat.name", type: "text", value: "Stage", values: { label: "inputs.name" } }
+                ])
+            }
+        }
+    },
     icon: {
         icon: "star",
         sections: {

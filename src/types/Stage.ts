@@ -74,4 +74,5 @@ export interface StageItem {
     timer?: any // timer options
     clock?: any // clock options
     currentOutput?: { source?: string; showLabel?: boolean }
+    chat?: { name?: string }
 }

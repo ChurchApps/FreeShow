@@ -4,6 +4,7 @@ import OSC from "osc-js"
 import "./oscPatch"
 import { Server, type Socket } from "socket.io"
 import { uid } from "uid"
+import type { ChatMessage, ChatResponse } from "../../types/Chat"
 import { ToMain } from "../../types/IPC/ToMain"
 import { requestToMain, sendToMain } from "../IPC/main"
 import { waitUntilValueIsDefined } from "./helpers"
@@ -89,7 +90,7 @@ function connected(socket: Socket) {
         if (parsedData.isVariable) {
             returnData = { isVariable: true, values: (await requestToMain(ToMain.GET_DYNAMIC_VALUES, parsedData.keys || [])) || {} }
         } else {
-            returnData = await receivedData(parsedData, log)
+            returnData = await receivedData(parsedData, log, socket.id)
         }
         if (!returnData) return
 
@@ -253,9 +254,11 @@ function convertToType(value: string) {
 
 // DATA
 
-async function receivedData(data: any = {}, log: (...msg: any[]) => void): Promise<any> {
+async function receivedData(data: any = {}, log: (...msg: any[]) => void, socketId?: string): Promise<any> {
     if (!data?.action) return log("Received message from client, but missing 'action' key.", true)
     log(`Received action ${String(data.action)}`)
+
+    if (data.action === "send_chat_message") return handleChatMessage(data, socketId)
 
     const get = data.action.startsWith("get_")
     if (get) data.returnId = uid(5)
@@ -277,6 +280,67 @@ export function apiReturnData(data: any) {
 
     delete data.returnId
     returnDataObj[id] = data
+}
+
+// CHAT
+
+const pendingChatResponses: { [messageId: string]: any } = {}
+const waitingChatResponses = new Set<string>()
+async function handleChatMessage(data: any, socketId?: string) {
+    const messageId = data.id || uid(8)
+    data.id = messageId
+    if (socketId) data.socketId = socketId
+
+    const shouldWait = !socketId && !data.callbackUrl && Array.isArray(data.options) && data.options.length > 0
+    if (shouldWait) waitingChatResponses.add(messageId)
+    sendToMain(ToMain.API_TRIGGER2, data)
+
+    if (!shouldWait) return { id: messageId, status: "received" }
+
+    const response = await waitUntilValueIsDefined(() => pendingChatResponses[messageId], 100, 60000)
+    waitingChatResponses.delete(messageId)
+    delete pendingChatResponses[messageId]
+    return response || { messageId, status: "timeout" }
+}
+
+export async function emitChatResponse(payload: ChatResponse) {
+    if (!payload?.messageId) return
+
+    const { callbackUrl, socketId: _socketId, ...responseData } = payload
+
+    if (waitingChatResponses.has(payload.messageId)) {
+        pendingChatResponses[payload.messageId] = responseData
+    }
+
+    if (ioServer) {
+        try {
+            ioServer.emit("chat_response", responseData)
+        } catch (err) {
+            console.error("WebSocket: Error emitting chat_response:", err)
+        }
+    }
+
+    if (callbackUrl && /^https?:\/\//i.test(callbackUrl)) {
+        try {
+            await fetch(callbackUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(responseData)
+            })
+        } catch (err) {
+            console.error(`REST: Error sending chat response to ${callbackUrl}:`, err)
+        }
+    }
+}
+
+export function emitChatMessage(message: Pick<ChatMessage, "id" | "sender" | "direction" | "text" | "timestamp" | "metadata">) {
+    if (!ioServer) return
+
+    try {
+        ioServer.emit("chat_message", message)
+    } catch (err) {
+        console.error("WebSocket: Error emitting chat_message:", err)
+    }
 }
 
 // CLOSE

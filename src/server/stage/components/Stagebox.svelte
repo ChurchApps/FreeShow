@@ -9,6 +9,7 @@
     import { getDynamicValue, replaceDynamicValues } from "../helpers/show"
     import { getItemText } from "../helpers/textStyle"
     import Clock from "../items/Clock.svelte"
+    import Chat from "../items/Chat.svelte"
     import MetronomeVisualizer from "../items/MetronomeVisualizer.svelte"
     import SlideNotes from "../items/SlideNotes.svelte"
     import SlideProgress from "../items/SlideProgress.svelte"
@@ -225,6 +226,8 @@
                 <Timer {item} id={item.timer?.id || item.timerId || firstTimerId || ""} {today} style="font-size: {autoSize}px;" />
             {:else if item.type === "metronome" || id.includes("metronome")}
                 <MetronomeVisualizer isItem />
+            {:else if item.type === "chat"}
+                <Chat name={item.chat?.name || "Stage"} />
             {:else if item.type === "media"}
                 <MediaOutput path={item.src?.includes("NowPlayingCover") ? item.src : $media[item.src] || item.src} />
             {:else if item.type === "camera"}

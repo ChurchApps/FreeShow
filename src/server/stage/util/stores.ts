@@ -1,4 +1,5 @@
 import { get, Writable, writable } from "svelte/store"
+import type { ChatMessage } from "../../../types/Chat"
 import type { Output } from "../../../types/Output"
 import type { Dictionary } from "../../../types/Settings"
 import type { Overlays, Shows, TrimmedShow } from "../../../types/Show"
@@ -51,6 +52,7 @@ export let timeFormat: Writable<"12" | "24"> = writable("24")
 export let progressData: Writable<any> = writable({})
 export let metronome: Writable<any> = writable({})
 export let metronomeTimer: Writable<{ beat: number; timeToNext: number }> = writable({ beat: 0, timeToNext: 0 })
+export let chatMessages: Writable<ChatMessage[]> = writable([])
 
 /////
 

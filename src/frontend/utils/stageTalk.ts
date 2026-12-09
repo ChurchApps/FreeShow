@@ -11,6 +11,7 @@ import { _show } from "../components/helpers/shows"
 import { getCustomStageLabel } from "../components/stage/stage"
 import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
+import { chatMessages, receiveChatMessage } from "../components/chat/chat"
 import { translateText } from "./language"
 import { send } from "./request"
 import { arrayToObject, filterObjectArray, sendData, setConnectedState } from "./sendData"
@@ -105,6 +106,7 @@ export const receiveSTAGE = {
         window.api.send(STAGE, { id: connectionId, channel: "VARIABLES", data: get(variables) })
         window.api.send(STAGE, { id: connectionId, channel: "METRONOME", data: get(metronome) })
         window.api.send(STAGE, { id: connectionId, channel: "METRONOME_TIMER", data: get(metronomeTimer) })
+        window.api.send(STAGE, { id: connectionId, channel: "CHAT", data: get(chatMessages) })
         send(STAGE, ["DATA"], { timeFormat: get(timeFormat) })
 
         // send media items
@@ -113,6 +115,11 @@ export const receiveSTAGE = {
         })
 
         return layout
+    },
+
+    CHAT_SEND: (data: { text?: string; sender?: string; options?: any[] }) => {
+        if (!data?.text) return
+        receiveChatMessage({ ...data, sender: data.sender || "Stage" })
     },
 
     OUT: (data: any, connectionId: string = "") => {

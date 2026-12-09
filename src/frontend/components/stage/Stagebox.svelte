@@ -478,6 +478,11 @@
                     {:else}
                         <Textbox item={stageItemToItem(item)} stageItem={item} ref={{ type: "stage", id }} fontSize={hasLineFontSize ? 0 : fontSize} stageAutoSize={isAutoSized} isStage />
                     {/if}
+                {:else if item.type === "chat"}
+                    <div style="display: flex;align-items: center;justify-content: center;gap: 8px;width: 100%;height: 100%;opacity: 0.7;font-size: 40px;text-shadow: none;">
+                        <Icon id="message" size={2.2} white />
+                        <span>StageShow {translateText("chat.chat")}</span>
+                    </div>
                 {:else if item.type}
                     {#if newItem}
                         <SlideItems item={stageItemToItem(newItem)} ref={{ type: "stage", id }} fontSize={autoSize} {preview} outputId={stageOutputId} isStage />

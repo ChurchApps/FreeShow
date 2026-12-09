@@ -1,4 +1,7 @@
 export const DEFAULT_DICTIONARY = {
+    inputs: {
+        name: "Name"
+    },
     empty: {
         shows: "No shows"
     },
@@ -17,5 +20,10 @@ export const DEFAULT_DICTIONARY = {
     },
     remote: {
         loading: "Loading..."
+    },
+    chat: {
+        chat: "Chat",
+        type_message: "Type a message...",
+        send: "Send"
     }
 }

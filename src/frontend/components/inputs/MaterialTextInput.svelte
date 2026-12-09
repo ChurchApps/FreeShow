@@ -188,6 +188,9 @@
     .input:not(:focus)::placeholder {
         opacity: 0;
     }
+    .textfield.noLabel .input:not(:focus)::placeholder {
+        opacity: 0.3;
+    }
 
     .input:disabled {
         color: var(--text);
