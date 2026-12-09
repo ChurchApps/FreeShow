@@ -141,7 +141,7 @@
 
         // unsplash requires the download to be triggered when using their images
         if (credits && credits.type === "unsplash" && credits.trigger_download) {
-            fetch(credits.trigger_download + "?client_id=" + getKey("unsplash"), { method: "GET" }).catch((err) => console.error("Could not trigger download:", err))
+            fetch(credits.trigger_download + "?client_id=" + getKey("unsplash"), { method: "GET", signal: AbortSignal.timeout(10_000) }).catch((err) => console.error("Could not trigger download:", err))
             customMessageCredits.set(`Photo by ${credits.artist} on Unsplash`)
         } else {
             customMessageCredits.set("")

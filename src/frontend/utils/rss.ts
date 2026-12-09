@@ -30,7 +30,7 @@ export function getRSS(url: string, updateTime: number | string | undefined): RS
         return cachedData[queryKey].data
     }
 
-    fetch(url)
+    fetch(url, { signal: AbortSignal.timeout(15_000) })
         .then((response) => {
             if (!response.ok) {
                 console.error(`HTTP error: ${response.status}`)

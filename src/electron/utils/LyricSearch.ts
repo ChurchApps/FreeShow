@@ -27,7 +27,7 @@ export class LyricSearch {
     private static geniusUrls = new Map<string, string>()
 
     private static fetchGenius = async (url: string) => {
-        const res = await net.fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" } })
+        const res = await net.fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }, signal: AbortSignal.timeout(15_000) })
         return res.text()
     }
 
@@ -225,7 +225,7 @@ export class LyricSearch {
     }
 
     private static ugFetch = async (url: string) => {
-        const response = await net.fetch(url, { headers: LyricSearch.ugHeaders })
+        const response = await net.fetch(url, { headers: LyricSearch.ugHeaders, signal: AbortSignal.timeout(15_000) })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.text()
     }

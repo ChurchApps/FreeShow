@@ -114,7 +114,7 @@ export async function getWeather(data: Weather): Promise<TmetAPI | null> {
     const query = metAPI + queryArray.join("&")
 
     return new Promise((resolve: (value: TmetAPI | null) => void) => {
-        fetch(query)
+        fetch(query, { signal: AbortSignal.timeout(15_000) })
             .then((response) => {
                 if (!response.ok) {
                     console.error(`HTTP error: ${response.status}`)

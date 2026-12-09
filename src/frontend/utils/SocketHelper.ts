@@ -146,7 +146,8 @@ export class SocketHelper {
         const requestOptions = {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data)
+            body: JSON.stringify(data),
+            signal: AbortSignal.timeout(15_000)
         }
 
         try {

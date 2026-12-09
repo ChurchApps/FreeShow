@@ -90,13 +90,13 @@ export async function getYouTubeData(id: string): Promise<{ name: string; durati
         let duration = 0
         let isLive = false
 
-        const response = await fetch(`https://www.youtube.com/oembed?url=http://www.youtube.com/watch?v=${id}&format=json`)
+        const response = await fetch(`https://www.youtube.com/oembed?url=http://www.youtube.com/watch?v=${id}&format=json`, { signal: AbortSignal.timeout(15_000) })
         if (response.ok) {
             const data = await response.json()
             name = data.title || ""
         }
 
-        const watchResponse = await fetch(`https://www.youtube.com/watch?v=${id}`)
+        const watchResponse = await fetch(`https://www.youtube.com/watch?v=${id}`, { signal: AbortSignal.timeout(15_000) })
         if (watchResponse.ok) {
             const html = await watchResponse.text()
             const match = html.match(/"lengthSeconds":"(\d+)"/)
@@ -129,7 +129,7 @@ export async function getVimeoData(id: string): Promise<{ name: string; duration
 
     try {
         const vimeoUrl = `https://vimeo.com/${id}`
-        const response = await fetch(`https://vimeo.com/api/oembed.json?url=${vimeoUrl}`)
+        const response = await fetch(`https://vimeo.com/api/oembed.json?url=${vimeoUrl}`, { signal: AbortSignal.timeout(15_000) })
         if (!response.ok) throw new Error("Failed to fetch video data")
         const data = await response.json()
         return {

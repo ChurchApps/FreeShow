@@ -185,7 +185,7 @@ export async function fetchAndImportIcs(url: string, existingId?: string): Promi
 
     let response: Response
     try {
-        response = await fetch(normalized)
+        response = await fetch(normalized, { signal: AbortSignal.timeout(30_000) })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
     } catch (err: any) {
         return err?.message || err || "Failed to fetch calendar"
