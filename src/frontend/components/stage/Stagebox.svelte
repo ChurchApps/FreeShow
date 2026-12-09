@@ -570,6 +570,7 @@
 
     .stage_item.outline {
         outline: 5px solid rgb(255 255 255 / 0.2);
+        isolation: isolate;
     }
     .stage_item.isShiftPressed,
     .stage_item.isShiftPressed :global(*:not(.line)) {
