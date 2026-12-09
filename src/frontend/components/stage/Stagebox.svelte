@@ -572,7 +572,6 @@
     .stage_item.selected {
         outline: 5px solid var(--secondary);
         overflow: visible;
-        z-index: 4;
     }
     .stage_item.selected :global(.item),
     .stage_item.selected :global(.item .align) {
@@ -693,8 +692,11 @@
     }
 
     .stage_item.aboveSelected {
-        pointer-events: none !important;
         opacity: 0.2 !important;
+    }
+    .stage_item.aboveSelected,
+    .stage_item.aboveSelected :global(*) {
+        pointer-events: none !important;
     }
 
     :global(.stage_item.isShiftPressed),
