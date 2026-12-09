@@ -1,5 +1,7 @@
 import { type ChildProcess, exec, fork } from "child_process"
+import fs from "fs"
 import os from "os"
+import path from "path"
 import type { SpotifyState } from "../../types/Main"
 
 // ----- BRIDGE LOGIC (Windows only) -----
@@ -37,13 +39,7 @@ if (process.env.SPOTIFY_BRIDGE === "true") {
                     }
                     process.send?.({ type: "ready" })
                 } catch (e: any) {
-                    let error = e.message
-
-                    if (e.message?.includes("Failed to load shared library")) {
-                        error += "\n\nYou are likely missing the Visual C++ Redistributable. You can download and install it from here: https://aka.ms/vs/17/release/vc_redist.x64.exe"
-                    }
-
-                    process.send?.({ type: "error", error: `Failed to init Spotify Controller: ${error}` })
+                    process.send?.({ type: "error", error: `Failed to init Spotify Controller: ${e.message}` })
                 }
             } else if (msg.type === "getState") {
                 enqueueNativeCall(() => {
@@ -135,8 +131,35 @@ function resetPollFailure() {
     hasLoggedCrash = false
 }
 
-export function initSpotify() {
+function isMsvcp140Compatible(): string | null {
+    const dllPath = [path.join(path.dirname(process.execPath), "msvcp140.dll"), path.join(process.env.SystemRoot || "C:\\Windows", "System32", "msvcp140.dll")].find((p) => fs.existsSync(p))
+    if (!dllPath) return "Missing Visual C++ Redistributable (msvcp140.dll not found)."
+
+    try {
+        const buf = fs.readFileSync(dllPath)
+        const sig = Buffer.from([0xbd, 0x04, 0xef, 0xfe]) // VS_FIXEDFILEINFO (0xFEEF04BD)
+        for (let i = buf.indexOf(sig); i !== -1 && i + 16 <= buf.length; i = buf.indexOf(sig, i + 4)) {
+            if (buf.readUInt32LE(i + 4) !== 0x00010000) continue
+            const ms = buf.readUInt32LE(i + 8)
+            const major = ms >>> 16
+            const minor = ms & 0xffff
+            // libspotifyctl.dll requires MSVC 14.40+ (constexpr std::mutex); older msvcp140.dll crashes in mtx_do_lock
+            if (major < 14 || (major === 14 && minor < 40)) return `Incompatible Visual C++ Redistributable (msvcp140.dll v${major}.${minor}, requires >= 14.40).`
+            return null
+        }
+    } catch {}
+    return null
+}
+
+export function winInitSpotify() {
     if (initialized || !isWin || isDisabled || shouldSkipPoll()) return
+
+    const runtimeError = isMsvcp140Compatible()
+    if (runtimeError) {
+        isDisabled = true
+        console.warn(`[Spotify] Spotify controller disabled: ${runtimeError} You can download and install it from here: https://aka.ms/vs/17/release/vc_redist.x64.exe`)
+        return
+    }
 
     initialized = true
     try {
@@ -218,7 +241,7 @@ export async function getSpotifyState(): Promise<SpotifyState | null> {
         if (isMac) {
             if (shouldSkipPoll()) return null
 
-            return new Promise((res) =>
+            return await new Promise((res) =>
                 exec(`osascript -e '${macScript().replace(/'/g, "'\\''")}'`, (e, out) => {
                     if (e || out?.includes("NOT_RUNNING")) {
                         recordPollFailure()
@@ -233,9 +256,9 @@ export async function getSpotifyState(): Promise<SpotifyState | null> {
             )
         }
         if (isWin) {
-            if (!initialized) initSpotify()
+            if (!initialized) winInitSpotify()
             if (!bridge?.connected) return null
-            return new Promise((res) => {
+            return await new Promise((res) => {
                 pending?.(null)
                 pending = res
                 bridge?.send({ type: "getState" })
@@ -245,7 +268,7 @@ export async function getSpotifyState(): Promise<SpotifyState | null> {
         if (isLinux) {
             if (shouldSkipPoll()) return null
 
-            return new Promise((res) => {
+            return await new Promise((res) => {
                 const dbus = "dbus-send --print-reply --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.freedesktop.DBus.Properties.Get string:'org.mpris.MediaPlayer2.Player'"
                 exec(`${dbus} string:'Metadata' && ${dbus} string:'PlaybackStatus' && ${dbus} string:'Position' && ${dbus} string:'Volume'`, (e, out) => {
                     if (e) {
@@ -269,6 +292,7 @@ export async function getSpotifyState(): Promise<SpotifyState | null> {
             })
         }
     } catch (e) {
+        recordPollFailure()
         console.error("[Spotify] State error:", e)
     }
     return null
@@ -281,7 +305,7 @@ export async function executeSpotifyCommand(cmd: string, val?: number): Promise<
             if (scripts[cmd]) exec(`osascript -e '${macScript(scripts[cmd]).replace(/'/g, "'\\''")}'`, (e) => e && console.error("[Spotify] Mac command error:", e))
         } else if (isWin && bridge?.connected) bridge.send({ type: "command", command: cmd, value: val })
         else if (isWin) {
-            initSpotify()
+            winInitSpotify()
             setTimeout(() => bridge?.send({ type: "command", command: cmd, value: val }), 500)
         } else if (isLinux) {
             const dest = "--dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2"
