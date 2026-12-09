@@ -28,18 +28,6 @@ function copyServerFiles(id) {
         { src: resolve(root, "src/server/sw.js"), dest: resolve(dest, "sw.js") }
     ]
 
-    if (id === "stage") {
-        files.push(
-            { src: resolve(root, `src/server/${id}/html/navigation.js`), dest: resolve(dest, "html/navigation.js") },
-            { src: resolve(root, `src/server/${id}/html/show.css`), dest: resolve(dest, "html/show.css") }
-        )
-
-        const htmlDest = resolve(dest, "html")
-        if (!existsSync(htmlDest)) {
-            mkdirSync(htmlDest, { recursive: true })
-        }
-    }
-
     files.forEach(({ src, dest: targetDest }) => {
         try {
             copyFileSync(src, targetDest)

@@ -175,9 +175,6 @@ function webFiles(id) {
         { src: `src/server/sw.js`, dest },
     ]
 
-    if (id === "stage") {
-        files.push({ src: `src/server/${id}/html/navigation.js`, dest: `${dest}/html` }, { src: `src/server/${id}/html/show.css`, dest: `${dest}/html` })
-    }
     return files
 }
 
