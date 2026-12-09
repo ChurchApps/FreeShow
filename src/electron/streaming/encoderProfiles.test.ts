@@ -177,6 +177,8 @@ describe("buildTestEncodeCommand", () => {
 
 describe("explicit RTMP rate control", () => {
     it.each([
+        ["x264", "-x264-params", "nal-hrd=cbr"],
+        ["videotoolbox", "-constant_bit_rate", "1"],
         ["nvenc", "-rc", "cbr"],
         ["amf", "-rc", "cbr"],
         ["vaapi", "-rc_mode", "CBR"]
@@ -184,6 +186,17 @@ describe("explicit RTMP rate control", () => {
         const args = buildEncoderCommand({ ...baseOptions, encoderId, rateControl: "cbr" })
         expect(arg(args, flag)).toBe(value)
         expect(arg(args, "-maxrate")).toBe("4000k")
+    })
+
+    it.each([
+        ["x264", "-x264-params"],
+        ["videotoolbox", "-constant_bit_rate"]
+    ] as const)("omits CBR-only flags on %s in VBR mode", (encoderId, flag) => {
+        const args = buildEncoderCommand({ ...baseOptions, encoderId, rateControl: "vbr" })
+        expect(args).not.toContain(flag)
+        expect(arg(args, "-b:v")).toBe("4000k")
+        expect(arg(args, "-maxrate")).toBe("6000k")
+        expect(arg(args, "-bufsize")).toBe("6000k")
     })
 
     it.each([
