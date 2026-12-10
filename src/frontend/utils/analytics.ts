@@ -26,8 +26,9 @@ function trackEvent(eventName: string, params?: Record<string, any>) {
     fetch(`https://www.google-analytics.com/mp/collect?api_secret=${API_SECRET}&measurement_id=${MEASUREMENT_ID}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-    })
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000)
+    }).catch(() => {})
 }
 
 export function startTracking() {

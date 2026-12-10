@@ -1,6 +1,6 @@
 {
     "name": "freeshow",
-    "version": "1.6.8-beta.8",
+    "version": "1.6.8",
     "private": true,
     "main": "build/electron/index.js",
     "description": "Show song lyrics and more for free!",
@@ -82,6 +82,7 @@
         "@types/yazl": "^3.3.0",
         "@typescript-eslint/eslint-plugin": "^5.62.0",
         "@typescript-eslint/parser": "^5.62.0",
+        "@vdoninja/sdk": "^1.6.2",
         "@vimeo/player": "^2.29.3",
         "chord-transposer": "^3.0.9",
         "cross-env": "^7.0.3",

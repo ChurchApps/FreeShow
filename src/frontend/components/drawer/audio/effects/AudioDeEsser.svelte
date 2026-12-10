@@ -126,6 +126,8 @@
     </div>
 
     <div class="knob-rack">
+        <AudioKnob label="audio.frequency" value={config.frequency} defaultValue={6000} min={2000} max={12000} step={10} logarithmic formatValue={(v) => `${(v / 1000).toFixed(1)} kHz`} on:change={(e) => updateDeEsserConfig({ frequency: e.detail }, channelId, effectId)} />
+        <AudioKnob label="audio.threshold" value={config.threshold} defaultValue={-24} min={-60} max={0} step={1} unit="dB" on:change={(e) => updateDeEsserConfig({ threshold: e.detail }, channelId, effectId)} />
         <AudioKnob label="audio.ratio" value={config.ratio} defaultValue={6} min={1} max={20} step={0.5} maxDecimals={1} formatValue={(v) => `${v.toFixed(1)}:1`} on:change={(e) => updateDeEsserConfig({ ratio: e.detail }, channelId, effectId)} />
     </div>
 </div>
@@ -212,7 +214,8 @@
 
     .knob-rack {
         display: flex;
-        justify-content: center;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
         background: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;

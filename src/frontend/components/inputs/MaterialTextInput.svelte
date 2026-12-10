@@ -21,6 +21,7 @@
     export let autofocus = false
     export let autoselect = false
     export let pasteBtn = false
+    export let noLabel = false
 
     const dispatch = createEventDispatcher()
 
@@ -76,7 +77,7 @@
     let showText = false
 </script>
 
-<div class="textfield {center ? 'centered' : ''} {disabled ? 'disabled' : ''}" data-title={translateText(title)} style={$$props.style || null}>
+<div class="textfield {center ? 'centered' : ''} {disabled ? 'disabled' : ''}" class:noLabel data-title={translateText(title)} style={$$props.style || null}>
     <div class="background" />
 
     {#if type === "password" && !showText}
@@ -146,6 +147,9 @@
 
         height: 50px;
     }
+    .textfield.noLabel {
+        height: auto;
+    }
 
     .textfield.centered {
         text-align: center;
@@ -171,6 +175,9 @@
         color: var(--text);
         font-family: inherit;
     }
+    .textfield.noLabel .input {
+        padding: 0.4rem 0.5rem;
+    }
 
     .input::placeholder {
         color: var(--text);
@@ -180,6 +187,9 @@
     }
     .input:not(:focus)::placeholder {
         opacity: 0;
+    }
+    .textfield.noLabel .input:not(:focus)::placeholder {
+        opacity: 0.3;
     }
 
     .input:disabled {

@@ -1,8 +1,10 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
+    import type { Condition } from "../../../types/Show"
     import { actionRevealUsed, actions, activePopup, ai, audioPlaylists, audioStreams, categories, effects, emitters, obsData, outputs, overlays, popupData, projects, scenes, shows, stageShows, styles, templates, timers, variables } from "../../stores"
     import { translateText } from "../../utils/language"
     import { formatSearch } from "../../utils/search"
+    import { isConditionMet } from "../edit/scripts/itemHelpers"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { clone } from "../helpers/array"
@@ -29,6 +31,7 @@
     export let mode = ""
     export let actionId: string
     export let actionValue: any = {}
+    export let actionCondition: Condition | undefined = undefined
     export let customData: any = {}
     export let existingActions: string[] = []
     export let actionNameIndex = 0
@@ -36,6 +39,8 @@
     export let isDragging = false
 
     $: existingActionsFiltered = choosePopup ? existingActions : existingActions.filter((a) => a !== actionId)
+    $: hasCondition = Array.isArray(actionCondition) && actionCondition.some((a) => a?.some((b) => b?.some((c) => c?.some((d) => d && Object.keys(d).length > 0))))
+    $: conditionMet = hasCondition ? isConditionMet(actionCondition, "", "default", null, true) : false
 
     let dispatch = createEventDispatcher()
     function changeAction(data: any) {
@@ -219,7 +224,7 @@
         if (id === "id_select_project") return getName($projects)
         if (id === "set_template") return getName($templates)
         if (id === "start_scene") return getName($scenes)
-        if (id === "toggle_output" || id === "start_output_recording") return getName($outputs)
+        if (id === "toggle_output" || id === "start_output_recording" || id === "stop_output_recording") return getName($outputs)
         if (id === "id_select_stage_layout") return getName($stageShows)
         if (id === "start_audio_stream") return getName($audioStreams)
         if (id === "wait") return Number(actionValue.number) + "s"
@@ -315,6 +320,18 @@
             </span>
 
             <div style="display: flex;align-items: center;gap: 3px;">
+                {#if actionId && !mode}
+                    <MaterialButton style="padding: 5px;{hasCondition ? `background-color: var(${conditionMet ? '--connected' : '--disconnected'});` : ''}" title="actions.conditions" on:click={() => dispatch("conditions")}>
+                        <Icon id="light" size={0.9} white />
+                    </MaterialButton>
+                {/if}
+
+                {#if actionId && actionData[getActionTriggerId(actionId)]?.canAddMultiple}
+                    <MaterialButton style="padding: 5px;" title="actions.duplicate" on:click={() => dispatch("duplicate")}>
+                        <Icon id="duplicate" size={0.9} white />
+                    </MaterialButton>
+                {/if}
+
                 {#if actionId && existingActions.length > 1}
                     <MaterialButton style="padding: 5px;" title="actions.remove" on:click={() => changeAction({ id: "remove", index: actionNameIndex - 1 })}>
                         <Icon id="close" white />

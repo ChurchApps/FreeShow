@@ -182,7 +182,7 @@
 
     // active cloud sync provider
     $: providerId = $cloudSyncData.id || "churchApps"
-    $: isProviderConnected = providerId === "churchApps" ? !!$providerConnections.churchApps : true
+    $: isProviderConnected = providerId === "churchApps" ? !!$providerConnections.churchApps : !!s3Config
     $: activeProvider = $cloudSyncData.enabled && isProviderConnected ? providerId : ""
     $: churchAppsConnected = !!$providerConnections.churchApps && ($special.churchAppsCloudOnly || activeProvider === "churchApps")
     $: connectedProvider = (activeProvider || (churchAppsConnected ? "churchApps" : s3Config ? "s3" : "")) as "churchApps" | "s3" | ""
@@ -233,7 +233,6 @@
     $: if ($activePopup) resetValue++
     function toggleSync(enabled: boolean, id: "churchApps" | "s3" = "churchApps") {
         if (enabled) {
-            if (id === "s3") cloudSyncData.update((a) => ({ ...a, enabled: true, id: "s3" }))
             setupCloudSync(false, id)
         } else {
             updateCloudData("enabled", false)

@@ -1044,12 +1044,18 @@ export function formatTextLines(lines: Line[], skipVirtualBreaks = false) {
     lines.forEach((line) => {
         if (!Array.isArray(line?.text)) return
 
+        // check that text has Capitalize value and virtual breaks are not skipped
+        const capitalizeLine = !skipVirtualBreaks && line.text.some((t) => /text-transform:\s*capitalize-line/i.test(t?.style || ""))
+
         line.text.forEach((text) => {
             if (typeof text !== "object" || text === null) return
             if (!text.value) text.value = ""
 
             text.value = replaceVirtualBreaks(text.value, replaceWith)
             text.value = replaceShortHyphens(text.value)
+
+            // capitalize first letter in line that is split by <br> (or [_VB])
+            if (capitalizeLine) text.value = text.value.replace(/<br>(\s*)(\p{L})/gu, (_m, ws, ch) => `<br>${ws}${ch.toLocaleUpperCase()}`)
         })
     })
 

@@ -151,6 +151,8 @@
     </div>
 
     <div class="knob-rack">
+        <AudioKnob label="audio.threshold" value={config.threshold} defaultValue={-24} min={-60} max={0} step={1} unit="dB" on:change={(e) => handleChange("threshold", e.detail)} />
+        <AudioKnob label="audio.ratio" value={config.ratio} defaultValue={12} min={1} max={20} step={0.5} maxDecimals={1} formatValue={(v) => `${v.toFixed(1)}:1`} on:change={(e) => handleChange("ratio", e.detail)} />
         <AudioKnob label="audio.knee" value={config.knee} defaultValue={30} min={0} max={40} step={1} unit="dB" on:change={(e) => handleChange("knee", e.detail)} />
         <AudioKnob label="audio.attack" value={Math.round(config.attack * 1000)} defaultValue={3} min={0} max={500} step={1} unit="ms" on:change={(e) => handleChange("attack", e.detail / 1000)} />
         <AudioKnob label="audio.release" value={Math.round(config.release * 1000)} defaultValue={250} min={1} max={1000} step={1} unit="ms" on:change={(e) => handleChange("release", e.detail / 1000)} />

@@ -15,7 +15,7 @@
     import { getStyles } from "../../helpers/style"
     import autosize, { getAutoSizeOptions } from "../scripts/autosize"
     import { calculateShapeVerticalOffset, getShapeFloatSide } from "../scripts/shapeOutside"
-    import { getItemText, getLineText, getSelectionRange, setCaret } from "../scripts/textStyle"
+    import { addStyle, getItemStyleAtPos, getItemText, getLineText, getSelectionRange, isSelectionBackward, restoreSelection, setCaret } from "../scripts/textStyle"
     import EditboxChords from "./EditboxChords.svelte"
     import { EditboxHelper } from "./EditboxHelper"
     import { EditboxPaste } from "./EditboxPaste"
@@ -664,14 +664,49 @@
         return text.trim()
     }
 
+    const formattingShortcuts: Record<string, { key: string; value: string }> = {
+        b: { key: "font-weight", value: "bold" },
+        i: { key: "font-style", value: "italic" },
+        u: { key: "text-decoration", value: "underline" }
+    }
+
+    function applyFormattingShortcut(e: KeyboardEvent) {
+        const shortcut = formattingShortcuts[getNormalizedKey(e).toLowerCase()]
+        if (!shortcut || !item?.lines?.length || !textElem) return
+
+        const liveSelection = getSelectionRange()
+        if (!liveSelection?.some((line) => line.start !== undefined && line.end !== undefined && line.start !== line.end)) return
+
+        const selectionSnapshot = liveSelection.map((line) => ({ ...line }))
+        const backwardSelection = isSelectionBackward(window.getSelection())
+        const currentVal = getStyles(getItemStyleAtPos(item.lines, liveSelection))[shortcut.key] || ""
+
+        let nextValue = shortcut.value
+        if (shortcut.key === "text-decoration") {
+            const parts = currentVal.split(" ").filter(Boolean)
+            nextValue = (parts.includes(shortcut.value) ? parts.filter((p) => p !== shortcut.value) : [...parts, shortcut.value]).join(" ")
+        } else if (currentVal.includes(shortcut.value)) {
+            nextValue = ""
+        }
+
+        const updatedItem = addStyle(liveSelection, clone(item), [shortcut.key, nextValue])
+        if (!updatedItem.lines) return
+
+        updateLines(updatedItem.lines)
+        requestAnimationFrame(() => textElem && restoreSelection(textElem, selectionSnapshot, backwardSelection))
+    }
+
     function textElemKeydown(e: KeyboardEvent) {
         if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
             recentKeyboardLineMutationAt = Date.now()
         }
 
         if (e.ctrlKey || e.metaKey) {
-            // Keep rich text changes in BoxStyle handler only.
-            if (isFormattingKey(e)) e.preventDefault()
+            if (isFormattingKey(e)) {
+                e.preventDefault()
+                applyFormattingShortcut(e)
+                return
+            }
         }
 
         if (getNormalizedKey(e).toLowerCase() === "v" && (e.ctrlKey || e.metaKey)) {

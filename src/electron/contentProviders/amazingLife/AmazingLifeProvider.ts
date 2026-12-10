@@ -77,8 +77,9 @@ export class AmazingLifeProvider extends ContentProvider<AmazingLifeScopes, Amaz
      */
     async getContentLibrary(): Promise<ContentLibraryCategory[]> {
         try {
-            return AmazingLifeContentLibrary.getContentLibrary()
+            return await AmazingLifeContentLibrary.getContentLibrary()
         } catch (err) {
+            console.error("Failed to load APlay content library:", err)
             return []
         }
     }

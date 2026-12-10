@@ -5,14 +5,18 @@ import type { IpcRenderer } from "electron"
 type StreamLink = { ws: WebSocket; ring: { name: string; slotBytes: number } | null; spare: ArrayBuffer[] }
 
 export function installStreamLinks(ipcRenderer: IpcRenderer) {
-    let shmModule: any = null
-    try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        shmModule = require("osr-capture")
-        if (typeof shmModule?.shmReadAsync !== "function") shmModule = null
-    } catch (err) {
-        console.error("[stream] shared memory unavailable in this window:", err)
-        shmModule = null
+    let shmModule: any = undefined
+    function loadShmModule() {
+        if (shmModule !== undefined) return shmModule
+        try {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const module = require("osr-capture")
+            shmModule = typeof module?.shmReadAsync === "function" ? module : null
+        } catch (err) {
+            console.error("[stream] shared memory unavailable in this window:", err)
+            shmModule = null
+        }
+        return shmModule
     }
 
     const diag = { reads: 0, readMs: 0, ageMs: 0 }
@@ -104,7 +108,7 @@ export function installStreamLinks(ipcRenderer: IpcRenderer) {
     })
 
     ipcRenderer.on("STREAM_WS", (_event, data) => {
-        if (shmModule) connect(String(data?.targetId || ""), Number(data?.port), String(data?.token))
+        if (loadShmModule()) connect(String(data?.targetId || ""), Number(data?.port), String(data?.token))
         else window.postMessage({ type: "STREAM_WS", targetId: data?.targetId, port: data?.port, token: data?.token }, "*")
     })
 }

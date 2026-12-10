@@ -2,6 +2,7 @@
     import BmdStream from "../../drawer/live/BMDStream.svelte"
     import NdiStream from "../../drawer/live/NDIStream.svelte"
     import OmtStream from "../../drawer/live/OMTStream.svelte"
+    import VdoNinjaStream from "../../drawer/live/VDONinjaStream.svelte"
     import Camera from "../Camera.svelte"
     import Window from "../Window.svelte"
 
@@ -23,6 +24,8 @@
             <OmtStream screen={{ id: media.id, name: media.name || "" }} background {mirror} {outputId} />
         {:else if media.type === "blackmagic"}
             <BmdStream screen={{ id: media.id, name: media.name || "" }} background {mirror} {outputId} />
+        {:else if media.type === "vdo"}
+            <VdoNinjaStream screen={{ id: media.id, name: media.name || "" }} background {outputId} />
         {/if}
     </div>
 {/if}

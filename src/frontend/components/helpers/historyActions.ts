@@ -355,11 +355,11 @@ async function handleShows(obj, _data, initializing) {
     }
 
     if (!deleting && Object.keys(get(showsCache)).length >= 100) {
-        if (initializing) save()
-        setTimeout(() => {
+        // clear big cache, but save first
+        save().then(() => {
             showsCache.set({})
             activeShow.set(null)
-        }, 2000)
+        })
     }
 
     if (deleting && initializing && get(activeProject)) {

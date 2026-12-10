@@ -8,11 +8,12 @@
     import { getSetChars, setRandomValue } from "../../helpers/randomValue"
     import T from "../../helpers/T.svelte"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
+    import InputRow from "../../input/InputRow.svelte"
     import Button from "../../inputs/Button.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import NumberInput from "../../inputs/NumberInput.svelte"
-    import TextInput from "../../inputs/TextInput.svelte"
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
 
@@ -26,10 +27,7 @@
     $: filteredVariablesTags = sortedVariables.filter((a) => !$activeVariableTagFilter.length || (a.tags?.length && !$activeVariableTagFilter.find((tagId) => !a.tags?.includes(tagId)))).filter((a) => !a.tags?.some((tagId) => profile[tagId] === "none"))
     $: filteredVariablesSearch = searchValue.length > 1 ? filteredVariablesTags.filter((a) => a.name.toLowerCase().includes(searchValue.toLowerCase())) : filteredVariablesTags
 
-    function updateVariable(e: any, id: string, key: string) {
-        let value = e?.target?.value ?? e
-        if (key === "enabled") value = e?.detail || false
-
+    function updateVariable(value: any, id: string, key: string) {
         variables.update((a) => {
             a[id][key] = value
 
@@ -196,8 +194,10 @@
 
                         <span style="gap: 5px;width: 70%;">
                             {#if variable.type === "text"}
-                                <TextInput placeholder={translateText("variables.value") || ""} value={variable.text || ""} on:change={(e) => updateVariable(e, variable.id, "text")} />
-                                <MaterialToggleSwitch label="" checked={variable.enabled ?? true} style="padding: 8px;height: 35px;" on:change={(e) => updateVariable(e, variable.id, "enabled")} />
+                                <InputRow style="flex: 1;">
+                                    <MaterialTextInput label="" value={variable.text || ""} placeholder={translateText("variables.value") || ""} on:change={(e) => updateVariable(e.detail, variable.id, "text")} noLabel />
+                                    <MaterialToggleSwitch label="" checked={variable.enabled ?? true} style="padding: 8px;height: 35px;" on:change={(e) => updateVariable(e.detail, variable.id, "enabled")} />
+                                </InputRow>
                             {/if}
                         </span>
                     </div>

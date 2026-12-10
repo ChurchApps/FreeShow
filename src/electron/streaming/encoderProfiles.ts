@@ -36,7 +36,7 @@ export const ENCODER_PROFILES: Record<EncoderId, EncoderProfile> = {
         hardware: false,
         platforms: ["darwin", "win32", "linux"],
         pixelFormat: "yuv420p",
-        args: (bitrate, gop, mode) => ["-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "high", ...rateControl(bitrate, mode), "-g", `${gop}`]
+        args: (bitrate, gop, mode) => ["-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "high", ...(mode !== "vbr" ? ["-x264-params", "nal-hrd=cbr"] : []), ...rateControl(bitrate, mode), "-g", `${gop}`]
     },
     videotoolbox: {
         id: "videotoolbox",
@@ -47,7 +47,7 @@ export const ENCODER_PROFILES: Record<EncoderId, EncoderProfile> = {
         pixelFormat: "nv12",
         // prio_speed minimizes latency; avoid -realtime 1 to prevent internal frame drops from pipe jitter
         // -bf 0 prevents B-frame buffering latency and DTS/PTS disorder on RTMP streams
-        args: (bitrate, gop, mode) => ["-prio_speed", "1", "-allow_sw", "1", "-bf", "0", "-profile:v", "high", ...rateControl(bitrate, mode), "-g", `${gop}`]
+        args: (bitrate, gop, mode) => ["-prio_speed", "1", "-allow_sw", "1", "-bf", "0", "-profile:v", "high", ...(mode !== "vbr" ? ["-constant_bit_rate", "1"] : []), ...rateControl(bitrate, mode), "-g", `${gop}`]
     },
     nvenc: {
         id: "nvenc",

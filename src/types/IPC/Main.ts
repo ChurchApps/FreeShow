@@ -1,4 +1,5 @@
 import type { Display } from "electron"
+import type { ChatMessage, ChatResponse } from "../Chat"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
@@ -124,6 +125,8 @@ export enum Main {
     WEBSOCKET_STOP = "WEBSOCKET_STOP",
     API_TRIGGER = "API_TRIGGER",
     EMIT_OSC = "EMIT_OSC",
+    CHAT_RESPONSE = "CHAT_RESPONSE",
+    CHAT_MESSAGE = "CHAT_MESSAGE",
     GET_MIDI_OUTPUTS = "GET_MIDI_OUTPUTS",
     GET_MIDI_INPUTS = "GET_MIDI_INPUTS",
     SEND_MIDI = "SEND_MIDI",
@@ -251,6 +254,8 @@ export interface MainSendPayloads {
     [Main.WEBSOCKET_START]: { port?: number; password?: string }
     [Main.API_TRIGGER]: { action: string; returnId: string; data: any }
     [Main.EMIT_OSC]: { signal: any; data: any }
+    [Main.CHAT_RESPONSE]: ChatResponse
+    [Main.CHAT_MESSAGE]: Pick<ChatMessage, "id" | "sender" | "direction" | "text" | "timestamp" | "metadata">
     [Main.GET_MIDI_OUTPUTS]: string[]
     [Main.GET_MIDI_INPUTS]: string[]
     [Main.SEND_MIDI]: any

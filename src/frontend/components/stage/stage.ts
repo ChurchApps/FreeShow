@@ -52,6 +52,8 @@ export function addStageItem(itemType: string, options: any = {}, textValue = ""
             const slideTextItems = existingItems.filter((i: any) => i.type === "slide_text")
             item.slideOffset = slideTextItems.length
             item.style += "font-size: 800px;"
+        } else if (itemType === "chat") {
+            item.chat = { name: "Stage" }
         }
 
         a[stageId].items[itemId] = item

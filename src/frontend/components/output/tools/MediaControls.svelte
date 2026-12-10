@@ -53,6 +53,8 @@
 
         unsubscriber = videoSync(path, outputId, (data) => {
             videoTime = data.currentTime || 0
+
+            videoData = videoData || { duration: 0, paused: true, loop: false, muted: false }
             if (data.duration && Number.isFinite(data.duration)) videoData.duration = data.duration
             isLive = !!data.isLive
             videoData.paused = data.paused

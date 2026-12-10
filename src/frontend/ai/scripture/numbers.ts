@@ -43,8 +43,9 @@ const MULTIPLIER_WORDS = [...Object.keys(UNIT_WORDS), ...Object.keys(ORDINAL_UNI
 // Hundred regex: matches "2 cent 16", "deux cents seize", "to hundre og seksten", "one hundred and nineteen", etc.
 const HUNDRED_PATTERN = new RegExp(`\\b(?:(\\d+|${MULTIPLIER_WORDS})\\s*)?(${HUNDRED_WORD_KEYS})\\s*(?:(?:${CONNECTOR_PATTERN})\\s*)?(\\d+|${SORTED_NUMBER_WORDS.join("|")})?\\b`, "giu")
 
-export function normalizeNumbers(text: string): string {
+export function normalizeNumbers(text: string, bookNames?: string[]): string {
     let normalized = text.toLowerCase()
+    const bookFirstWords = bookNames?.length ? new Set(bookNames.map((b) => b.toLowerCase().split(/\s+/)[0])) : null
 
     // 1. Normalize "hundred" numbers (e.g., "deux cent seize" -> "216", "one hundred and nineteen" -> "119")
     normalized = normalized.replace(HUNDRED_PATTERN, (_match, hundredMultiplier, hundredWord, remainder) => {
@@ -85,8 +86,14 @@ export function normalizeNumbers(text: string): string {
     })
 
     // 5. Convert single-word cardinal and ordinal numbers ("trois" -> "3", "seize" -> "16", "eighth" -> "8")
-    normalized = normalized.replace(SINGLE_NUMBER_REGEX, (match) => {
-        const val = ALL_NUMBER_WORDS[match.toLowerCase()]
+    normalized = normalized.replace(SINGLE_NUMBER_REGEX, (match, _p1, offset, str) => {
+        const lower = match.toLowerCase()
+        // Don't convert cardinal 1-3 words (e.g. "to", "en") right before a book name; numbered books use ordinals ("second", "andre")
+        if (bookFirstWords && UNIT_WORDS[lower] !== undefined && UNIT_WORDS[lower] <= 3) {
+            const nextWord = str.slice(offset + match.length).match(/^\s+([\p{L}]+)/u)?.[1]
+            if (nextWord && bookFirstWords.has(nextWord)) return match
+        }
+        const val = ALL_NUMBER_WORDS[lower]
         return val !== undefined ? val.toString() : match
     })
 

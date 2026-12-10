@@ -206,7 +206,10 @@
         // remove action id
         if (actionId === "remove") {
             if (index === undefined) return
+            const removedId = action.triggers[index]
             action.triggers.splice(index, 1)
+            // remove any Conditions
+            if (removedId && action.conditions?.[removedId]) delete action.conditions[removedId]
             action = action
             return
         }
@@ -215,8 +218,18 @@
         // can't set if it exists already
         if (!canAddMultiple && action.triggers.find((id) => id === actionId)) return
 
-        if (index > -1) action.triggers[index] = actionId
-        else action.triggers.push(actionId)
+        if (index > -1) {
+            // remove any Conditions
+            const oldId = action.triggers[index]
+            if (oldId && oldId !== actionId && action.conditions?.[oldId]) {
+                action.conditions[actionId] = action.conditions[oldId]
+                delete action.conditions[oldId]
+            }
+
+            action.triggers[index] = actionId
+        } else {
+            action.triggers.push(actionId)
+        }
 
         // set all MIDI values
         if (action.midiEnabled && action.midi?.defaultValues && defaultMidiActionChannels[actionId]) {
@@ -401,6 +414,23 @@
     $: showMore = action.keypressActivate || customActivation || $actionMoreOptionsUsed
     let showCommonActivate = false
 
+    function openConditions(actionId: string) {
+        saveAction()
+        popupData.set({ id, actionId, mode: "action", revert: "action" })
+        activePopup.set("conditions")
+    }
+
+    function duplicateAction(actionId: string, index: number) {
+        const baseId = actionId.split(":")[0]
+        const newActionId = `${baseId}:${uid(5)}`
+
+        action.triggers.splice(index + 1, 0, newActionId)
+        if (action.actionValues?.[actionId]) action.actionValues[newActionId] = clone(action.actionValues[actionId])
+        if (action.conditions?.[actionId]) action.conditions[newActionId] = clone(action.conditions[actionId])
+        if (action.customData?.[actionId]) action.customData[newActionId] = clone(action.customData[actionId])
+        action = action
+    }
+
     $: hasNoName = !action.name
 </script>
 
@@ -547,7 +577,7 @@
                     {@const isPlaceholder = isPlaceholderActive && $draggedIndices.some((dIdx) => actionId === action.triggers[dIdx])}
 
                     <DragItemWrapper index={i} controller={dragReorder} {isPlaceholder} handleOnly>
-                        <CreateAction mainId={id} {actionId} existingActions={action.triggers} actionValue={action.actionValues?.[actionId]} actionNameIndex={i + 1} on:change={(e) => changeAction(e, i)} on:choose={() => (actionSelector = { id: actionId, index: i })} {mode} choosePopup isDragging={$draggedIndices.length > 0} />
+                        <CreateAction mainId={id} {actionId} existingActions={action.triggers} actionValue={action.actionValues?.[actionId]} actionCondition={action.conditions?.[actionId]} actionNameIndex={i + 1} on:change={(e) => changeAction(e, i)} on:choose={() => (actionSelector = { id: actionId, index: i })} on:conditions={() => openConditions(actionId)} on:duplicate={() => duplicateAction(actionId, i)} {mode} choosePopup isDragging={$draggedIndices.length > 0} />
                     </DragItemWrapper>
                 {/each}
                 {#if !action.triggers?.length || addTrigger}

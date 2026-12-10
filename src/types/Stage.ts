@@ -67,10 +67,12 @@ export interface StageItem {
 
     // other items
     variable?: { id: string } // variable data
+    mediaType?: "file" | "input"
     device?: { id: string; group?: string; name: string; type?: string } // (camera) input data
     src?: string // media path
     tracker?: any // slide tracker data
     timer?: any // timer options
     clock?: any // clock options
     currentOutput?: { source?: string; showLabel?: boolean }
+    chat?: { name?: string }
 }

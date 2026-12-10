@@ -1,3 +1,4 @@
+import type { ChatPayload } from "../../../types/Chat"
 import { Main } from "../../../types/IPC/Main"
 import type { MidiValues, TransitionType } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
@@ -5,9 +6,9 @@ import { AudioMicrophone } from "../../audio/audioMicrophone"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { AudioPlaylist } from "../../audio/audioPlaylist"
 import { markItemsAsPlayed } from "../../converters/project"
-import { convertText } from "../../converters/txt"
 import { sendMain } from "../../IPC/main"
 import { slideTimelineSpeedMultiplier } from "../../stores"
+import { getChatMessages, receiveChatMessage } from "../chat/chat"
 import { transposeText } from "../../utils/chordTranspose"
 import { triggerFunction } from "../../utils/common"
 import { obsSetScene, obsStartLivestream, obsStartRecording, obsStopLivestream, obsStopRecording } from "../../utils/obsTalk"
@@ -21,7 +22,7 @@ import { pauseAllTimers } from "../drawer/timers/timers"
 import { getSlideThumbnail, getThumbnail } from "../helpers/media"
 import { changeStageOutputLayout, setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
 import { OutputHelper } from "../helpers/OutputHelper"
-import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShowSync } from "../helpers/showActions"
+import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShow } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
 import { clearAll, clearBackground, clearDrawing, clearOverlay, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../output/clear"
 import { fadePause, skipNext, skipPrev, spotifyPause, spotifyPlay } from "../output/preview/SpotifyManager"
@@ -38,7 +39,9 @@ import {
     changeShowLayout,
     changeVariable,
     createProject,
+    createShow,
     deleteProject,
+    deleteShow,
     disableSlide,
     editTimer,
     getClearedState,
@@ -200,7 +203,7 @@ export type API_add_to_project = { projectId: string; id: string; data?: any }
 
 // CREATE
 
-export type API_create_show = { text: string; name?: string; category?: string }
+export type API_create_show = { text: string; name?: string; category?: string; overwrite?: boolean }
 export type API_create_project = { name: string; id?: string }
 
 // EDIT
@@ -226,7 +229,7 @@ export const API_ACTIONS = {
     // SHOWS
     id_select_show: (data: API_id) => selectShowById(data.id),
     name_select_show: (data: API_strval) => selectShowByName(data.value), // BC
-    start_show: (data: API_id) => startShowSync(data.id),
+    start_show: (data: API_id) => startShow(data.id),
     change_layout: (data: API_layout) => changeShowLayout(data),
     set_plain_text: (data: API_id_value) => formatText(data.value, data.id),
     set_show: (data: API_id_value) => setShowAPI(data.id, data.value),
@@ -290,7 +293,7 @@ export const API_ACTIONS = {
     start_rtmp_stream: (data: API_id_optional) => startRtmpStreaming(data.id),
     stop_rtmp_stream: (data: API_id_optional) => stopRtmpStreaming(data.id),
     start_output_recording: (data: API_id_optional = {}) => toggleOutputRecording({ ...data, value: true }),
-    stop_output_recording: () => toggleOutputRecording({ value: false }),
+    stop_output_recording: (data: API_id_optional = {}) => toggleOutputRecording({ ...data, value: false }),
     lock_output: (data: API_output_lock) => toggleLock(data), // BC
     toggle_output_windows: (data: API_toggle_specific = {}) => toggleOutputs(null, { state: data.value }), // BC
     toggle_output: (data: API_toggle) => toggleOutputs([data.id], { state: data.value }),
@@ -392,10 +395,11 @@ export const API_ACTIONS = {
     add_to_project: (data: API_add_to_project) => addToProject(data),
 
     // CREATE
-    create_show: (data: API_create_show) => convertText({ noFormatting: true, open: false, ...data }),
+    create_show: (data: API_create_show) => createShow(data),
     create_project: (data: API_create_project) => createProject(data),
 
     // DELETE
+    delete_show: (data: API_id) => deleteShow(data.id),
     delete_project: (data: API_id) => deleteProject(data.id),
     remove_project_item: (data: API_id_index) => removeProjectItem(data),
 
@@ -440,7 +444,11 @@ export const API_ACTIONS = {
     get_thumbnail: (data: API_media) => getThumbnail(data),
     get_slide_thumbnail: (data: API_slide_thumbnail) => getSlideThumbnail(data),
     get_pdf_thumbnails: (data: API_media) => getPDFThumbnails(data),
-    get_cleared: () => getClearedState()
+    get_cleared: () => getClearedState(),
+
+    // CHAT
+    send_chat_message: (data: ChatPayload) => receiveChatMessage(data),
+    get_chat_messages: () => getChatMessages()
 }
 
 /// RECEIVER / SENDER ///

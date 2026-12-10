@@ -111,6 +111,7 @@ const Timer: any = function (this: any, callback: (id: string) => void, delay: n
     this.resume = () => {
         if (timeout) return
         options = get(slideTimers)[timerId]
+        if (!options) return
         start = Date.now()
         remaining = (options.max - options.time) * 1000
         options.remaining = remaining

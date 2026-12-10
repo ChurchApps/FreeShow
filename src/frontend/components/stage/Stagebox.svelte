@@ -9,8 +9,9 @@
     import { videoExtensions } from "../../values/extensions"
     import EditboxLines from "../edit/editbox/EditboxLines.svelte"
     import autosize, { getAutoSizeOptions } from "../edit/scripts/autosize"
-    import { isConditionMet } from "../edit/scripts/itemHelpers"
+    import { handleEmptyMediaClick, isConditionMet } from "../edit/scripts/itemHelpers"
     import { getItemText } from "../edit/scripts/textStyle"
+    import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, loadThumbnail, mediaSize } from "../helpers/media"
     import { getActiveOutputs, getStageResolution, percentageStylePos } from "../helpers/output"
@@ -28,7 +29,7 @@
     import Movebox from "../system/Movebox.svelte"
     import SlideNotes from "./items/SlideNotes.svelte"
     import SlideText from "./items/SlideText.svelte"
-    import { getCustomStageLabel, getSlideTextItems, stageItemToItem } from "./stage"
+    import { getCustomStageLabel, getSlideTextItems, stageItemToItem, updateStageShow } from "./stage"
     import StageLayout from "./StageLayout.svelte"
 
     export let id: string
@@ -41,6 +42,28 @@
     export let disableStagePreview = false
 
     $: currentShow = stageLayout === null ? ($activeStage.id ? $stageShows[$activeStage.id] : null) : stageLayout
+
+    let itemElem: HTMLElement | undefined
+
+    // reduce opacity of all items on top, so we can fully see and control the selected item
+    function overlapsSelected(elem: HTMLElement | undefined, isEdit: boolean, selectedItems: string[], currentId: string, _style?: string, _stageItems?: { [key: string]: StageItem }) {
+        if (!isEdit || !elem || !selectedItems.length || selectedItems.includes(currentId)) return false
+
+        const parent = elem.parentElement
+        if (!parent) return false
+
+        const stageElems = Array.from(parent.querySelectorAll(".stage_item"))
+        const rect = elem.getBoundingClientRect()
+        return selectedItems.some((selectedId) => {
+            const selectedElem = stageElems.find((el) => el.id === selectedId)
+            if (!selectedElem) return false
+            if (!(selectedElem.compareDocumentPosition(elem) & Node.DOCUMENT_POSITION_FOLLOWING)) return false
+            const sRect = selectedElem.getBoundingClientRect()
+            return rect.left < sRect.right && rect.right > sRect.left && rect.top < sRect.bottom && rect.bottom > sRect.top
+        })
+    }
+
+    $: isAboveSelected = overlapsSelected(itemElem, edit, $activeStage.items, id, item?.style, currentShow?.items)
 
     $: slideOffset = item?.type ? Number(item.slideOffset || 0) : id.includes("next") ? 1 : 0
 
@@ -76,6 +99,14 @@
                 },
                 { once: true }
             )
+        }
+
+        if (!e.shiftKey && e.button !== 2 && e.buttons !== 2 && !e.target.closest(".line, .square, .actions, .label")) {
+            handleEmptyMediaClick(e, item, (key, value) => {
+                if (!$activeStage.id) return
+                history({ id: "UPDATE", newData: { data: value, key: "items", subkey: key, keys: [id] }, oldData: { id: $activeStage.id }, location: { page: "stage", id: "stage_item_content", override: $activeStage.id + id } })
+                updateStageShow()
+            })
         }
 
         // deselect selected text
@@ -162,6 +193,7 @@
     })
 
     $: fontSize = Number(getStyles(item?.style, true)?.["font-size"] || 0) || 100 // item.autoFontSize ||
+    $: hasLineFontSize = !!item?.lines?.some((line: any) => line.text?.some((t: any) => t.style?.includes("font-size")))
 
     // Exclude slide_text from Stagebox autosize - it uses Textbox's own autosize instead
     // Stagebox autosize is for SlideNotes, SlideProgress, VideoTime, etc.
@@ -330,8 +362,19 @@
     const intervalTime = disableStagePreview || preview ? 5000 : 1000
     const condIntervalTime = disableStagePreview || preview ? 5000 : 3000
 
-    updaterInterval = setInterval(() => conditionsUpdater++, condIntervalTime)
-    cssInterval = setInterval(() => updateTrigger++, intervalTime)
+    $: hasConditions = edit && !!Object.keys(item?.conditions || {}).length
+    $: if (hasConditions && !updaterInterval) updaterInterval = setInterval(() => conditionsUpdater++, condIntervalTime)
+    $: if (!hasConditions && updaterInterval) {
+        clearInterval(updaterInterval)
+        updaterInterval = null
+    }
+
+    $: hasCssVar = !!(item?.style?.includes("var(--") || item?.align?.includes("var(--") || item?.lines?.some((l) => l.text?.some((t) => t.style?.includes("var(--"))))
+    $: if (hasCssVar && !cssInterval) cssInterval = setInterval(() => updateTrigger++, intervalTime)
+    $: if (!hasCssVar && cssInterval) {
+        clearInterval(cssInterval)
+        cssInterval = null
+    }
 
     onDestroy(() => {
         if (updaterInterval) clearInterval(updaterInterval)
@@ -344,7 +387,7 @@
     // fixed letter width
     $: fixedWidth = item?.type === "timer" || item?.type === "clock" ? "font-feature-settings: 'tnum' 1;" : ""
 
-    $: cssVariables = createCSSVariables($variables, $outputs, "stage", updateTrigger)
+    $: cssVariables = hasCssVar ? createCSSVariables($variables, $outputs, "stage", updateTrigger) : ""
 
     // flash background (on mount & text changes)
     $: flashColor = item?.flash?.color || "#FF0000"
@@ -370,11 +413,13 @@
 <svelte:window on:mousedown={deselect} on:keydown={keydown} on:keyup={keyup} />
 
 <div
+    bind:this={itemElem}
     {id}
     class="stage_item item {edit ? `context #${contextId}` : ''}"
     class:border={currentShow?.settings?.labels}
     class:outline={edit}
     class:selected={edit && $activeStage.items.includes(id)}
+    class:aboveSelected={isAboveSelected}
     class:isDisabledVariable
     class:isOutput={!!$currentWindow}
     class:isShiftPressed
@@ -464,8 +509,13 @@
                             </span>
                         {/key}
                     {:else}
-                        <Textbox item={stageItemToItem(item)} stageItem={item} ref={{ type: "stage", id }} {fontSize} stageAutoSize={isAutoSized} isStage />
+                        <Textbox item={stageItemToItem(item)} stageItem={item} ref={{ type: "stage", id }} fontSize={hasLineFontSize ? 0 : fontSize} stageAutoSize={isAutoSized} isStage />
                     {/if}
+                {:else if item.type === "chat"}
+                    <div style="display: flex;align-items: center;justify-content: center;gap: 8px;width: 100%;height: 100%;opacity: 0.7;font-size: 40px;text-shadow: none;">
+                        <Icon id="message" size={2.2} white />
+                        <span>StageShow {translateText("chat.chat")}</span>
+                    </div>
                 {:else if item.type}
                     {#if newItem}
                         <SlideItems item={stageItemToItem(newItem)} ref={{ type: "stage", id }} fontSize={autoSize} {preview} outputId={stageOutputId} isStage />
@@ -520,6 +570,7 @@
 
     .stage_item.outline {
         outline: 5px solid rgb(255 255 255 / 0.2);
+        isolation: isolate;
     }
     .stage_item.isShiftPressed,
     .stage_item.isShiftPressed :global(*:not(.line)) {
@@ -531,7 +582,6 @@
     .stage_item.selected {
         outline: 5px solid var(--secondary);
         overflow: visible;
-        z-index: 4;
     }
     .stage_item.selected :global(.item),
     .stage_item.selected :global(.item .align) {
@@ -649,6 +699,14 @@
         animation-duration: 600ms;
         animation-timing-function: ease-out;
         animation-fill-mode: forwards;
+    }
+
+    .stage_item.aboveSelected {
+        opacity: 0.2 !important;
+    }
+    .stage_item.aboveSelected,
+    .stage_item.aboveSelected :global(*) {
+        pointer-events: none !important;
     }
 
     :global(.stage_item.isShiftPressed),

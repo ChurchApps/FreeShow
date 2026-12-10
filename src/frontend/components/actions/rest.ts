@@ -45,7 +45,7 @@ export async function sendRestCommand(data: API_rest_command) {
     }
 
     try {
-        const response = await fetch(data.url, options)
+        const response = await fetch(data.url, { ...options, signal: AbortSignal.timeout(30_000) })
 
         if (!response.ok) {
             // throw new Error(`HTTP error! status: ${response.status}`);

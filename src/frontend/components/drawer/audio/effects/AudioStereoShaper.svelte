@@ -2,6 +2,7 @@
     import { onDestroy, onMount } from "svelte"
     import { subscribeEffect } from "../../../../audio/effects/audioEffectsHelpers"
     import { type StereoShaperConfig, updateStereoShaperConfig } from "../../../../audio/effects/audioStereoShaper"
+    import AudioKnob from "./AudioKnob.svelte"
 
     export let effectId: string = ""
     export let channelId: string = ""
@@ -98,10 +99,17 @@
             </svg>
         </div>
     </div>
+
+    <div class="knob-rack">
+        <AudioKnob label="audio.width" value={config.width} defaultValue={100} min={0} max={200} step={1} unit="%" bipolar centerValue={100} on:change={(e) => updateStereoShaperConfig({ width: e.detail }, channelId, effectId)} />
+    </div>
 </div>
 
 <style>
     .shaper-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         user-select: none;
     }
 
@@ -120,5 +128,14 @@
 
     .viz-svg {
         display: block;
+    }
+
+    .knob-rack {
+        display: flex;
+        justify-content: center;
+        background: var(--primary-darker);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        padding: 8px;
     }
 </style>

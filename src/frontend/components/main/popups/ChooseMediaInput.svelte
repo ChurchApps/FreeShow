@@ -5,6 +5,7 @@
     import NDIStreams from "../../drawer/live/NDIStreams.svelte"
     import OMTStreams from "../../drawer/live/OMTStreams.svelte"
     import Screens from "../../drawer/live/Screens.svelte"
+    import VDONinjaStreams from "../../drawer/live/VDONinjaStreams.svelte"
     import Windows from "../../drawer/live/Windows.svelte"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
@@ -61,6 +62,10 @@
             <Icon size={1.2} id="blackmagic" white />
             <p>Blackmagic</p>
         </MaterialButton>
+        <MaterialButton style="flex: 1;" isActive={activeType === "vdo"} on:click={() => (activeType = "vdo")}>
+            <Icon size={1.2} id="vdo" white />
+            <p>VDO.Ninja</p>
+        </MaterialButton>
     </div>
 
     <div class="devices">
@@ -76,6 +81,8 @@
             <OMTStreams on:click={(e) => selectStream(e, "omt")} />
         {:else if activeType === "blackmagic"}
             <BMDStreams on:click={(e) => selectStream(e, "blackmagic")} />
+        {:else if activeType === "vdo"}
+            <VDONinjaStreams on:click={(e) => selectStream(e, "vdo")} showPlayOnHover={false} />
         {/if}
     </div>
 </div>

@@ -21,7 +21,7 @@ export function normalizeReferences(text: string, cacheData: BibleCacheData): st
     })
 
     // 4. Trailing verse ordinal/word: "John chapter 3, the 16th verse" -> "John 3:16"
-    const trailingVerseRegex = new RegExp(`\\b([1-3]?\\s*[\\p{L}]+?)(?:\\s+(?:${CHAPTER_PATTERN}))?\\s+(\\d+)[,\\s]+(?:(?:${THE_PATTERN})\\s+)?(\\d+)\\s+(?:${VERSE_PATTERN})\\b`, "giu")
+    const trailingVerseRegex = new RegExp(`\\b((?:[1-3]\\s+)?[\\p{L}]+?)(?:\\s+(?:${CHAPTER_PATTERN}))?\\s+(\\d+)[,\\s]+(?:(?:${THE_PATTERN})\\s+)?(\\d+)\\s+(?:${VERSE_PATTERN})\\b`, "giu")
     normalized = normalized.replace(trailingVerseRegex, (_, book, chap, verse) => {
         const cleanBook = book.trim().replace(new RegExp(`\\s+(?:${CHAPTER_PATTERN})$`, "iu"), "")
         return `${cleanBook} ${chap}:${verse}`
@@ -36,7 +36,7 @@ export function normalizeReferences(text: string, cacheData: BibleCacheData): st
     normalized = normalized.replace(ordinalPsalmRegex, "$2 $1")
 
     // 7. Single-chapter book handler: convert "Philemon verse 6" -> "Philemon 1:6"
-    const singleChapterRegex = new RegExp(`\\b([1-3]?\\s*[\\p{L}]+)\\s+(?:${VERSE_PATTERN})?\\s*(\\d+)\\b(?![:\\d])`, "giu")
+    const singleChapterRegex = new RegExp(`\\b((?:[1-3]\\s+)?[\\p{L}]+)\\s+(?:${VERSE_PATTERN})?\\s*(\\d+)\\b(?![:\\d])`, "giu")
     normalized = normalized.replace(singleChapterRegex, (match, book, num) => {
         if (isSingleChapterBook(book, cacheData)) {
             return `${book} 1:${num}`
@@ -45,7 +45,7 @@ export function normalizeReferences(text: string, cacheData: BibleCacheData): st
     })
 
     // 8. Standard spoken reference conversion: "Mark chapter 8 and 22", "Mark 8 verse 22" or "Mark 8 and 22" -> "Mark 8:22"
-    const standardRefRegex = new RegExp(`\\b([1-3]?\\s*[\\p{L}]+?)(?:\\s+(?:${CHAPTER_PATTERN}))?\\s+(\\d+)\\s+((?:${JOINER_PATTERN})|(?:${VERSE_PATTERN}))\\s+(\\d+)(?:\\s*(?:[-–—]|${RANGE_PATTERN})\\s*(\\d+))?\\b`, "giu")
+    const standardRefRegex = new RegExp(`\\b((?:[1-3]\\s+)?[\\p{L}]+?)(?:\\s+(?:${CHAPTER_PATTERN}))?\\s+(\\d+)\\s+((?:${JOINER_PATTERN})|(?:${VERSE_PATTERN}))\\s+(\\d+)(?:\\s*(?:[-–—]|${RANGE_PATTERN})\\s*(\\d+))?\\b`, "giu")
     normalized = normalized.replace(standardRefRegex, (match, book, chap, joiner, vStart, vEnd) => {
         const cleanBook = book.trim().replace(new RegExp(`\\s+(?:${CHAPTER_PATTERN})$`, "iu"), "")
         const joinerStr = (joiner || "").toLowerCase()
@@ -56,7 +56,7 @@ export function normalizeReferences(text: string, cacheData: BibleCacheData): st
     })
 
     // 9. Safe dot/comma/space reference formatting: convert "John 3.16" or "John 4 7" -> "John 4:7"
-    normalized = normalized.replace(/(?<![:\d])\b([1-3]?\s*[\p{L}]+)\s+(\d+)[.,\s]+(\d+)\b(?!\s*[1-3]?\s*[\p{L}]+)(?!:)/giu, (match, book, chap, verse) => {
+    normalized = normalized.replace(/(?<![:\d])\b((?:[1-3]\s+)?[\p{L}]+)\s+(\d+)[.,\s]+(\d+)\b(?!\s*(?:[1-3]\s+)?[\p{L}]+)(?!:)/giu, (match, book, chap, verse) => {
         const refKey = `${book.trim().toLowerCase()} ${chap}`
         if (cacheData.referenceIndex.has(refKey)) {
             return `${book} ${chap}:${verse}`
@@ -65,7 +65,7 @@ export function normalizeReferences(text: string, cacheData: BibleCacheData): st
     })
 
     // 10. Split concatenated 3- and 4-digit reference numbers (e.g., "John 316" -> "John 3:16", "Psalms 4610" -> "Psalms 46:10")
-    normalized = normalized.replace(/\b([1-3]?\s*[\p{L}]+)\s+(\d{3,4})\b/giu, (match, book, digits) => {
+    normalized = normalized.replace(/\b((?:[1-3]\s+)?[\p{L}]+)\s+(\d{3,4})\b/giu, (match, book, digits) => {
         let chap = 0
         let verse = 0
         if (digits.length === 3) {

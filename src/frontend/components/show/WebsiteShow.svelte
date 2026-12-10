@@ -4,7 +4,7 @@
     import { OUTPUT } from "../../../types/Channels"
     import { Main } from "../../../types/IPC/Main"
     import { sendMain } from "../../IPC/main"
-    import { outputs, playerVideos, styles } from "../../stores"
+    import { focusMode, outputs, playerVideos, styles } from "../../stores"
     import { destroy, receive } from "../../utils/request"
     import Icon from "../helpers/Icon.svelte"
     import { findMatchingOut, getResolution } from "../helpers/output"
@@ -99,7 +99,10 @@
     }
 
     function sendKey(type: "keyDown" | "keyUp", e: KeyboardEvent) {
+        if (!isOutputted && (e.key === " " || e.key === "ArrowRight")) return
+
         e.preventDefault()
+        e.stopPropagation()
         capture({ action: "input", input: { type, keyCode: e.key } })
         if (type === "keyDown" && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
             capture({ action: "input", input: { type: "char", keyCode: e.key } })
@@ -129,29 +132,31 @@
         </div>
     </div>
 
-    <FloatingInputs side="left">
-        <MaterialButton title="media.previous" disabled={!canGoBack} on:click={() => capture({ action: "nav", nav: "back" })}>
-            <Icon id="previous" white />
-        </MaterialButton>
-        <MaterialButton title="media.next" disabled={!canGoForward} on:click={() => capture({ action: "nav", nav: "forward" })}>
-            <Icon id="next" white />
-        </MaterialButton>
-        <MaterialButton title="preview.reload" on:click={() => capture({ action: "nav", nav: "reload" })}>
-            <Icon id="refresh" white />
-        </MaterialButton>
-        <MaterialButton title="actions.home" disabled={removeTrailingSlash(currentUrl) === removeTrailingSlash(url)} on:click={() => capture({ action: "nav", nav: "home" })}>
-            <Icon id="home" white />
-        </MaterialButton>
+    {#if !$focusMode}
+        <FloatingInputs side="left">
+            <MaterialButton title="media.previous" disabled={!canGoBack} on:click={() => capture({ action: "nav", nav: "back" })}>
+                <Icon id="previous" white />
+            </MaterialButton>
+            <MaterialButton title="media.next" disabled={!canGoForward} on:click={() => capture({ action: "nav", nav: "forward" })}>
+                <Icon id="next" white />
+            </MaterialButton>
+            <MaterialButton title="preview.reload" on:click={() => capture({ action: "nav", nav: "reload" })}>
+                <Icon id="refresh" white />
+            </MaterialButton>
+            <MaterialButton title="actions.home" disabled={removeTrailingSlash(currentUrl) === removeTrailingSlash(url)} on:click={() => capture({ action: "nav", nav: "home" })}>
+                <Icon id="home" white />
+            </MaterialButton>
 
-        {#if domain}
-            <div class="divider" />
-            <p class="domain" data-title={currentUrl || url}>{domain}</p>
-        {/if}
-    </FloatingInputs>
+            {#if domain}
+                <div class="divider" />
+                <p class="domain" data-title={currentUrl || url}>{domain}</p>
+            {/if}
+        </FloatingInputs>
 
-    <FloatingInputs onlyOne>
-        <MaterialZoom columns={zoom} defaultValue={1} min={0.25} max={3} addValue={-0.1} on:change={(e) => setZoom(e.detail)} />
-    </FloatingInputs>
+        <FloatingInputs onlyOne>
+            <MaterialZoom columns={zoom} defaultValue={1} min={0.25} max={3} addValue={-0.1} on:change={(e) => setZoom(e.detail)} />
+        </FloatingInputs>
+    {/if}
 {:else}
     <Center faded>
         <T id="empty.general" />

@@ -1,9 +1,10 @@
+import type { ChatMessage } from "../../../types/Chat"
 import type { Output } from "../../../types/Output"
 import type { Show } from "../../../types/Show"
 import type { StageLayout } from "../../../types/Stage"
 import { lastAttemptedLayoutId, lastAttemptedPassword, openLayout, setError, translate } from "./helpers"
 import { send } from "./socket"
-import { _, _get, _set, _update, activeTimers, events, metronome, metronomeTimer, outputSlideCache, progressData, stream, timeFormat, timers, variables } from "./stores"
+import { _, _get, _set, _update, activeTimers, chatMessages, events, metronome, metronomeTimer, outputSlideCache, progressData, stream, timeFormat, timers, variables } from "./stores"
 
 export type ReceiverKey = keyof typeof receiver
 export const receiver = {
@@ -83,6 +84,7 @@ export const receiver = {
     ACTIVE_TIMERS: (data: any) => activeTimers.set(data),
     METRONOME: (data: any) => metronome.set(data),
     METRONOME_TIMER: (data: any) => metronomeTimer.set(data),
+    CHAT: (data: ChatMessage[]) => chatMessages.set(Array.isArray(data) ? data : []),
     REQUEST_PROGRESS: (data: any) => progressData.set(data),
     DATA: (data: any) => {
         if (data.timeFormat) timeFormat.set(data.timeFormat)

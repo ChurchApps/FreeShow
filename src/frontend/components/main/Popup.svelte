@@ -112,7 +112,7 @@
         background-color: rgb(0 0 0 / 0.8);
     }
 
-    @media screen and (max-width: 1000px) {
+    @media screen and (max-width: 1200px) {
         .popup {
             padding: 20px;
             position: absolute;

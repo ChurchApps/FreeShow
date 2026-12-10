@@ -1,7 +1,7 @@
 import type { ItemType } from "../../../../types/Show"
 
 export interface AddItem {
-    id: ItemType | "icon" | "slide_text" | "current_output" | "metronome" | "more" | "dynamic_values"
+    id: ItemType | "slide_text" | "more" | "dynamic_values"
     icon: string
     label: string
     title?: string
@@ -21,10 +21,7 @@ export const slideItems: AddItemGroup[] = [
     },
     {
         // label: "media",
-        items: [
-            { id: "media", icon: "image", label: "items.media" },
-            { id: "camera", icon: "camera", label: "items.camera" }
-        ]
+        items: [{ id: "media", icon: "image", label: "items.media" }]
     },
     {
         items: [
@@ -48,13 +45,14 @@ export const slideItems: AddItemGroup[] = [
                 icon: "arrow_back_modern",
                 label: "main.more",
                 children: [
-                    { id: "web", icon: "web", label: "items.web" },
                     { id: "qr_code", icon: "qr_code", label: "items.qr_code" },
                     { id: "slide_tracker", icon: "percentage", label: "items.slide_tracker" },
                     { id: "events", icon: "calendar", label: "items.events" },
-                    { id: "weather", icon: "cloud", label: "items.weather" },
                     { id: "visualizer", icon: "visualizer", label: "items.visualizer" },
-                    { id: "captions", icon: "captions", label: "items.captions" }
+                    { id: "web", icon: "web", label: "items.web" },
+                    // "Integration" items:
+                    { id: "weather", icon: "cloud", label: "items.weather" }, // MET Norway weather API
+                    { id: "captions", icon: "captions", label: "items.captions" } // Caption.ninja closed captioning service
                 ]
             }
         ]
@@ -77,10 +75,7 @@ export const stageItems: AddItemGroup[] = [
         ]
     },
     {
-        items: [
-            { id: "media", icon: "image", label: "items.media" },
-            { id: "camera", icon: "camera", label: "items.camera" }
-        ]
+        items: [{ id: "media", icon: "image", label: "items.media" }]
     },
     {
         items: [
@@ -102,7 +97,8 @@ export const stageItems: AddItemGroup[] = [
                     { id: "qr_code", icon: "qr_code", label: "items.qr_code" },
                     { id: "slide_tracker", icon: "percentage", label: "items.slide_tracker" },
                     { id: "metronome", icon: "metronome", label: "items.metronome" },
-                    { id: "visualizer", icon: "visualizer", label: "items.visualizer" }
+                    { id: "visualizer", icon: "visualizer", label: "items.visualizer" },
+                    { id: "chat", icon: "message", label: "chat.chat" }
                 ]
             }
         ]

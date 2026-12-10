@@ -91,7 +91,7 @@
 
         {#if value?.key === "value" || variable?.type === "number"}
             {#if (variable?.type === "number" && value?.key !== "expression") || variable?.type === "text_set"}
-                <MaterialNumberInput label="variables.value" value={!isNaN(value?.value) ? value?.value || "1" : "1"} step={1} on:change={(e) => updateValue("value", e)} />
+                <MaterialNumberInput label="variables.value" value={value?.value !== undefined && value?.value !== null && value?.value !== "" && !isNaN(value?.value) ? value.value : 1} step={1} on:change={(e) => updateValue("value", e)} />
             {:else}
                 <MaterialTextInput label="variables.value" value={isNaN(value?.value) ? value?.value || "" : ""} placeholder={value?.key === "expression" ? "Use math & dynamic variable values" : ""} on:change={(e) => updateValue("value", e)} />
             {/if}

@@ -49,8 +49,8 @@
         const lastStateId = Object.keys(currentlyTransitioning).pop()
         if (lastStateId) {
             const lastState = currentlyTransitioning[lastStateId]
-            const { autoFontSize: _oldAuto, ...oldItem } = lastState.item || {}
-            const { autoFontSize: _newAuto, ...newItem } = item || {}
+            const { id: _oldId, autoFontSize: _oldAuto, ...oldItem } = lastState.item || {}
+            const { id: _newId, autoFontSize: _newAuto, ...newItem } = item || {}
             if (JSON.stringify(oldItem) === JSON.stringify(newItem) && JSON.stringify(lastState.lines) === JSON.stringify(lines) && JSON.stringify(lastState.outSlide) === JSON.stringify(outSlide) && JSON.stringify(lastState.currentSlide) === JSON.stringify(currentSlide)) {
                 if (item?.autoFontSize !== lastState.item?.autoFontSize) {
                     lastState.item = clone(item)

@@ -34,7 +34,7 @@ export function getSyncProvider(): SyncProviderId {
 export async function setupCloudSync(auto: boolean = false, providerId: SyncProviderId = getSyncProvider()) {
     queueProviderSync(auto)
 
-    if (get(cloudSyncData).enabled === false) {
+    if (auto && get(cloudSyncData).enabled === false) {
         syncFinished()
         return
     }

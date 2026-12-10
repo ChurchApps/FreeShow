@@ -193,7 +193,7 @@
     $: currentBibleData = data[previewBibleId] || null
     $: currentBible = currentBibleData?.bibleData?.data || null
     $: books = currentBible?.books || null
-    $: chapters = currentBibleData?.bookData?.data?.chapters || null
+    $: chapters = currentBibleData?.bookData?.data?.chapters?.filter((chapter) => chapter?.number != null) || null
     // $: verses = currentBibleData?.chapterData?.data?.verses || null
     $: verses = currentBibleData?.chapterData?.data?.verses?.map((a) => ({ ...a, text: currentBibleData?.chapterData?.getVerse(a.number).getHTML() || "" })) || null
 

@@ -4,8 +4,7 @@ import path from "path"
 import type { DownloadManager } from "./DownloadManager"
 
 const SHERPA_VERSION = "2.0.1"
-// sherpa-onnx-node does not work on Intel macOS (darwin-x64)
-const SUPPORTED_TARGETS = new Set(["win-x64", "win-arm64", "win-ia32", "darwin-arm64", "linux-x64", "linux-arm64"])
+const SUPPORTED_TARGETS = new Set(["win-x64", "win-arm64", "win-ia32", "darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"])
 
 const getTarget = () => `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`
 const getPlatformPackage = () => `sherpa-onnx-${getTarget()}`

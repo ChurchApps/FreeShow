@@ -85,7 +85,7 @@
     $: wetPct = Math.round(config.wet * 100)
 </script>
 
-<div class="reverb-container" style="--accent: #9952ad;">
+<div class="reverb-container" style="--accent: #9152ad;">
     <div class="viz-wrap">
         <div class="viz-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} title="Drag envelope for room size & dampening • Drag right bar for wet mix">
             <svg width={canvasW} height={canvasH} class="viz-svg">

@@ -1,12 +1,16 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../../../types/Channels"
+import { Main } from "../../../../types/IPC/Main"
+import { ToMain } from "../../../../types/IPC/ToMain"
 import type { Condition, ConditionValue, Item, ItemType, Slide } from "../../../../types/Show"
 import type { StageItem } from "../../../../types/Stage"
 import { AudioMicrophone } from "../../../audio/audioMicrophone"
-import { activeEdit, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, outputs, outputSlideCache, overlays, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
+import { destroyMain, receiveToMain, sendMain } from "../../../IPC/main"
+import { activeEdit, activePopup, activeShow, activeStage, activeTimers, allOutputs, audioChannelsData, os, outputs, outputSlideCache, overlays, popupData, refreshEditSlide, showsCache, stageShows, templates, timers, variables } from "../../../stores"
 import { isOutputWindow } from "../../../utils/common"
 import { send } from "../../../utils/request"
+import { mediaExtensions } from "../../../values/extensions"
 import { addSlideAction } from "../../actions/actions"
 import { createNewTimer, getCurrentTimerValue } from "../../drawer/timers/timers"
 import { clone, keysToID, sortByName } from "../../helpers/array"
@@ -82,16 +86,21 @@ export function addItem(type: ItemType, id: string | null = null, options: any =
             styleString += `${key}: ${value};`
         })
         newData.style = styleString
-    } else if (type === "media") newData.src = options.src || ""
-    else if (type === "camera") {
-        newData.device = options.device || {
-            id: options.id || "",
-            type: options.type || "camera",
-            name: options.name || "",
-            group: options.group || options.cameraGroup || ""
+    } else if (type === "media") {
+        // Media input type
+        if (options.mediaType === "input" || options.device) {
+            newData.mediaType = "input"
+            newData.device = options.device || {
+                id: options.id || "",
+                type: options.type || "camera",
+                name: options.name || "",
+                group: options.group || options.cameraGroup || ""
+            }
+        } else {
+            newData.src = options.src || ""
         }
     } else if (type === "variable") newData.variable = { id: "" }
-    else if (type === "web") newData.web = { url: "" }
+    else if (type === "web") newData.web = { src: options.src || "" }
     else if (type === "qr_code") newData.qr_code = { text: "" }
     else if (type === "captions") newData.captions = { roomId: "freeshow" + uid(6) }
     else if (type === "chart") newData.chart = { type: "bar", data: "" }
@@ -411,7 +420,7 @@ function getTempItems(item: Item, allItems: Item[]) {
 
 const conditionResultCache = new Map<string, { result: boolean; timestamp: number }>()
 
-export function isConditionMet(condition: Condition | undefined, itemsText: string, type: "default" | "stage", _updater: any = null) {
+export function isConditionMet(condition: Condition | undefined, itemsText: string, type: "default" | "stage", _updater: any = null, noCache = false) {
     if (!condition) return true
 
     if (!Array.isArray(condition)) {
@@ -420,9 +429,11 @@ export function isConditionMet(condition: Condition | undefined, itemsText: stri
     if (!condition.length) return true
 
     const cacheKey = `${type}_${itemsText}_${_updater || 0}_${JSON.stringify(condition)}`
-    const cached = conditionResultCache.get(cacheKey)
-    if (cached && Date.now() - cached.timestamp < 200) {
-        return cached.result
+    if (!noCache) {
+        const cached = conditionResultCache.get(cacheKey)
+        if (cached && Date.now() - cached.timestamp < 200) {
+            return cached.result
+        }
     }
 
     // remove unused scripture dynamic values ({scripture_X} / {scriptureNUM_X})
@@ -440,8 +451,10 @@ export function isConditionMet(condition: Condition | undefined, itemsText: stri
         })
     })
 
-    if (conditionResultCache.size > 200) conditionResultCache.clear()
-    conditionResultCache.set(cacheKey, { result: conditionMet, timestamp: Date.now() })
+    if (!noCache) {
+        if (conditionResultCache.size > 200) conditionResultCache.clear()
+        conditionResultCache.set(cacheKey, { result: conditionMet, timestamp: Date.now() })
+    }
 
     return conditionMet
 }
@@ -478,7 +491,7 @@ export function checkConditionValue(cVal: ConditionValue, itemsText: string, typ
         } else {
             value = "-60"
         }
-    }
+    } else if (element === "computerName") value = get(os)?.name || ""
 
     if (operator === "is") {
         return value === dataValue
@@ -638,4 +651,34 @@ export function deleteLinkedItemFromSlides(itemIndex: number, scope: "other" | "
     }
 
     history({ id: "UPDATE", newData: { data: slides, key: "slides" }, oldData: { id: showId }, location: { page: "edit", id: "show_key", override: "delete_linked_item" } })
+}
+
+let activeMediaPickerListener = ""
+export function handleEmptyMediaClick(e: MouseEvent, item: Item | StageItem | null | undefined, onUpdate: (key: "src" | "device", value: any) => void) {
+    const isInput = item?.type === "camera" || (item?.type === "media" && item.mediaType === "input")
+    if (!item || (isInput ? item.device : item.type !== "media" || item.src)) return
+
+    window.addEventListener(
+        "mouseup",
+        (up) => {
+            if (Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) >= 4) return
+
+            if (isInput) {
+                popupData.set({ active: "", id: "device", trigger: (v) => v && onUpdate("device", v) })
+                activePopup.set("choose_media_input")
+                return
+            }
+
+            if (activeMediaPickerListener) destroyMain(activeMediaPickerListener)
+            const id = uid()
+            activeMediaPickerListener = receiveToMain(ToMain.OPEN_FILE2, (data) => {
+                if (data.id !== id || data.channel !== "MEDIA") return
+                destroyMain(activeMediaPickerListener)
+                activeMediaPickerListener = ""
+                if (data.files?.[0]) onUpdate("src", data.files[0])
+            })
+            sendMain(Main.OPEN_FILE, { channel: "MEDIA", id, filter: { name: "Media files", extensions: mediaExtensions }, multiple: false })
+        },
+        { once: true }
+    )
 }

@@ -13,6 +13,7 @@
     import Navigation from "../drawer/Navigation.svelte"
     import { keysToID } from "../helpers/array"
     import { history } from "../helpers/history"
+    import { setDrawerTabData } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
     import { selectTextOnFocus } from "../helpers/inputActions"
     import { setOutput } from "../helpers/output"
@@ -98,10 +99,7 @@
         // if drawer is closed when searching, set category to "all"
         if (e === null && ["shows", "overlays", "templates", "media", "audio"].includes($activeDrawerTab)) {
             if ($activeDrawerTab === "media") mediaOptions.update((a) => ({ ...a, view: "all" }))
-            drawerTabsData.update((a) => {
-                a[$activeDrawerTab].activeSubTab = "all"
-                return a
-            })
+            setDrawerTabData($activeDrawerTab, "all")
         }
     }
 
@@ -176,10 +174,7 @@
             const mediaTab = ["media", "audio"].includes($activeDrawerTab)
             if (isClosed && mediaTab) {
                 activeDrawerTab.set("shows")
-                drawerTabsData.update((a) => {
-                    a.shows.activeSubTab = "all"
-                    return a
-                })
+                setDrawerTabData("shows", "all")
             }
         } else if (ctrlKey === "d" && !isTypingTarget(document.activeElement)) {
             if (!$selected?.id && !$activeEdit.items.length) click(null)

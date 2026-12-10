@@ -62,7 +62,7 @@ export const actionData = {
     start_rtmp_stream: { name: "output.start_streaming (RTMP)", icon: "record", input: "id" },
     stop_rtmp_stream: { name: "output.stop_streaming (RTMP)", icon: "stop", input: "id", red: true },
     start_output_recording: { name: "actions.start_recording", icon: "record", input: "id" },
-    stop_output_recording: { name: "actions.stop_recording", icon: "stop", red: true },
+    stop_output_recording: { name: "actions.stop_recording", icon: "stop", input: "id", red: true },
     lock_output: { canAddMultiple: true, name: "actions.toggle_output_lock", icon: "locked", input: "output_lock" },
     toggle_output_windows: { name: "actions.toggle_output_windows", icon: "outputs", input: "toggle", incompatible: ["toggle_output"] },
     toggle_output: { canAddMultiple: true, name: "actions.toggle_output_window", icon: "outputs", input: "toggle_output", incompatible: ["toggle_output_windows"] },

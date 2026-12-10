@@ -940,6 +940,7 @@
     },
     "conditions": {
         "show_item": "Show item if",
+        "trigger_if": "Trigger if",
         "has": "has",
         "has_not": "has not",
         "is": "is",

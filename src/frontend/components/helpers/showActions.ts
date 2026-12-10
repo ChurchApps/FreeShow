@@ -499,10 +499,8 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     } else playOutputStyleTemplateActions(outputIds)
 
     function nextSlideTimers(outputId) {
-        // clear any active slide timers
-        Object.keys(get(slideTimers)).forEach((id) => {
-            if (outputIds.includes(id)) get(slideTimers)[id].timer?.clear()
-        })
+        // clear any active slide timer for this output
+        get(slideTimers)[outputId]?.timer?.clear()
 
         if ((duration || 0) > 0) {
             // outTransition.set({ duration })
@@ -551,10 +549,6 @@ function playOutputStyleTemplateActions(outputIds: string[]) {
 
         templateSettings.forEach((action) => runAction(action, { source: "slide" }))
     })
-}
-
-export function startShowSync(showId: string) {
-    startShow(showId)
 }
 
 export async function startShow(showId: string) {
@@ -797,6 +791,7 @@ export function getDynamicIds(noVariables = false, mode: null | "scripture" | "d
                 timersList.push(`timer_s_${getVariableNameId(name)}`)
                 timersList.push(`timer_mp_${getVariableNameId(name)}`)
                 timersList.push(`timer_sp_${getVariableNameId(name)}`)
+                timersList.push(`timer_seconds_${getVariableNameId(name)}`)
             }
         })
 
@@ -861,8 +856,12 @@ export function getVariableValue(dynamicId: string, ref: any = null): string | s
             }
         }
         if (!variable && nameId.includes("__")) {
-            const textSetId = nameId.slice(0, nameId.indexOf("__")).replace(/#\d+/, "")
-            variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === textSetId)
+            const rawTextSetId = nameId.slice(0, nameId.indexOf("__"))
+            variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === rawTextSetId)
+            if (!variable) {
+                const textSetId = rawTextSetId.replace(/#\d+/, "")
+                variable = Object.values(get(variables)).find((a) => getVariableNameId(a.name) === textSetId)
+            }
         }
         if (!variable) return ""
 
@@ -966,8 +965,9 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
     const processed = new Set<string>()
 
     for (const token of matches) {
-        // Parse dynamicId by ignoring optional offset ([+-]\d+), index (#\d+), or fallbacks (|/?) before the closing brace
-        const dynamicId = token.slice(1, -1).match(/^([^#|?]+?)(?:[+-]\d+)?(?:#\d+)?(?:[|?].*)?$/)?.[1] || ""
+        // Parse dynamicId by checking full ID first (supports # in variable names), then ignoring optional offset ([+-]\d+), index (#\d+), or fallbacks (|/?)
+        const baseWithoutFallback = token.slice(1, -1).replace(/[|?].*$/, "")
+        const dynamicId = validIds.has(baseWithoutFallback) ? baseWithoutFallback : baseWithoutFallback.match(/^(.+?)(?:[+-]\d+)?(?:#\d+)?$/)?.[1] || ""
         if (!dynamicId || processed.has(dynamicId) || !validIds.has(dynamicId)) continue
         processed.add(dynamicId)
 
@@ -1009,20 +1009,26 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
         }
 
         if (dynamicId.startsWith("timer_")) {
+            let totalSec = dynamicId.startsWith("timer_seconds_")
             let minP = dynamicId.startsWith("timer_mp_")
             let secP = dynamicId.startsWith("timer_sp_")
             let min = !minP && dynamicId.startsWith("timer_m_")
-            let sec = !secP && dynamicId.startsWith("timer_s_")
+            let sec = !secP && !totalSec && dynamicId.startsWith("timer_s_")
 
-            const nameId = dynamicId.slice(min || sec ? 8 : minP || secP ? 9 : 6)
+            const nameId = dynamicId.slice(totalSec ? 14 : min || sec ? 8 : minP || secP ? 9 : 6)
             const timer = keysToID(get(timers)).find((a) => getVariableNameId(a.name) === nameId)
-            if (!timer) return minP || secP ? "00" : min || sec ? "0" : "00:00"
+            if (!timer) return minP || secP ? "00" : min || sec || totalSec ? "0" : "00:00"
 
             const today = new Date()
             const currentTime = Math.floor(getCurrentTimerValue(timer, { id: timer.id }, today))
 
             const overflow = !!timer.overflow
             const isOverflowing = getTimerOverflow()
+
+            if (totalSec) {
+                if (isOverflowing) return `-${Math.abs(currentTime)}`
+                return currentTime.toString()
+            }
 
             if ((min || sec || minP || secP) && isOverflowing) {
                 if (min || minP || !overflow) return minP || secP ? "00" : "0"

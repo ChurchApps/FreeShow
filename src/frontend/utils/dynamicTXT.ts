@@ -22,7 +22,7 @@ export function getTXT(url: string, updateTime: number | string | undefined): st
     isFetching[queryKey] = true
 
     if (isHttp) {
-        fetch(url)
+        fetch(url, { signal: AbortSignal.timeout(15_000) })
             .then((response) => {
                 if (!response.ok) {
                     console.error(`HTTP error: ${response.status}`)

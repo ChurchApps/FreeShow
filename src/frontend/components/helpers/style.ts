@@ -51,7 +51,7 @@ export function removeText(value: string): string {
 }
 
 export function getItemStyle(style: string | undefined, isCropped = false): string {
-    if (!style) return ""
+    if (!style || typeof style !== "string") return ""
     if (isCropped) {
         return style
             .split(";")

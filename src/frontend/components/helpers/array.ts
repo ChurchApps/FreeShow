@@ -272,5 +272,11 @@ export function rangeSelect(e: any, currentlySelected: (number | string)[], newS
 
 // compare two objects, check that they are identical, regardless of key order
 export function areObjectsEqual(a: Record<string, any>, b: Record<string, any>): boolean {
-    return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+    try {
+        if (!a || !b || typeof a !== "object" || typeof b !== "object") return false
+        return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+    } catch (err) {
+        console.warn("Failed to compare objects:", err)
+        return false
+    }
 }

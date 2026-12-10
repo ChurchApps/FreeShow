@@ -151,7 +151,7 @@
         if (!pingbackUrl) return
 
         console.log(`[Provider] Sending pingback after 30s playback:`, { url: pingbackUrl, method: "GET", path: path })
-        fetch(pingbackUrl, { method: "GET", mode: "no-cors" })
+        fetch(pingbackUrl, { method: "GET", mode: "no-cors", signal: AbortSignal.timeout(10_000) })
             .then(() => console.log(`[Provider] Pingback sent successfully to: ${pingbackUrl}`))
             .catch((error) => {
                 console.error(`[Provider] Pingback failed:`, error)

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { uid } from "uid"
     import { activePopup, drawerTabsData, selected, variables } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -161,8 +162,9 @@
             return a
         })
     })
+    const EMPTY_TEXT_SET = [{}]
     const { dragOverIndex: dragOverSetIndex, draggedIndices: draggedSetIndices } = dragReorderSets
-    $: displayTextSets = dragReorderSets.getReorderedList(currentVariable.textSets?.length ? currentVariable.textSets : [{}], $draggedSetIndices, $dragOverSetIndex)
+    $: displayTextSets = dragReorderSets.getReorderedList(currentVariable.textSets?.length ? currentVariable.textSets : EMPTY_TEXT_SET, $draggedSetIndices, $dragOverSetIndex)
 
     const dragReorderKeys = createDragReorder((fromIndices, toIndex) => {
         currentVariable.textSetKeys = dragReorderKeys.getReorderedList(currentVariable.textSetKeys || [], fromIndices, toIndex)
@@ -241,10 +243,41 @@
         })
     }
 
+    $: hasTextSetValues = !!currentVariable.textSets?.some((set) => Object.values(set || {}).some((v) => v?.length))
+
+    let previousTextSets: { [key: string]: string }[] | null = null
+    let revertTimeout: NodeJS.Timeout | null = null
+    onDestroy(() => {
+        if (revertTimeout) clearTimeout(revertTimeout)
+    })
+
     function resetTextSetValues() {
         if (!currentVariable.textSets) return
 
+        previousTextSets = clone(currentVariable.textSets)
+        if (revertTimeout) clearTimeout(revertTimeout)
+        revertTimeout = setTimeout(() => {
+            previousTextSets = null
+            revertTimeout = null
+        }, 5000)
+
         currentVariable.textSets = currentVariable.textSets.map(() => ({}))
+
+        variables.update((a) => {
+            a[variableId] = currentVariable
+            return a
+        })
+    }
+
+    function revertTextSetValues() {
+        if (!previousTextSets) return
+
+        currentVariable.textSets = previousTextSets
+        previousTextSets = null
+        if (revertTimeout) {
+            clearTimeout(revertTimeout)
+            revertTimeout = null
+        }
 
         variables.update((a) => {
             a[variableId] = currentVariable
@@ -354,7 +387,11 @@
             </div>
         {/if}
     {:else if currentVariable.type === "text_set"}
-        <MaterialButton class="popup-options" icon="reset" iconSize={1.1} title="actions.reset" on:click={resetTextSetValues} white />
+        {#if previousTextSets}
+            <MaterialButton class="popup-options" icon="undo" iconSize={1.1} title="actions.undo" on:click={revertTextSetValues} white />
+        {:else}
+            <MaterialButton class="popup-options" icon="reset" iconSize={1.1} title="actions.reset" disabled={!hasTextSetValues} on:click={resetTextSetValues} white />
+        {/if}
 
         {#each displayTextSets as textSet, i (textSet)}
             {@const isSetPlaceholder = $dragOverSetIndex !== null && $draggedSetIndices.some((dIdx) => textSet === currentVariable.textSets?.[dIdx])}

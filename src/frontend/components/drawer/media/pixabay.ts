@@ -13,7 +13,7 @@ export async function loadFromPixabay(query = "", video = false): Promise<any[]>
         url += encodeURIComponent(query)
 
         let hits: any = []
-        fetch(url)
+        fetch(url, { signal: AbortSignal.timeout(15_000) })
             .then((response) => response.json())
             .then((data) => {
                 // https://pixabay.com/api/?key={API_KEY}&q=yellow+flowers&image_type=photo&pretty=true

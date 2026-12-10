@@ -409,6 +409,7 @@ class CameraManager {
         for (const id of startupIds) {
             const entry = this.streams.get(id)
             if (!entry || !entry.stream?.active || entry.stream.getTracks().some((t) => t.readyState === "ended")) {
+                entry?.stream?.getTracks().forEach((t) => t.stop())
                 this.streams.delete(id)
                 const camera = await this.getCameraFromId(id)
                 if (camera) {

@@ -13,7 +13,7 @@ export async function loadFromUnsplash(query = ""): Promise<any[]> {
         url += encodeURIComponent(query)
 
         let results: any = []
-        fetch(url)
+        fetch(url, { signal: AbortSignal.timeout(15_000) })
             .then((response) => response.json())
             .then((data) => {
                 results = data.results.map((media) => {

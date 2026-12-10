@@ -24,7 +24,7 @@ interface VEvent {
     "DTEND;TZID=Europe/Oslo"?: string
     DTEND?: string
     RRULE?: string // FREQ=WEEKLY;WKST=MO;UNTIL={DATE};INTERVAL={NUMBER};BYDAY={WEEKDAY}
-    EXDATE?: string
+    EXDATE?: string | string[]
     DTSTAMP?: string
     DTSTART?: string
     "DTSTART;VALUE=DATE"?: string
@@ -181,16 +181,15 @@ export function convertCalendar(data: any) {
             }
 
             const exdateKey: string = Object.keys(event).find((a) => a.startsWith("EXDATE") || a.includes("EXDATE")) || ""
-            const exdateVal: string = (event as any)[exdateKey] || ""
-            const exdates = exdateVal
-                ? exdateVal
-                      .split(",")
-                      .map((d) => {
-                          const clean = d.trim()
-                          return clean.length >= 8 ? `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}` : ""
-                      })
-                      .filter(Boolean)
-                : []
+            const exdateVal: string | string[] | undefined = (event as any)[exdateKey]
+            const exdateValues = Array.isArray(exdateVal) ? exdateVal : exdateVal ? [exdateVal] : []
+            const exdates = exdateValues
+                .flatMap((value) => value.split(","))
+                .map((d) => {
+                    const clean = d.trim()
+                    return clean.length >= 8 ? `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}` : ""
+                })
+                .filter(Boolean)
 
             const eventId = event.UID || uid()
             const group = eventId

@@ -35,7 +35,8 @@ ipcMain.on("DO_WHIP_POST", async (event, { outputId, url, token, sdp }) => {
         const res = await fetch(url, {
             method: "POST",
             headers,
-            body: sdp
+            body: sdp,
+            signal: AbortSignal.timeout(30_000)
         })
 
         const responseText = await res.text()
@@ -75,7 +76,8 @@ ipcMain.on("DO_WHIP_DELETE", async (_event, { outputId, url, token }) => {
 
         const res = await fetch(url, {
             method: "DELETE",
-            headers
+            headers,
+            signal: AbortSignal.timeout(15_000)
         })
 
         console.log(`[WebRtcHost Main] WHIP DELETE response received with status: ${res.status} ${res.statusText}`)

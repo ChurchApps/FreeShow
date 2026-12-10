@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Item, Slide } from "../../../../types/Show"
-    import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, showsCache, templates, variables } from "../../../stores"
+    import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, overlays, showsCache, templates, variables } from "../../../stores"
     import { startResizing } from "../../../utils/cursor"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
@@ -14,6 +14,7 @@
     import { getItemStyle, getStyles } from "../../helpers/style"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import SlideItems from "../../slide/SlideItems.svelte"
+    import { handleEmptyMediaClick } from "../scripts/itemHelpers"
     import { getShapeGuideStyle, getShapeOutsideStyle, parseShapeOutsideValue } from "../scripts/shapeOutside"
     import { addStyleString } from "../scripts/textStyle"
     import EditboxCropping from "./EditboxCropping.svelte"
@@ -41,6 +42,38 @@
     let cropElem: EditboxCropping | undefined
     let cropActive = false
     let cropPreview = { top: 0, right: 0, bottom: 0, left: 0 }
+
+    // reduce opacity of all items on top, so we can fully see and control the selected item
+    function overlapsSelected(elem: HTMLElement | undefined, selectedItems: number[], currentIndex: number, _style?: string, _slideItems?: Item[]) {
+        if (!elem || !selectedItems.length || selectedItems.includes(currentIndex)) return false
+
+        const parent = elem.parentElement
+        if (!parent) return false
+
+        const rect = elem.getBoundingClientRect()
+        return selectedItems.some((selectedIndex) => {
+            if (currentIndex <= selectedIndex) return false
+            const selectedElem = parent.querySelector(`.editItem[data-index="${selectedIndex}"]`)
+            if (!selectedElem) return false
+            const sRect = selectedElem.getBoundingClientRect()
+            return rect.left < sRect.right && rect.right > sRect.left && rect.top < sRect.bottom && rect.bottom > sRect.top
+        })
+    }
+
+    $: isAboveSelected = overlapsSelected(itemElem, $activeEdit.items, index, item?.style, slide?.items)
+
+    function updateEmptyMedia(key: "src" | "device", value: any) {
+        const refType = ref.type || "show"
+        if (refType === "overlay" || refType === "template") {
+            ;(refType === "overlay" ? overlays : templates).update((a) => {
+                if (a[ref.id]?.items?.[index]) a[ref.id].items[index][key] = value
+                return a
+            })
+            return
+        }
+
+        history({ id: "setItems", newData: { style: { key, values: [value] } }, location: { page: "edit", show: $activeShow!, slide: ref.id, items: [index] } })
+    }
 
     export let mouse: any = {}
     function mousedown(e: any) {
@@ -87,6 +120,10 @@
                 },
                 { once: true }
             )
+        }
+
+        if (!plain && !isLocked && !rightClick && !e.shiftKey && !e.target.closest(".line, .square, .rotate, .radius, .cropHandle, .cropOverlay, .shapeOutsideGuide")) {
+            handleEmptyMediaClick(e, item, updateEmptyMedia)
         }
 
         // deselect selected text
@@ -302,13 +339,14 @@
     bind:this={itemElem}
     class={plain ? "editItem" : `editItem item ${isLocked ? "" : "context #edit_box"}`}
     class:selected={$activeEdit.items.includes(index)}
+    class:aboveSelected={isAboveSelected}
     class:decoration={item?.decoration}
     class:isDisabledVariable
     class:chords={chordsMode}
     class:isOptimized
     class:showOverflow={item?.type === "table" || cropActive}
     class:isShiftPressed
-    style="{plain ? 'width: 100%;' : `${getCustomStyle(getItemStyle(item?.style, isCroppedItem(item)), customOutputId)}; outline: ${3 / ratio}px solid rgb(255 255 255 / 0.2);z-index: ${index + 1 + ($activeEdit.items.includes(index) ? 100 : 0)};${filter ? 'filter: ' + filter + ';' : ''}${backdropFilter ? 'backdrop-filter: ' + backdropFilter + ';' : ''}`}{cssVariables}{fixedWidth}"
+    style="{plain ? 'width: 100%;' : `${getCustomStyle(getItemStyle(item?.style, isCroppedItem(item)), customOutputId)}; outline: ${3 / ratio}px solid rgb(255 255 255 / 0.2);z-index: ${index + 1};${filter ? 'filter: ' + filter + ';' : ''}${backdropFilter ? 'backdrop-filter: ' + backdropFilter + ';' : ''}`}{cssVariables}{fixedWidth}"
     data-index={index}
     on:mousedown={mousedown}
     on:dblclick={dblclick}
@@ -395,6 +433,11 @@
     }
     .mediaFrame.showOverflow {
         overflow: visible;
+    }
+
+    .editItem.aboveSelected {
+        pointer-events: none !important;
+        opacity: 0.2 !important;
     }
 
     .item.decoration:not(.selected) {

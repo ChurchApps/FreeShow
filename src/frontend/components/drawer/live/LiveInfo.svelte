@@ -5,6 +5,7 @@
     import Button from "../../inputs/Button.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import { mediaRecorderIsPaused, stopMediaRecorder, toggleMediaRecorder } from "./recorder"
+    import VDONinjaInfo from "./VDONinjaInfo.svelte"
 
     export let optionsOpen: boolean
 
@@ -57,7 +58,7 @@
             {/if}
         </FolderPicker> -->
 
-        <Button on:click={stopMediaRecorder} center dark>
+        <Button on:click={() => stopMediaRecorder()} center dark>
             <Icon id="export" size={1.2} right />
             <T id="actions.export_recording" />
         </Button>
@@ -72,6 +73,8 @@
             <MaterialTextInput label="inputs.group" title="settings.comma_seperated" value={$special?.ndiInputGroups || ""} placeholder="public" on:change={(e) => updateSpecial("ndiInputGroups", e.detail)} />
         </div>
     {/if}
+{:else if active === "vdo"}
+    <VDONinjaInfo {optionsOpen} />
 {/if}
 
 <style>

@@ -231,8 +231,9 @@ export function _show(id = "active") {
                         slideIds.forEach((slideId) => {
                             items.forEach((item: any) => {
                                 if (!a[id]?.slides?.[slideId]) return
-                                if (!a[id].slides[slideId].items) a[id].slides[slideId].items = []
-                                a[id].slides[slideId].items.push(item)
+                                const slide = a[id].slides[slideId]
+                                if (!Array.isArray(slide.items)) slide.items = []
+                                slide.items.push(item)
                             })
                         })
 
@@ -400,7 +401,7 @@ export function _show(id = "active") {
                         let layoutIndex = -1
                         shows[id].layouts[layoutId]?.slides?.forEach((layoutSlide: any, index: number) => {
                             if (!layoutSlide) return
-                            if (!shows[id].slides[layoutSlide.id]) {
+                            if (!shows[id].slides?.[layoutSlide.id]) {
                                 console.error("MISSING SLIDE")
                                 // missing slides can cause index problems, this will delete the layout id
                                 showsCache.update((cache) => {

@@ -9,6 +9,7 @@
     import { getAccess } from "../../../utils/profile"
     import { keysToID, sortObject } from "../../helpers/array"
     import { addDrawerFolder } from "../../helpers/dropActions"
+    import { setDrawerTabData } from "../../helpers/historyHelpers"
     import Icon from "../../helpers/Icon.svelte"
     import { countFolderMediaItems } from "../../helpers/media"
     import T from "../../helpers/T.svelte"
@@ -111,10 +112,7 @@
             return a
         })
 
-        drawerTabsData.update((a) => {
-            a.audio.activeSubTab = playlistId
-            return a
-        })
+        setDrawerTabData("audio", playlistId)
 
         activeRename.set("category_audio_" + playlistId)
     }

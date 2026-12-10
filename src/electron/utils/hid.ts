@@ -35,9 +35,13 @@ function openDevice(path: string): HID {
     return new nodeHid.HID(path, { nonExclusive: true })
 }
 
+const HID_REPEAT_INTERVAL_MS = 800
+
 type HidGroup = {
     device: HID
     closed: boolean
+    lastData: string
+    lastTime: number
 }
 
 let supportedDevicesCache: HidDevice[] = []
@@ -220,14 +224,25 @@ export async function hidAwaitInput(data: { path: string }) {
         return
     }
 
-    const group: HidGroup = { device, closed: false }
+    const group: HidGroup = { device, closed: false, lastData: "", lastTime: 0 }
     devices[deviceId] = group
     console.info("HID LISTENING:", deviceId)
 
     device.on("data", (data: Buffer | number[]) => {
         if (group.closed) return
-        if (Array.from(data).every((value) => !value)) return
-        emitHidData(deviceId, data)
+        const bytes = Array.from(data)
+        if (bytes.every((value) => !value)) {
+            group.lastData = ""
+            return
+        }
+
+        const key = bytes.join(",")
+        const now = Date.now()
+        if (key === group.lastData && now - group.lastTime < HID_REPEAT_INTERVAL_MS) return
+
+        group.lastData = key
+        group.lastTime = now
+        emitHidData(deviceId, bytes)
     })
 
     device.on("error", (err) => {

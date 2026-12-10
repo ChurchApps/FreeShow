@@ -2,7 +2,7 @@
     import { onDestroy, onMount } from "svelte"
     import type { CustomFont, Item, ItemType, Slide } from "../../../../types/Show"
     import { activeEdit, activePopup, activeShow, alertMessage, categories, media, styles as outputStyles, overlays, selected, shownTips, showsCache, special, templates, theme, themes, timers } from "../../../stores"
-    import { getNormalizedKey, isFormattingKey } from "../../../utils/shortcuts"
+    import { getNormalizedKey } from "../../../utils/shortcuts"
     import { newToast } from "../../../utils/common"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
@@ -12,7 +12,7 @@
     import { _show } from "../../helpers/shows"
     import { getStyles } from "../../helpers/style"
     import { MAX_FONT_SIZE } from "../scripts/autosize"
-    import { addFilterString, addStyle, addStyleString, getItemStyleAtPos, getItemText, getLastLineAlign, getLineText, getSelectionRange } from "../scripts/textStyle"
+    import { addFilterString, addStyle, addStyleString, getItemStyleAtPos, getItemText, getLastLineAlign, getLineText, getSavedRange, getSelectionRange, isSelectionBackward, restoreSelection } from "../scripts/textStyle"
     import { itemBoxes, setBoxInputValue } from "../values/boxes"
     import { VideoPlayer } from "../../media/video/videoPlayer"
     import EditValues from "./EditValues.svelte"
@@ -78,26 +78,17 @@
     }
 
     function getTextSelection(e: any = null) {
-        if (e) {
-            if (e.target.closest(".menus") || e.target.closest(".popup") || e.target.closest(".drawer") || e.target.closest(".chords") || e.target.closest(".contextMenu") || e.target.closest(".editTools")) return
-        }
+        const IGNORED_SELECTION_TARGETS = ".menus, .popup, .drawer, .chords, .contextMenu, .editTools"
+        if (e?.target?.closest?.(IGNORED_SELECTION_TARGETS)) return
 
         const activeEl = document.activeElement as HTMLElement | null
-        if (activeEl?.closest(".tools") || activeEl?.closest(".menus") || activeEl?.closest(".popup") || activeEl?.closest(".drawer") || activeEl?.closest(".chords") || activeEl?.closest(".contextMenu") || activeEl?.closest(".editTools") || document.querySelector(".editTools:hover")) return
+        const isFocusedInEdit = !!activeEl?.closest?.(".edit")
+        if (!isFocusedInEdit && (activeEl?.closest(`.tools, ${IGNORED_SELECTION_TARGETS}`) || document.querySelector(".editTools:hover"))) return
 
-        let sel = window.getSelection()
-
-        if (sel?.type === "None") {
-            if (activeEl === document.body) return
-            selection = null
-            activeRowIdx = -1
-            activeColIdx = -1
-            paintHighlight()
-            return
-        }
-
+        const sel = window.getSelection()
         const anchorElem = (sel?.anchorNode as Element)?.nodeType === Node.ELEMENT_NODE ? (sel?.anchorNode as Element) : sel?.anchorNode?.parentElement
-        if (!anchorElem?.closest?.(".edit")) {
+
+        if (sel?.type === "None" || !anchorElem?.closest?.(".edit")) {
             if (activeEl === document.body) return
             selection = null
             activeRowIdx = -1
@@ -106,8 +97,7 @@
             return
         }
 
-        const cellEditElem = anchorElem?.closest(".cell-content.edit")
-        const td = cellEditElem?.closest("td")
+        const td = anchorElem.closest(".cell-content.edit")?.closest("td")
         activeRowIdx = td ? parseInt(td.getAttribute("data-row") || "") : -1
         activeColIdx = td ? parseInt(td.getAttribute("data-col") || "") : -1
 
@@ -117,152 +107,18 @@
 
     function mousedown(e: any) {
         // store if going to a text input in the tools
-        if (e.target.closest(".tools") || e.target.closest(".menus") || e.target.closest(".popup") || e.target.closest(".drawer") || e.target.closest(".chords") || e.target.closest(".contextMenu") || e.target.closest(".editTools")) getTextSelection(e)
+        if (e.target.closest(".tools")) getTextSelection(e)
     }
 
     function keyup(e: KeyboardEvent) {
         if (e.key.includes("Arrow") || e.key === "Home" || e.key === "End" || getNormalizedKey(e).toUpperCase() === "A") getTextSelection(e)
     }
 
-    const formatting = {
-        b: () => ({ id: "style", key: "font-weight", value: "bold" }),
-        i: () => ({ id: "style", key: "font-style", value: "italic" }),
-        u: () => ({ id: "style", key: "text-decoration", value: "underline" })
-    }
-
-    function getFormattingShortcut(e: KeyboardEvent) {
-        if (!isFormattingKey(e)) return null
-        return formatting[getNormalizedKey(e).toLowerCase()] || null
-    }
-
-    function getSelectionPoint(editElem: Element, line: number, pos: number) {
-        const lineElem = editElem.querySelectorAll(".break")[line] || editElem.children[line] || editElem.childNodes[line]
-        if (!lineElem) return null
-
-        let count = 0
-        let lastNode: Node | null = null
-        let lastLen = 0
-
-        const walker = document.createTreeWalker(lineElem, NodeFilter.SHOW_TEXT)
-        let currentNode: Node | null = walker.nextNode()
-
-        while (currentNode) {
-            const textLength = currentNode.textContent?.replaceAll("\n", "")?.length ?? 0
-            lastNode = currentNode
-            lastLen = textLength
-
-            if (pos <= count + textLength) {
-                const localOffset = Math.max(0, pos - count)
-                return { node: currentNode, offset: Math.min(textLength, localOffset) }
-            }
-
-            count += textLength
-            currentNode = walker.nextNode()
-        }
-
-        if (lastNode) {
-            return { node: lastNode, offset: lastLen }
-        }
-
-        return { node: lineElem, offset: 0 }
-    }
-
-    function isSelectionBackward(sel: Selection) {
-        if (!sel.anchorNode || !sel.focusNode) return false
-        if (sel.anchorNode === sel.focusNode) return sel.anchorOffset > sel.focusOffset
-
-        const position = sel.anchorNode.compareDocumentPosition(sel.focusNode)
-        if (position & Node.DOCUMENT_POSITION_PRECEDING) return true
-        return false
-    }
-
-    function getSavedRange(editElem: Element, savedSelection: { start: number; end: number }[]) {
-        const selectedLines = savedSelection.map((line, i) => ({ ...line, line: i })).filter((line) => line.start !== undefined && line.end !== undefined)
-
-        if (!selectedLines.length) return null
-
-        const first = selectedLines[0]
-        const last = selectedLines[selectedLines.length - 1]
-        const startPoint = getSelectionPoint(editElem, first.line, first.start)
-        const endPoint = getSelectionPoint(editElem, last.line, last.end)
-        if (!startPoint || !endPoint) return null
-
-        const range = document.createRange()
-        try {
-            range.setStart(startPoint.node, startPoint.offset)
-            range.setEnd(endPoint.node, endPoint.offset)
-        } catch {
-            return null
-        }
-
-        return { range, startPoint, endPoint }
-    }
-
     function restoreTextSelection(editElem: Element, savedSelection: { start: number; end: number }[], keepBackwardSelection = false) {
-        const saved = getSavedRange(editElem, savedSelection)
-        if (!saved) return false
-        const { range, startPoint, endPoint } = saved
-
-        const activeEl = document.activeElement as HTMLElement | null
-        const isFocusedInEdit = !!activeEl?.closest?.(".edit")
-
-        const sel = window.getSelection()
-        if (sel) {
-            if (isFocusedInEdit) {
-                if (sel.setBaseAndExtent) {
-                    if (keepBackwardSelection) sel.setBaseAndExtent(endPoint.node, endPoint.offset, startPoint.node, startPoint.offset)
-                    else sel.setBaseAndExtent(startPoint.node, startPoint.offset, endPoint.node, endPoint.offset)
-                } else {
-                    sel.removeAllRanges()
-                    sel.addRange(range)
-                }
-            } else {
-                sel.removeAllRanges()
-            }
-        }
-
+        const range = restoreSelection(editElem, savedSelection, keepBackwardSelection)
+        if (!range) return false
         paintHighlight(range)
         return true
-    }
-
-    function keydown(e: KeyboardEvent) {
-        const shortcut = getFormattingShortcut(e)
-        if ((!e.ctrlKey && !e.metaKey) || !shortcut) return
-
-        const liveSelection = getSelectionRange()
-        const hasSelectionRange = !!liveSelection?.some((line) => line.start !== undefined && line.end !== undefined && line.start !== line.end)
-        if (!hasSelectionRange) return
-
-        e.preventDefault()
-
-        const selectionSnapshot = liveSelection.map((line) => ({ ...line }))
-        selection = selectionSnapshot.map((line) => ({ ...line }))
-        const currentDomSelection = window.getSelection()
-        const backwardSelection = currentDomSelection ? isSelectionBackward(currentDomSelection) : false
-
-        let value = shortcut()
-
-        if (value.key === "text-decoration") {
-            // don't remove line-through if underline is toggled
-            const currentVal = styles[value.key] || ""
-            let parts = currentVal.split(" ").filter((p: string) => p)
-            if (parts.includes(value.value)) parts = parts.filter((p: string) => p !== value.value)
-            else parts.push(value.value)
-            value.value = parts.join(" ")
-        } else if (styles[value.key]?.includes(value.value)) {
-            value.value = ""
-        }
-
-        updateValue({ detail: value })
-
-        requestAnimationFrame(() => {
-            const editElem = document.querySelector(".editArea")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
-            if (!editElem) return
-
-            restoreTextSelection(editElem, selectionSnapshot, backwardSelection)
-
-            selection = selectionSnapshot.map((line) => ({ ...line }))
-        })
     }
 
     // -----
@@ -308,14 +164,25 @@
     }
 
     $: if (id === "media" && item) {
+        const isInput = item.mediaType === "input"
         const extension = getExtension(item.src || "")
-        const isVideo = getMediaType(extension) === "video"
+        const isVideo = !isInput && getMediaType(extension) === "video"
+        setBoxInputValue(box, "default", "src", "hidden", isInput)
+        setBoxInputValue(box, "default", "device", "hidden", !isInput)
+
         // setBoxInputValue(box, "default", "muted", "hidden", !isVideo)
         setBoxInputValue(box, "default", "loop", "hidden", !isVideo)
         setBoxInputValue(box, "default", "volume", "hidden", !isVideo)
         setBoxInputValue(box, "default", "speed", "hidden", !isVideo)
         setBoxInputValue(box, "default", "fromTime", "hidden", !isVideo)
         setBoxInputValue(box, "default", "toTime", "hidden", !isVideo)
+
+        if (isInput && item.device) {
+            setBoxInputValue(box, "default", "device", "value", item.device)
+            setBoxInputValue(box, "default", "device", "values", { name: item.device.name || item.device.id || "live.cameras" })
+            if (item.device.name) setBoxInputValue(box, "default", "device", "name", item.device.name)
+            if (item.device.type) setBoxInputValue(box, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")
+        }
 
         // set default values to any global options
         const globalMedia = (item.src && $media[item.src]) || {}
@@ -355,6 +222,7 @@
     }
     let mediaDurations: { [path: string]: number } = {}
 
+    // DEPRECATED in 1.6.8
     $: if (id === "camera" && item) {
         if (item.device) {
             setBoxInputValue(box, "default", "device", "value", item.device)
@@ -384,6 +252,7 @@
         setBoxInputValue(box, "default", "clock.offsetDays", "hidden", !showOffsetDays)
         setBoxInputValue(box, "default", "tip", "hidden", clockType !== "custom")
     }
+    // DEPRECATED in 1.6.8
     $: if (id === "camera" && item) {
         if (item.device?.name) setBoxInputValue(box, "default", "device", "name", item.device.name)
         if (item.device?.type) setBoxInputValue(box, "default", "device", "icon", item.device.type === "ndi" ? "ndi" : item.device.type === "omt" ? "omt" : item.device.type === "screen" ? "screen" : item.device.type === "blackmagic" ? "blackmagic" : "camera")
@@ -551,7 +420,7 @@
 
         // restore text selection visually
         const selectionSnapshot = selection?.map((line) => ({ ...line }))
-        const backwardSelection = window.getSelection() ? isSelectionBackward(window.getSelection()!) : false
+        const backwardSelection = isSelectionBackward(window.getSelection())
         const scheduleRestore = () => {
             if (!selectionSnapshot?.length) return
             requestAnimationFrame(() => {
@@ -776,7 +645,8 @@
         scheduleRestore()
     }
 
-    $: boxSections = box?.sections || {}
+    // hide shadow option from "empty" icon
+    $: boxSections = id === "icon" && item?.id === "empty" ? Object.fromEntries(Object.entries(box?.sections || {}).filter(([k]) => k !== "shadow")) : box?.sections || {}
     function updateValue2(e: any) {
         const input = e.detail
         input.value = input.values.value
@@ -856,7 +726,7 @@
     }
 </script>
 
-<svelte:window on:keyup={keyup} on:keydown={keydown} on:mouseup={getTextSelection} on:mousedown={mousedown} />
+<svelte:window on:keyup={keyup} on:mouseup={getTextSelection} on:mousedown={mousedown} />
 
 {#if loaded}
     <EditValues sections={boxSections} {item} {styles} {customValues} {customLocalFonts} type="text" on:change={updateValue2} />

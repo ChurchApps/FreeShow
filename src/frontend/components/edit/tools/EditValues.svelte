@@ -310,7 +310,7 @@
     function getOptions(options: string | any[]): any[] {
         if (typeof options === "string") {
             if (options === "timers") {
-                return getSortedTimers($timers, { showHours: item?.timer?.showHours !== false, firstActive: isStage }).map((a) => ({ value: a.id, label: a.name, data: a.extraInfo }))
+                return getSortedTimers($timers, { showHours: item?.timer?.showHours !== false, firstActive: true }).map((a) => ({ value: a.id, label: a.name, data: a.extraInfo }))
             } else if (options === "actions") {
                 return sortByName(keysToID($actions)).map((a) => ({ value: a.id, label: a.name || "" }))
             } else if (options === "outputWindows") {
@@ -458,7 +458,7 @@
                                 {:else if input.type === "textarea"}
                                     <MaterialTextarea label={values.label} {value} on:change={(e) => changed(e, input, id)} />
                                 {:else if input.type === "media"}
-                                    <MaterialFilePicker label={(value ? values.label : "") || "edit.choose_media"} {value} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => changed(e, input, id)} autoTrigger={$activeEdit.type !== "template"} allowEmpty />
+                                    <MaterialFilePicker label={(value ? values.label : "") || "edit.choose_media"} {value} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => changed(e, input, id)} allowEmpty />
                                 {:else if input.type === "popup"}
                                     <MaterialPopupButton {...values} {value} on:change={(e) => changed(e, input, id)} allowEmpty={values.allowEmpty !== false} />
                                 {:else if input.type === "tip"}
@@ -472,7 +472,7 @@
                                     {#if unlinked}
                                         {@const sides = parseFourSides(styles[input.key], input.multiplier || 1)}
                                         <div class="fourSidesGrid">
-                                            {#each FOUR_SIDE_LABELS[input.key] as side, i}
+                                            {#each FOUR_SIDE_LABELS[input.key] as side}
                                                 <Input input={{ type: "number", ...values, max: 1000, sliderValues: { ...values.sliderValues, max: input.key === "padding" ? 300 : 100 }, label: `${translateText(values.label)} (${side.keys.map((k) => translateText(k)).join(" ")})`, value: sides[side.index] }} on:change={(e) => changedFourSide(e, input, side.index)} />
                                             {/each}
                                         </div>

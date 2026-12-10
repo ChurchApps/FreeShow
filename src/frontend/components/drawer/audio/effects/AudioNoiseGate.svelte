@@ -71,7 +71,7 @@
     $: hystX = dbToX(Math.max(dbMin, config.threshold - config.hysteresis), canvasW)
 </script>
 
-<div class="gate-container" style="--accent: #52ad7a;">
+<div class="gate-container" style="--accent: #ad9a52;">
     <div class="viz-wrap">
         <div class="viz-svg-wrap" bind:this={svgWrapEl} bind:clientWidth={canvasW} title="Drag threshold or hysteresis handles">
             <svg width={canvasW} height={canvasH} class="viz-svg">
@@ -109,6 +109,8 @@
     </div>
 
     <div class="knob-rack">
+        <AudioKnob label="audio.threshold" value={config.threshold} defaultValue={-40} min={-80} max={0} step={1} unit="dB" on:change={(e) => handleChange("threshold", e.detail)} />
+        <AudioKnob label="audio.hysteresis" value={config.hysteresis} defaultValue={6} min={0} max={24} step={1} unit="dB" on:change={(e) => handleChange("hysteresis", e.detail)} />
         <AudioKnob label="audio.attack" value={Math.round(config.attack * 1000)} defaultValue={3} min={0} max={200} step={1} unit="ms" on:change={(e) => handleChange("attack", e.detail / 1000)} />
         <AudioKnob label="audio.release" value={Math.round(config.release * 1000)} defaultValue={100} min={1} max={1000} step={1} unit="ms" on:change={(e) => handleChange("release", e.detail / 1000)} />
     </div>
