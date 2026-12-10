@@ -301,11 +301,11 @@
         // Identify if any item or text content needs transitioning
         const isSameSlideRefresh = !isTempSlide && current.currentSlide?.id === currentSlide?.id && current.outSlide?.id === outSlide?.id && current.outSlide?.layout === outSlide?.layout && current.outSlide?.index === outSlide?.index
         const hasStyleChange = current.currentStyleHash !== currentStyleHash
-        const forceRefreshItems = isSameSlideRefresh || hasStyleChange || forceRemount
+        const isZeroFadeInOffset = currentTransition?.fadeInOffset === 0
+        const isContentIdentical = !hasStyleChange && currentSlide.items.length === currentItems.length && currentSlide.items.every((newItem: Item, i: number) => itemsAreEqual(currentItems[i], newItem))
+        const forceRefreshItems = (isSameSlideRefresh || hasStyleChange || forceRemount) && !(isZeroFadeInOffset && isContentIdentical)
         if (forceRefreshItems) renderVersion++
 
-        const isZeroFadeInOffset = currentTransition?.fadeInOffset === 0
-        const isContentIdentical = !forceRefreshItems && currentSlide.items.length === currentItems.length && currentSlide.items.every((newItem: Item, i: number) => itemsAreEqual(currentItems[i], newItem))
         const hasTransitioningItems = (forceRefreshItems || currentSlide.items.length !== currentItems.length || currentSlide.items.some((newItem: Item, i: number) => !itemBoxesAreEqual(currentItems[i], newItem) || hasLinesContent(newItem) || hasLinesContent(currentItems[i]))) && !(isZeroFadeInOffset && isContentIdentical)
 
         // between
