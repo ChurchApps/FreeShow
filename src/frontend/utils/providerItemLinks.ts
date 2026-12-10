@@ -144,6 +144,9 @@ export function hashProviderProjectItem(item: Partial<ProjectShowRef> | null | u
 }
 
 export function mergeProviderProjectItems(existingShows: ProjectShowRef[], cloudShows: ProjectShowRef[]): ProjectShowRef[] {
+    // don't merge if "legacy" provider project
+    if (!existingShows.some((i) => i.providerItemId)) return cloudShows
+
     const cloudIds = new Set(cloudShows.map((i) => i.providerItemId).filter(Boolean) as string[])
     const existingById = new Map<string, ProjectShowRef[]>()
     const localAfter = new Map<string | null, ProjectShowRef[]>()
