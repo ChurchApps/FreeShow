@@ -100,7 +100,7 @@ export function addItem(type: ItemType, id: string | null = null, options: any =
             newData.src = options.src || ""
         }
     } else if (type === "variable") newData.variable = { id: "" }
-    else if (type === "web") newData.web = { url: "" }
+    else if (type === "web") newData.web = { src: options.src || "" }
     else if (type === "qr_code") newData.qr_code = { text: "" }
     else if (type === "captions") newData.captions = { roomId: "freeshow" + uid(6) }
     else if (type === "chart") newData.chart = { type: "bar", data: "" }

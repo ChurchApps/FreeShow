@@ -558,6 +558,12 @@ export const dropActions = {
                 // if (isStage) addStageItem("text", {}, `{$${name}}`)
                 addItem("text", null, {}, `{$${name}}`)
             })
+        } else if (drag.id === "player") {
+            drag.data.forEach((id) => {
+                const player = get(playerVideos)[id]
+                if (player?.type !== "website" || !player.id) return
+                addItem("web", null, { src: player.id })
+            })
         }
     },
     audio_playlist: ({ drag, drop }: Data, h: History) => {

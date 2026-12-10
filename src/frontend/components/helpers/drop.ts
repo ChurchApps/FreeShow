@@ -22,7 +22,7 @@ const areas = {
     overlays: ["slide"],
     templates: ["slide"],
     scenes: ["overlay", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
-    edit: ["media", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
+    edit: ["media", "player", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
     effects_library: ["audio", "audio_effect", "media"]
     // media_drawer: ["file"],
 }
@@ -37,8 +37,13 @@ const areaChildren = {
 }
 
 export function validateDrop(id: string, selectedId: SelectIds | null, children = false): boolean {
-    // global websites can currently not be dropped into show (as it's only controllable from the preview)
-    if (selectedId === "player" && id !== "project" && get(playerVideos)[get(selected).data?.[0]]?.type === "website") return false
+    if (selectedId === "player") {
+        const isWebsite = get(playerVideos)[get(selected).data?.[0]]?.type === "website"
+        // global websites can only be dropped into project or edit (converted to a web item)
+        if (isWebsite && id !== "project" && id !== "edit") return false
+        // non-website player items (youtube, vimeo) cannot be dropped into edit
+        if (!isWebsite && id === "edit") return false
+    }
 
     return areas[id]?.includes(selectedId) || (children && areaChildren[id]?.includes(selectedId))
 }
