@@ -529,7 +529,7 @@
                                       isClearing,
                                       incomingNeedsAutoSize,
                                       globalTransition: transition,
-                                      lines: current.lines,
+                                      lines: { [current.outSlide?.id || currentLineId || ""]: getLineState(current.lines, current.outSlide, currentLineId) },
                                       currentLineId: current.outSlide?.id || currentLineId
                                   }
                                 : null}
