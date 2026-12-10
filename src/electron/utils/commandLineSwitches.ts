@@ -32,9 +32,16 @@ function applyLinuxSwitches() {
         app.commandLine.appendSwitch("ozone-platform", "x11")
     }
 
-    // Offscreen windows on Linux need throttling disabled so paint events keep arriving
-    app.commandLine.appendSwitch("disable-gpu-vsync")
-    app.commandLine.appendSwitch("disable-frame-rate-limit")
+    // Keep vsync enabled by default for smooth frame pacing on visible output windows;
+    // updateOsrPaintDrive() already drives offscreen paints on Linux. Headless/compositor-less
+    // setups where BeginFrame stalls can opt in with FS_LINUX_DISABLE_VSYNC=1.
+    if (process.env.FS_LINUX_DISABLE_VSYNC === "1") {
+        app.commandLine.appendSwitch("disable-gpu-vsync")
+        app.commandLine.appendSwitch("disable-frame-rate-limit")
+        console.info("[LINUX] FS_LINUX_DISABLE_VSYNC=1: GPU vsync and frame rate limit DISABLED")
+    }
+
+    // Offscreen/background windows on Linux need throttling disabled so paint events keep arriving
     app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion")
     app.commandLine.appendSwitch("disable-renderer-backgrounding")
     app.commandLine.appendSwitch("disable-background-timer-throttling")
