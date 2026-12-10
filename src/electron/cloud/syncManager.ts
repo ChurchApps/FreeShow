@@ -481,14 +481,24 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
 
     async function uploadLocalData(): Promise<{ success: boolean; error?: string }> {
         let success = false
+        let reason = ""
         try {
             const zipPath = await compressUserData()
-            if (zipPath) success = await provider!.uploadData(data.teamId, zipPath)
-        } catch (err) {
+            if (!zipPath) {
+                reason = "Failed to compress data"
+            } else {
+                success = await provider!.uploadData(data.teamId, zipPath)
+                if (!success && "lastUploadError" in provider! && provider.lastUploadError) reason = provider.lastUploadError
+            }
+        } catch (err: any) {
             console.error("Could not upload data to cloud:", err)
+            reason = err?.message || ""
         }
 
-        if (!success) return { success, error: "Could not upload your data to the cloud. Please try again." }
+        if (!success) {
+            const detail = reason ? ` (${reason})` : ""
+            return { success, error: `Could not upload your data to the cloud${detail}. Please try again.` }
+        }
         return { success }
     }
 

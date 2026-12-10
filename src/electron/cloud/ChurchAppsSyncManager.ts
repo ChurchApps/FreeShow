@@ -73,6 +73,9 @@ class ChurchAppsSyncManager {
 
     // Fetch from S3 content server. No auth needed.
     private TWO_MINUTES = 2 * 60 * 1000
+    private UPLOAD_TIMEOUT = 5 * 60 * 1000
+    private UPLOAD_MAX_ATTEMPTS = 3
+    lastUploadError = ""
     async getData(churchId: string, teamId: string, outputFolderPath: string, fileName = "current.zip"): Promise<string | null> {
         const isCurrent = fileName === "current.zip"
         if (isCurrent) {
@@ -158,29 +161,25 @@ class ChurchAppsSyncManager {
         }
     }
 
-    async getWriteToken(teamId: string, fileName: string): Promise<any> {
+    async getWriteToken(teamId: string, fileName: string, silent = false): Promise<any> {
         const path = `/content/files/postUrl`
         const params: { [key: string]: string } = { fileName, contentType: "group", contentId: teamId, mimeType: ZIP_TYPE }
 
         const token = await this.provider.getToken(SCOPE)
         const headers = token ? { Authorization: `Bearer ${token}` } : {}
 
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             httpsRequest(getChurchAppsApiUrl(), path, "POST", headers, params, (err, data: Buffer) => {
                 if (err) {
                     console.error("Failed to get token:", err)
-                    if (fileName !== "current.zip") return resolve(null)
-
-                    // likely offline
-                    if (err.code === "ENOTFOUND") {
-                        ChurchAppsSyncManager.isOffline()
-                        return resolve(null)
+                    if (fileName === "current.zip" && !silent) {
+                        if (err.code === "ENOTFOUND")
+                            ChurchAppsSyncManager.isOffline() // likely offline
+                        else if (err.statusCode === 401) sendToMain(ToMain.ALERT, "Could not upload data. Make sure you are member of a team, then log out and back in.")
+                        else sendToMain(ToMain.ALERT, "Failed to upload data: " + err.message)
                     }
 
-                    if (err.statusCode === 401) sendToMain(ToMain.ALERT, "Could not upload data. Make sure you are member of a team, then log out and back in.")
-                    else sendToMain(ToMain.ALERT, "Failed to upload data: " + err.message)
-
-                    return resolve(null)
+                    return reject(err)
                 }
 
                 // Reset offline alert state if successful
@@ -197,38 +196,58 @@ class ChurchAppsSyncManager {
     }
 
     async uploadData(teamId: string, filePath: string, fileName = "current.zip"): Promise<boolean> {
-        try {
-            const presigned = await this.getWriteToken(teamId, fileName)
-            if (!presigned?.url) return false
+        this.lastUploadError = ""
+        let refreshedAuth = false
 
-            const fileBuffer = await fs.promises.readFile(filePath)
+        for (let attempt = 1; attempt <= this.UPLOAD_MAX_ATTEMPTS; attempt++) {
+            const isLast = attempt === this.UPLOAD_MAX_ATTEMPTS
 
-            // Church's own storage (e.g. a Google Drive upload session): send the bytes as-is
-            if (presigned.rawBody) {
-                await fetchRequest(presigned.url, { method: presigned.method || "PUT", body: fileBuffer, headers: { "Content-Type": ZIP_TYPE, ...presigned.headers }, timeout: 60000 })
+            try {
+                const presigned = await this.getWriteToken(teamId, fileName, !isLast)
+                if (!presigned?.url) throw new Error("No upload URL")
+
+                const fileBuffer = await fs.promises.readFile(filePath)
+                console.log(attempt > 1 ? `Uploading data (attempt ${attempt}/${this.UPLOAD_MAX_ATTEMPTS})...` : "Uploading data...")
+
+                if (presigned.rawBody) {
+                    // Church's own storage (e.g. a Google Drive upload session): send the bytes as-is
+                    await fetchRequest(presigned.url, { method: presigned.method || "PUT", body: fileBuffer, headers: { "Content-Type": ZIP_TYPE, ...presigned.headers }, timeout: this.UPLOAD_TIMEOUT })
+                } else {
+                    const blob = new Blob([new Uint8Array(fileBuffer)], { type: ZIP_TYPE })
+
+                    const formData = new FormData()
+                    if (!presigned.fields?.acl) formData.append("acl", "public-read")
+                    if (!presigned.fields?.["Content-Type"]) formData.append("Content-Type", ZIP_TYPE)
+
+                    // Loop through all the presigned parameters returned and append them to this request
+                    for (const property in presigned.fields) formData.append(property, presigned.fields[property])
+
+                    formData.append("file", blob, fileName)
+                    await fetchRequest(presigned.url, { method: "POST", body: formData, timeout: this.UPLOAD_TIMEOUT })
+                }
+
                 if (fileName === "current.zip") await this.setCache(teamId, filePath)
                 return true
+            } catch (err: any) {
+                if (err?.statusCode === 401 && !refreshedAuth) {
+                    refreshedAuth = true
+                    await this.provider.connect(SCOPE)
+                    attempt--
+                    continue
+                }
+
+                this.lastUploadError = describeUploadError(err)
+                console.error(`Failed to upload data (attempt ${attempt}/${this.UPLOAD_MAX_ATTEMPTS}):`, err?.message || err, err?.response?.data || "")
+
+                if (!isLast && isRetryableUploadError(err)) {
+                    await new Promise((r) => setTimeout(r, 2000 * attempt))
+                    continue
+                }
+                return false
             }
-
-            const blob = new Blob([new Uint8Array(fileBuffer)], { type: ZIP_TYPE })
-
-            const formData = new FormData()
-            if (!presigned.fields?.acl) formData.append("acl", "public-read")
-            if (!presigned.fields?.["Content-Type"]) formData.append("Content-Type", ZIP_TYPE)
-
-            // Loop through all the presigned parameters returned and append them to this request
-            for (const property in presigned.fields) formData.append(property, presigned.fields[property])
-
-            console.log("Uploading data...")
-            formData.append("file", blob, fileName)
-            await fetchRequest(presigned.url, { method: "POST", body: formData, timeout: 60000 })
-
-            if (fileName === "current.zip") await this.setCache(teamId, filePath)
-            return true
-        } catch (err) {
-            console.error("Failed to upload data:", err)
-            return false
         }
+
+        return false
     }
 
     // BACKUP
@@ -251,6 +270,28 @@ class ChurchAppsSyncManager {
 async function md5File(filePath: string): Promise<string> {
     const buffer = await fs.promises.readFile(filePath)
     return crypto.createHash("md5").update(buffer).digest("hex")
+}
+
+function isRetryableUploadError(err: any): boolean {
+    const code = err?.cause?.code || err?.code
+    if (code === "ENOTFOUND" || code === "ENETUNREACH" || code === "ENOENT") return false
+    const status = err?.response?.status || err?.statusCode
+    return !status || status === 408 || status === 429 || status >= 500
+}
+
+function describeUploadError(err: any): string {
+    if (err?.name === "TimeoutError" || err?.name === "AbortError" || /timed out/i.test(err?.message || "")) return "Timed out"
+    const code = err?.cause?.code || err?.code
+    if (code === "ENOTFOUND" || code === "ENETUNREACH") return "Offline"
+    if (code) return code
+
+    const s3Code = typeof err?.response?.data === "string" ? err.response.data.match(/<Code>([^<]+)<\/Code>/)?.[1] : ""
+    if (s3Code === "EntityTooLarge") return "File too large"
+    if (s3Code) return s3Code
+
+    const status = err?.response?.status || err?.statusCode
+    if (status) return `HTTP ${status}`
+    return err?.message || "Unknown error"
 }
 
 let syncManager: ChurchAppsSyncManager | null = null
