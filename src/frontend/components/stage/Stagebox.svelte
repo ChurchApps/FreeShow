@@ -59,7 +59,9 @@
             if (!selectedElem) return false
             if (!(selectedElem.compareDocumentPosition(elem) & Node.DOCUMENT_POSITION_FOLLOWING)) return false
             const sRect = selectedElem.getBoundingClientRect()
-            return rect.left < sRect.right && rect.right > sRect.left && rect.top < sRect.bottom && rect.bottom > sRect.top
+            const overlapX = Math.min(rect.right, sRect.right) - Math.max(rect.left, sRect.left)
+            const overlapY = Math.min(rect.bottom, sRect.bottom) - Math.max(rect.top, sRect.top)
+            return overlapX >= 5 && overlapY >= 5
         })
     }
 
