@@ -67,9 +67,15 @@ function startWebSocket(PORT: number) {
     ioServer.on("connection", connected)
 }
 
+const AUTH_ROOM = "authenticated"
+
 function connected(socket: Socket) {
     log("Client connected.")
     sendToMain(ToMain.WEBSOCKET, "connected")
+
+    if (checkAuth(getAuthToken(socket.handshake.auth, socket.handshake.headers?.authorization, socket.handshake.headers, socket.handshake.query))) {
+        socket.join(AUTH_ROOM)
+    }
 
     socket.on("data", async (data: string | any) => {
         let parsedData
@@ -85,6 +91,8 @@ function connected(socket: Socket) {
             safeEmit("data", { status: 401, error: "Unauthorized" })
             return
         }
+
+        socket.join(AUTH_ROOM)
 
         let returnData
         if (parsedData.isVariable) {
@@ -314,7 +322,7 @@ export async function emitChatResponse(payload: ChatResponse) {
 
     if (ioServer) {
         try {
-            ioServer.emit("chat_response", responseData)
+            ioServer.to(AUTH_ROOM).emit("chat_response", responseData)
         } catch (err) {
             console.error("WebSocket: Error emitting chat_response:", err)
         }
@@ -337,7 +345,7 @@ export function emitChatMessage(message: Pick<ChatMessage, "id" | "sender" | "di
     if (!ioServer) return
 
     try {
-        ioServer.emit("chat_message", message)
+        ioServer.to(AUTH_ROOM).emit("chat_message", message)
     } catch (err) {
         console.error("WebSocket: Error emitting chat_message:", err)
     }
