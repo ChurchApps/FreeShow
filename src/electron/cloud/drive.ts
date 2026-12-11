@@ -399,7 +399,7 @@ export async function syncDataDrive(data: DriveData) {
         let uploadCount = 0
         const allShows: { [key: string]: Show | { deleted: boolean; name: string } } = {}
 
-        const isValidShowObject = (val: any): val is Show => !!val && typeof val === "object" && !Array.isArray(val)
+        const isValidShowObject = (val: any): val is Show & { deleted?: boolean } => !!val && typeof val === "object" && !Array.isArray(val)
 
         await Promise.all(Object.entries(shows).map(checkShow))
         async function checkShow([id, show]: [string, TrimmedShow | Show]) {
