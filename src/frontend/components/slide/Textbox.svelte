@@ -326,6 +326,7 @@
 
             hideUntilAutosized = willHide
         } else if (!isStage) {
+            autosizeRunId++
             if (debounceTimer) {
                 clearTimeout(debounceTimer)
                 debounceTimer = null
@@ -365,15 +366,15 @@
         }
     }
     $: isDynamicText = (stageItem ? getItemText(stageItem) : getItemText(item)).includes("{")
-    $: if (itemElem && loaded && $variables && isDynamicText) {
+    $: if (itemElem && loaded && $variables && isDynamicText && (!textTransition || textTransition.show)) {
         debouncedCalculateAutosize(50)
     }
 
     // recalculate auto size if output template is different than show template
     $: currentShowTemplateId = $showsCache[ref.showId || ""]?.settings?.template || ""
     $: outputSlide = getFirstActiveOutput($outputs)?.out?.slide
-    $: if (item?.type === "slide_tracker" && outputSlide) debouncedCalculateAutosize(50) // overlay progress update
-    $: if ($currentWindow === "output" && outputStyle?.template && outputStyle.template !== currentShowTemplateId && !stageAutoSize) calculateAutosize()
+    $: if (item?.type === "slide_tracker" && outputSlide && (!textTransition || textTransition.show)) debouncedCalculateAutosize(50) // overlay progress update
+    $: if ($currentWindow === "output" && outputStyle?.template && outputStyle.template !== currentShowTemplateId && !stageAutoSize && (!textTransition || textTransition.show)) calculateAutosize()
     // else outputTemplateAutoSize = false
 
     let customTypeRatio = 1
@@ -405,11 +406,15 @@
     }
     $: customTypeRatio = deriveCustomTypeRatio()
 
+    let autosizeRunId = 0
     async function calculateAutosize() {
         if (item.type === "media" || item.type === "camera" || item.type === "icon") return
         if (isStage && !stageAutoSize) {
             return
         }
+        if (textTransition && !textTransition.show) return
+
+        const runId = ++autosizeRunId
 
         if (isTextboxItem && !getItemText(isStage ? stageItem : item).length && !isStage) {
             fontSize = 0
@@ -455,6 +460,7 @@
 
         // Wait for DOM to update with new template styles before measuring
         await tick()
+        if (runId !== autosizeRunId || (textTransition && !textTransition.show)) return
 
         // Wait for CSS styles to fully cascade and layout to stabilize before measuring (only needed for output window)
         const isOutputContext = ratio < 0.5 && !preview && !isStage
@@ -471,7 +477,7 @@
                 await wait(waitTime)
                 totalWait += waitTime
 
-                if (!itemElem) return
+                if (runId !== autosizeRunId || !itemElem || (textTransition && !textTransition.show)) return
 
                 const newWidth = itemElem.clientWidth
                 const newHeight = itemElem.clientHeight
@@ -491,7 +497,10 @@
 
         if (isStage) {
             // wait for text content to populate if dynamic value
-            if (isDynamic) await wait(10)
+            if (isDynamic) {
+                await wait(10)
+                if (runId !== autosizeRunId) return
+            }
             if (stageItem?.type !== "text") textFit = stageItem?.textFit || "growToFit"
             else textFit = stageItem?.textFit || "shrinkToFit"
 
