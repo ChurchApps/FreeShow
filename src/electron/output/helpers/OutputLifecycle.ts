@@ -335,7 +335,7 @@ export class OutputLifecycle {
 
     // offscreen mode is fixed at creation: capture surfaces are rebuilt here, offscreen output windows by the app
     private static rebuildAfterDemotion() {
-        let needsAppRestart = false
+        const osrIdsToRestart: string[] = []
         for (const id of OutputHelper.getKeys()) {
             const output = OutputHelper.getOutput(id)
             if (!output) continue
@@ -348,10 +348,13 @@ export class OutputLifecycle {
                 const mode = OutputHelper.getOutput(id)?.captureWindow ? "a new capture surface" : "its own window"
                 console.info(`[OSR ${id}] capture restarted on the CPU path, from ${mode}`)
             } else if (output.osr) {
-                needsAppRestart = true
+                osrIdsToRestart.push(id)
             }
         }
-        if (needsAppRestart) toApp(OUTPUT, { channel: "RESTART", data: {} })
+        // only restart the affected offscreen outputs so visible non-OSR output windows aren't torn down
+        for (const id of osrIdsToRestart) {
+            toApp(OUTPUT, { channel: "RESTART", data: { id } })
+        }
     }
 
     // presented frames come from the capture worker, which runs only on the shared-texture path
