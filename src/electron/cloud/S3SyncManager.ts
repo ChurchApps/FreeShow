@@ -6,6 +6,7 @@ import { app } from "electron"
 import fs from "fs"
 import { dirname, join } from "path"
 import { ToMain } from "../../types/IPC/ToMain"
+import { verifyZip } from "../data/zip"
 import { getStoreValue, setStoreValue } from "../data/store"
 import { sendToMain } from "../IPC/main"
 import { getErrorMessage, isOfflineError, normalizeS3Config, S3Client, type S3Config } from "./s3/S3Client"
@@ -102,7 +103,7 @@ class S3SyncManager {
             await fs.promises.writeFile(filePath, object.data)
 
             S3SyncManager.offlineAlerted = false
-            if (isCurrent) await this.setCache(filePath, object.info.etag)
+            if (isCurrent && (await verifyZip(filePath))) await this.setCache(filePath, object.info.etag)
             return filePath
         } catch (err) {
             this.handleError(err, isCurrent ? "download" : "")

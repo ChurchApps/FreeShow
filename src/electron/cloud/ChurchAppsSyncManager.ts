@@ -8,6 +8,7 @@ import type { ChurchAppsProvider } from "../contentProviders"
 import { ContentProviderRegistry } from "../contentProviders"
 import { getChurchAppsApiUrl, getChurchAppsContentUrl } from "../contentProviders/churchApps/types"
 import { getContentProviderAccess } from "../data/contentProviders"
+import { verifyZip } from "../data/zip"
 import { sendToMain } from "../IPC/main"
 import { httpsRequest } from "../utils/requests"
 
@@ -121,7 +122,7 @@ class ChurchAppsSyncManager {
             }
         })
 
-        if (filePath && isCurrent) await this.setCache(teamId, filePath)
+        if (filePath && isCurrent && (await verifyZip(filePath))) await this.setCache(teamId, filePath)
         return filePath
     }
 

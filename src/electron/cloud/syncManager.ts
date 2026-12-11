@@ -7,7 +7,7 @@ import type { Folders, Projects } from "../../types/Projects"
 import type { Show } from "../../types/Show"
 import { restoreFiles, startBackup } from "../data/backup"
 import { _store, getStore, safeStoreSet, storeFilesData } from "../data/store"
-import { compressToZip, decompressZipStream, getZipModifiedDates } from "../data/zip"
+import { compressToZip, decompressZipStream, getZipModifiedDates, verifyZip } from "../data/zip"
 import { sendMain } from "../IPC/main"
 import { asyncPool, createFolder, deleteFile, deleteFolderAsync, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, getTimePointString, loadShows, moveFileAsync, readFileAsync, readFolderAsync, writeFileAsync } from "../utils/files"
 import { clone, getMachineId } from "../utils/helpers"
@@ -639,6 +639,12 @@ async function compressUserData(): Promise<string | null> {
         await compressToZip(files, zipPath)
     } catch (err) {
         console.error("Could not compress user data for cloud sync:", err)
+        return null
+    }
+
+    if (!(await verifyZip(zipPath))) {
+        console.error("Compressed cloud sync zip failed verification:", zipPath)
+        deleteFile(zipPath)
         return null
     }
 

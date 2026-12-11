@@ -305,6 +305,25 @@ export function getZipModifiedDates(filePath: string): Promise<{ [key: string]: 
     })
 }
 
+export function verifyZip(filePath: string): Promise<boolean> {
+    return new Promise((resolve) => {
+        yauzl.open(filePath, { lazyEntries: true, decodeStrings: false } as any, (err, zipfile) => {
+            if (err || !zipfile) {
+                if (err) console.error("Zip verification failed:", filePath, err)
+                return resolve(false)
+            }
+
+            const valid = zipfile.entryCount > 0
+            try {
+                zipfile.close()
+            } catch {
+                // ignore close errors
+            }
+            resolve(valid)
+        })
+    })
+}
+
 export function isZip(path: string): Promise<boolean> {
     const initialBuffer = Buffer.alloc(4)
 
