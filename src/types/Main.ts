@@ -28,6 +28,7 @@ export interface OS {
     name: string
     arch: string
     wayland?: boolean
+    locale?: string
 }
 
 export interface SpotifyState {

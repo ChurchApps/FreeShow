@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import type { Time } from "../../../types/Main"
-import { dictionary, language } from "../../stores"
+import { dictionary, language, os } from "../../stores"
 
 export function secondsToTime(seconds: number): Time {
     // turn to positive (timers have custom negative placed before)
@@ -40,10 +40,22 @@ export function joinTimeBig(time: number, showHours = true, padding = true) {
     return (days + [h, m, allTimes.s].filter(Boolean).join(":")).replace(" :", " ")
 }
 
+// when "undefined", Chromium will use the OS Display Language, we want to prioritize the OS Regional Format
+function getSystemLocale(): string | undefined {
+    const locale = (get(os).locale || "").replace("_", "-")
+    if (!locale) return undefined
+    try {
+        return Intl.getCanonicalLocales(locale)[0]
+    } catch {
+        return undefined
+    }
+}
+
 export function dateToString(date: string | number | Date, short = false): string {
     if (!date) return ""
 
     date = new Date(date)
+    const locale = getSystemLocale()
 
     if (short) {
         const now = new Date()
@@ -54,7 +66,7 @@ export function dateToString(date: string | number | Date, short = false): strin
         if (diffDays >= 0 && diffDays <= 7) {
             if (diffDays === 0) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
                     const res = rtf.format(0, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -63,7 +75,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays < 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
                     const res = rtf.format(-diffDays, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -72,7 +84,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays === 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
                     const res = rtf.format(-1, "week")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -82,8 +94,8 @@ export function dateToString(date: string | number | Date, short = false): strin
         }
 
         try {
-            const parts = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).formatToParts(date)
-            const fullParts = new Intl.DateTimeFormat(undefined, { month: "long" }).formatToParts(date)
+            const parts = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).formatToParts(date)
+            const fullParts = new Intl.DateTimeFormat(locale, { month: "long" }).formatToParts(date)
             const fullMonth = fullParts.find((p) => p.type === "month")?.value
             if (fullMonth && fullMonth.length <= 4) {
                 const mPart = parts.find((p) => p.type === "month")
@@ -91,12 +103,12 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             return parts.map((p) => p.value).join("")
         } catch {
-            return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+            return date.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
         }
     }
 
     try {
-        const str = date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        const str = date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
         return str.charAt(0).toUpperCase() + str.slice(1)
     } catch {
         const weekday = getWeekday(date.getDay(), get(dictionary), true)
@@ -138,8 +150,9 @@ export function getMonthName(month: number, d = get(dictionary), uppercase = fal
 export function getDateAndTimeString(time: number) {
     if (!time) return ""
     const date = new Date(time)
+    const locale = getSystemLocale()
     try {
-        return date.toLocaleDateString(undefined) + " " + date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+        return date.toLocaleDateString(locale) + " " + date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
     } catch {
         const d = splitDate(date)
         return [addZero(d.date), addZero(d.month + 1), d.year.toString().slice(-2)].join(".") + " " + addZero(d.hours) + ":" + addZero(d.minutes)
@@ -188,13 +201,14 @@ const intervals = [
     { label: "second", seconds: 1 }
 ]
 
-export function timeAgo(time: number, locale = undefined) {
+export function timeAgo(time: number) {
     if (!time) return ""
     const diffSec = Math.round((time - Date.now()) / 1000)
     const absSec = Math.abs(diffSec)
 
     if (absSec < 10) return "just now"
 
+    const locale = getSystemLocale()
     try {
         const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
         if (absSec < 60) return rtf.format(diffSec, "second")

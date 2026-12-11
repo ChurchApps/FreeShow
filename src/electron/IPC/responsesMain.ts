@@ -390,7 +390,13 @@ async function sendSocketMessage(data: { churchId: string; teamId: string; displ
 }
 
 function getOS() {
-    return { platform: os.platform(), name: os.hostname(), arch: os.arch(), wayland: isNativeWayland() } as OS
+    let locale = ""
+    try {
+        // get the OS Regional Format
+        locale = app.getSystemLocale() || ""
+    } catch {}
+
+    return { platform: os.platform(), name: os.hostname(), arch: os.arch(), wayland: isNativeWayland(), locale } as OS
 }
 
 function getDeviceName() {
