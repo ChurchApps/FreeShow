@@ -55,6 +55,9 @@
         if (!data.path && !data.id) {
             background1 = null
             background2 = null
+            animation1 = ""
+            animation2 = ""
+            if (animationTimeout) clearTimeout(animationTimeout)
             return
         }
 
@@ -118,8 +121,10 @@
         timeout = setTimeout(() => {
             if (isFirst) {
                 background2 = null
+                animation2 = ""
             } else {
                 background1 = null
+                animation1 = ""
             }
             timeout = null
         })
@@ -137,11 +142,22 @@
     // don't "refresh" animation when chaning slide
     let animation1 = ""
     let animation2 = ""
+    let animationTimeout: NodeJS.Timeout | null = null
     $: updateAnimation(animationStyle)
-    function updateAnimation(animation) {
-        setTimeout(
+    function updateAnimation(animation: string) {
+        if (animationTimeout) clearTimeout(animationTimeout)
+        if (!animation && !background1 && !background2) {
+            animation1 = ""
+            animation2 = ""
+            return
+        }
+        animationTimeout = setTimeout(
             () => {
-                if (background1 && !(loading && !firstActive)) animation1 = animation
+                animationTimeout = null
+                if (!background1 && !background2) {
+                    animation1 = ""
+                    animation2 = ""
+                } else if (background1 && !(loading && !firstActive)) animation1 = animation
                 else animation2 = animation
             },
             duration / 4 + 60
