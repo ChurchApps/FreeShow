@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Item } from "../../../../types/Show"
+    import { sanitizeSvg } from "../../../utils/sanitize"
     import Icon from "../../helpers/Icon.svelte"
     import { getStyles } from "../../helpers/style"
 
@@ -8,12 +9,13 @@
 
     $: shadow = getStyles(item?.style, true)?.["text-shadow"]
     $: dropShadowFilter = shadow ? `drop-shadow(${shadow})` : ""
+    $: safeSvg = item.customSvg ? sanitizeSvg(item.customSvg) : ""
 </script>
 
 <div class="iconItem" style="display: contents;">
     {#if item.customSvg}
         <div class="customIcon" class:customColor={typeof item?.style === "string" && item.style.includes("color:") && !item.style.includes("color:;")} style={dropShadowFilter ? `filter: ${dropShadowFilter};` : ""}>
-            {@html item.customSvg}
+            {@html safeSvg}
         </div>
     {:else}
         <Icon style="zoom: {1 / ratio};{dropShadowFilter ? ` filter: ${dropShadowFilter};` : ''}" id={item.id || ""} fill white custom />
