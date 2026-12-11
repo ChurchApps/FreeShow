@@ -154,16 +154,19 @@
         padding: 10px 14px;
         background-color: var(--primary-darkest, #191923);
         border-bottom: 1px solid var(--primary-lighter, #363945);
+        flex-shrink: 0;
     }
 
     .header-label {
         font-size: 0.78em;
         opacity: 0.75;
         white-space: nowrap;
+        flex-shrink: 0;
     }
 
     .name-input {
         flex: 1;
+        min-width: 0;
         font-family: inherit;
         background-color: var(--primary, #292c36);
         color: var(--text, #f0f0ff);
@@ -180,7 +183,9 @@
 
     .messages {
         flex: 1;
+        min-height: 0;
         overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         padding: 12px;
         display: flex;
         flex-direction: column;
@@ -285,10 +290,12 @@
         padding: 10px 12px;
         background-color: var(--primary-darkest, #191923);
         border-top: 1px solid var(--primary-lighter, #363945);
+        flex-shrink: 0;
     }
 
     .input-row input {
         flex: 1;
+        min-width: 0;
         font-family: inherit;
         background-color: var(--primary, #292c36);
         color: var(--text, #f0f0ff);
@@ -304,6 +311,7 @@
     }
 
     .send-btn {
+        flex-shrink: 0;
         background-color: var(--secondary, #f0008c);
         color: #fff;
         border: none;
@@ -318,5 +326,57 @@
     .send-btn:disabled {
         opacity: 0.4;
         cursor: default;
+    }
+
+    @media (max-width: 1000px) {
+        .stage-chat {
+            font-size: 18px;
+            border-radius: 12px;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .stage-chat {
+            font-size: 16px;
+            border-radius: 10px;
+        }
+
+        .chat-header {
+            gap: 8px;
+            padding: 8px 10px;
+        }
+
+        .name-input {
+            padding: 4px 8px;
+            font-size: 16px;
+        }
+
+        .messages {
+            padding: 8px;
+            gap: 8px;
+        }
+
+        .msg-group {
+            max-width: 90%;
+        }
+
+        .msg {
+            padding: 8px 11px;
+            border-radius: 10px;
+        }
+
+        .input-row {
+            gap: 6px;
+            padding: 8px;
+        }
+
+        .input-row input {
+            padding: 6px 10px;
+            font-size: 16px;
+        }
+
+        .send-btn {
+            padding: 6px 10px;
+        }
     }
 </style>
