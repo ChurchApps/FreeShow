@@ -18,6 +18,8 @@
     $: if (width !== 0 || height !== 0) {
         clearResizeTimeout()
         resizeTimeout = setTimeout(() => {
+            // The mobile keyboard resizes the viewport; remounting would remove the focused input.
+            if (document.activeElement?.matches("input, textarea, [contenteditable='true']")) return
             resizeKey = `${width}-${height}-${Date.now()}`
         }, 200)
     }
