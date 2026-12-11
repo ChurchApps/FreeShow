@@ -251,7 +251,7 @@
     let blackmagicDevices: Option[] = []
     function getUsedBlackmagicDeviceIds(excludeId = "") {
         return Object.entries($outputs)
-            .filter(([id, o]: any) => id !== excludeId && o.blackmagic && o.blackmagicData?.deviceId)
+            .filter(([id, o]: any) => id !== excludeId && o.blackmagic && typeof o.blackmagicData?.deviceId === "string" && o.blackmagicData.deviceId)
             .map(([_id, o]: any) => String(o.blackmagicData.deviceId))
     }
 
@@ -261,9 +261,10 @@
 
         let newData = $outputs[id]?.blackmagicData
         if (!newData) newData = {}
-        let value = e?.detail?.id || e?.detail?.name || e
+        let value = e?.detail !== undefined ? (e.detail?.id ?? e.detail?.name ?? e.detail) : e
 
         if (key === "deviceId") {
+            if (typeof value !== "string" || !value) return
             const usedIds = getUsedBlackmagicDeviceIds(id)
             if (usedIds.includes(String(value))) {
                 newToast("Device already in use by another output.")
@@ -342,10 +343,12 @@
             }))
             alphaSupported = isAlphaSupported()
             // auto-select first available device (not in use)
-            if (blackmagicDevices.length && (!currentOutput?.blackmagicData?.deviceId || !currentOutput?.blackmagicData?.displayModes?.length)) {
+            const currentDeviceId = currentOutput?.blackmagicData?.deviceId
+            const hasValidDevice = typeof currentDeviceId === "string" && blackmagicDevices.some((d) => String(d.id) === currentDeviceId)
+            if (blackmagicDevices.length && (!hasValidDevice || !currentOutput?.blackmagicData?.displayModes?.length)) {
                 const usedIds = getUsedBlackmagicDeviceIds(currentOutput?.id)
-                const availableDevice = blackmagicDevices.find((d) => !usedIds.includes(String(d.id || "")))
-                if (availableDevice) updateBlackmagicData({ detail: { id: availableDevice.id } }, "deviceId")
+                const availableDevice = blackmagicDevices.find((d) => d.id && !usedIds.includes(String(d.id)))
+                if (availableDevice?.id) updateBlackmagicData(String(availableDevice.id), "deviceId")
             }
         }
     }
@@ -399,7 +402,7 @@
 
     <MaterialDropdown
         label="settings.device"
-        value={currentOutput?.blackmagicData?.deviceId || ""}
+        value={typeof currentOutput?.blackmagicData?.deviceId === "string" ? currentOutput.blackmagicData.deviceId : ""}
         options={(() => {
             const usedIds = getUsedBlackmagicDeviceIds(currentOutput?.id)
             return blackmagicDevices.map((device) => ({
