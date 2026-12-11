@@ -1,4 +1,4 @@
-import { type ChildProcess, exec, fork } from "child_process"
+import { type ChildProcess, exec, execFile, fork } from "child_process"
 import fs from "fs"
 import os from "os"
 import path from "path"
@@ -298,39 +298,52 @@ export async function getSpotifyState(): Promise<SpotifyState | null> {
     return null
 }
 
+const ALLOWED_SPOTIFY_COMMANDS = new Set(["playpause", "next", "prev", "seek", "setVolume", "pause"])
+
 export async function executeSpotifyCommand(cmd: string, val?: number): Promise<void> {
     try {
+        if (!ALLOWED_SPOTIFY_COMMANDS.has(cmd)) return
+        const safeVal = typeof val === "number" && Number.isFinite(val) ? val : undefined
+
         if (isMac) {
-            const scripts: any = { playpause: "playpause", next: "next track", prev: "previous track", seek: `set player position to ${val}`, setVolume: `set sound volume to ${Math.round(val! * 100)}`, pause: "pause" }
-            if (scripts[cmd]) exec(`osascript -e '${macScript(scripts[cmd]).replace(/'/g, "'\\''")}'`, (e) => e && console.error("[Spotify] Mac command error:", e))
-        } else if (isWin && bridge?.connected) bridge.send({ type: "command", command: cmd, value: val })
+            const scripts: Record<string, string | undefined> = {
+                playpause: "playpause",
+                next: "next track",
+                prev: "previous track",
+                seek: safeVal !== undefined ? `set player position to ${safeVal}` : undefined,
+                setVolume: safeVal !== undefined ? `set sound volume to ${Math.round(safeVal * 100)}` : undefined,
+                pause: "pause"
+            }
+            const scriptBody = scripts[cmd]
+            if (scriptBody) execFile("osascript", ["-e", macScript(scriptBody)], (e) => e && console.error("[Spotify] Mac command error:", e))
+        } else if (isWin && bridge?.connected) bridge.send({ type: "command", command: cmd, value: safeVal })
         else if (isWin) {
             winInitSpotify()
-            setTimeout(() => bridge?.send({ type: "command", command: cmd, value: val }), 500)
+            setTimeout(() => bridge?.send({ type: "command", command: cmd, value: safeVal }), 500)
         } else if (isLinux) {
-            const dest = "--dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2"
+            const destArgs = ["--dest=org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2"]
             const mpris = "org.mpris.MediaPlayer2.Player"
-            const run = (c: string) =>
-                exec(`dbus-send --type=method_call ${dest} ${c}`, (e) => {
+            const run = (args: string[]) =>
+                execFile("dbus-send", ["--type=method_call", ...destArgs, ...args], (e) => {
                     if (e) {
                         const isServiceUnknown = e.message?.includes("org.freedesktop.DBus.Error.ServiceUnknown") || e.message?.includes("ServiceUnknown")
                         if (!isServiceUnknown) console.error("[Spotify] Linux command error:", e)
                     }
                 })
-            if (cmd === "playpause") run(`${mpris}.PlayPause`)
-            else if (cmd === "next") run(`${mpris}.Next`)
-            else if (cmd === "prev") run(`${mpris}.Previous`)
-            else if (cmd === "pause") run(`${mpris}.Pause`)
-            else if (cmd === "setVolume" && val !== undefined) run(`org.freedesktop.DBus.Properties.Set string:${mpris} string:'Volume' variant:double:${val}`)
-            else if (cmd === "seek" && val !== undefined) {
-                exec(`dbus-send --print-reply ${dest} org.freedesktop.DBus.Properties.Get string:${mpris} string:'Metadata'`, (e, out) => {
+            if (cmd === "playpause") run([`${mpris}.PlayPause`])
+            else if (cmd === "next") run([`${mpris}.Next`])
+            else if (cmd === "prev") run([`${mpris}.Previous`])
+            else if (cmd === "pause") run([`${mpris}.Pause`])
+            else if (cmd === "setVolume" && safeVal !== undefined) run(["org.freedesktop.DBus.Properties.Set", `string:${mpris}`, "string:Volume", `variant:double:${safeVal}`])
+            else if (cmd === "seek" && safeVal !== undefined) {
+                execFile("dbus-send", ["--print-reply", ...destArgs, "org.freedesktop.DBus.Properties.Get", `string:${mpris}`, "string:Metadata"], (e, out) => {
                     if (e) {
                         const isServiceUnknown = e.message?.includes("org.freedesktop.DBus.Error.ServiceUnknown") || e.message?.includes("ServiceUnknown")
                         if (!isServiceUnknown) console.error("[Spotify] Linux seek error:", e)
                         return
                     }
                     const id = out?.match(/string\s+"mpris:trackid"\s+variant\s+string\s+"([^"]+)"/)?.[1]
-                    if (id) run(`${mpris}.SetPosition objpath:${id} int64:${Math.round(val * 1000000)}`)
+                    if (id && /^\/[A-Za-z0-9_/]+$/.test(id)) run([`${mpris}.SetPosition`, `objpath:${id}`, `int64:${Math.round(safeVal * 1000000)}`])
                 })
             }
         }

@@ -151,8 +151,11 @@ export function pruneAutoBackups(ignoreImplementationDate = false) {
 export function deleteBackup(data: { path: string }) {
     if (!data?.path) return
 
-    const backupsFolder = getDataFolderPath("backups")
-    removeBackup(path.resolve(backupsFolder, data.path))
+    const backupsFolder = path.resolve(getDataFolderPath("backups"))
+    const targetPath = path.resolve(backupsFolder, data.path)
+    if (!targetPath.startsWith(backupsFolder + path.sep)) return
+
+    removeBackup(targetPath)
 }
 
 // backups can be zip files, or folders (old)
@@ -256,10 +259,13 @@ export async function restoreFiles(data?: { path: string }) {
         // create Shows folder if it does not exist
         if (!doesPathExist(showsPath)) makeDir(showsPath)
 
+        const resolvedShowsPath = path.resolve(showsPath)
         Object.entries(shows).forEach(saveShow)
         function saveShow([id, value]: [string, Show]) {
             if (!value) return
-            const showPath: string = path.resolve(showsPath, (value.name || id) + ".show")
+            const fileName = path.basename((value.name || id) + ".show")
+            const showPath: string = path.resolve(resolvedShowsPath, fileName)
+            if (!showPath.startsWith(resolvedShowsPath + path.sep)) return
             writeFile(showPath, JSON.stringify([id, value]), id)
         }
     }

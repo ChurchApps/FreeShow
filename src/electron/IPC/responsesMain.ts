@@ -414,8 +414,15 @@ function checkRamUsage() {
 }
 
 // URL: open url in default web browser
+const ALLOWED_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "spotify:", "x-apple.systempreferences:"])
 export const openURL = (url: string) => {
-    shell.openExternal(url)
+    try {
+        const parsed = new URL(url)
+        if (!ALLOWED_URL_PROTOCOLS.has(parsed.protocol)) return
+        shell.openExternal(parsed.toString())
+    } catch {
+        // invalid URL
+    }
     return
 }
 
@@ -476,7 +483,8 @@ function getScreens(type: "window" | "screen" = "screen"): Promise<{ name: strin
 let systemOpened = false
 export function saveRecording(data: { blob: ArrayBuffer; name: string; path?: string }) {
     const folder = data.path ? createFolder(data.path) : getDataFolderPath("recordings")
-    const filePath = path.join(folder, data.name)
+    const safeName = path.basename(data.name || "recording")
+    const filePath = path.join(folder, safeName)
 
     const buffer = Buffer.from(data.blob)
     writeFile(filePath, buffer)
