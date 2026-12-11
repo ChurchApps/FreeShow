@@ -4,6 +4,7 @@
 
 import Store from "electron-store"
 import { mkdirSync, statSync } from "fs"
+import { readdir, unlink } from "fs/promises"
 import path from "path"
 import type { Event } from "../../types/Calendar"
 import type { History } from "../../types/History"
@@ -53,57 +54,58 @@ export const storeFilesData = {
 }
 
 export const appDataPath = path.dirname(config.path)
-checkStores(appDataPath)
 
 export async function setupStores() {
     const oldLocation = await migrateConfig()
+
+    pruneLargeHistory(appDataPath)
+
     createStores(oldLocation, true)
 
-    checkStores(getDataFolderPath("userData"))
+    cleanupStaleTempFiles(appDataPath)
+    cleanupStaleTempFiles(getDataFolderPath("userData"))
 
     specialCaseFixer()
 }
 
-// Check that files are parsed properly!
-function checkStores(dataPath: string) {
-    // remove any leftover .tmp files that could cause permission issues
+// delete history file if it exceeds 30 MB
+function pruneLargeHistory(dataPath: string) {
+    const filePath = path.join(dataPath, "history.json")
+    if (!doesPathExist(filePath)) return
     try {
-        if (doesPathExist(dataPath)) {
-            const files = readFolder(dataPath)
-            files.forEach((file) => {
-                if (file.includes(".json.tmp-")) {
-                    if (deleteFile(path.join(dataPath, file))) console.info(`Deleted stale temp file: ${file}`)
-                }
-            })
+        const MAX_BYTES = 30 * 1024 * 1024 // 30 MB
+        if (statSync(filePath).size > MAX_BYTES) {
+            if (deleteFile(filePath)) console.info("DELETED history.json file as it exceeded 30 MB!")
         }
+    } catch (err) {
+        console.error("Failed to check history.json size:", err)
+    }
+}
+
+// clean up stale .json.tmp-* files, potential leftovers from force closes, which can cause permission hiccups
+async function cleanupStaleTempFiles(dataPath: string) {
+    if (!doesPathExist(dataPath)) return
+    try {
+        const files = await readdir(dataPath)
+        await Promise.all(files.filter((file) => file.includes(".json.tmp-")).map((file) => unlink(path.join(dataPath, file)).catch(() => {})))
     } catch (err) {
         console.error("Failed to clean up stale temp files in: " + dataPath, err)
     }
+}
 
-    Object.values(storeFilesData).forEach(({ fileName }) => {
-        const filePath = path.join(dataPath, fileName + ".json")
-        if (!doesPathExist(filePath)) return
-
-        // delete if too large
-        if (fileName === "history") {
-            const MAX_BYTES = 30 * 1024 * 1024 // 30 MB
-            const stats = statSync(filePath)
-            if (stats.size > MAX_BYTES) {
-                if (deleteFile(filePath)) console.info(`DELETED ${fileName + ".json"} file as it exceeded 30 MB!`)
-                return
-            }
-        }
-
-        const jsonData = readFile(filePath)
-
-        try {
-            JSON.parse(jsonData)
-        } catch (err) {
-            console.error("Could not read the " + fileName + ".json settings file, probably wrong JSON format!", err)
-            // auto delete files that can't be parsed!
+function safeCreateStore(storeConfig: { name: string; defaults: any; cwd?: string; serialize?: (v: any) => string; accessPropertiesByDotNotation: boolean }): Store<any> {
+    try {
+        return new Store(storeConfig)
+    } catch (err) {
+        if (err instanceof SyntaxError) {
+            const targetDir = storeConfig.cwd || appDataPath
+            const filePath = path.join(targetDir, storeConfig.name + ".json")
+            console.error("Could not read the " + storeConfig.name + ".json settings file, probably wrong JSON format!", err)
             deleteFile(filePath)
+            return new Store(storeConfig)
         }
-    })
+        throw err
+    }
 }
 
 export const _store: { [key in keyof typeof storeFilesData]?: Store<any> } = {}
@@ -123,7 +125,7 @@ export function createStores(previousLocation?: string | null, setup = false) {
         })
 
         try {
-            _store[key as keyof typeof storeFilesData] = new Store(createStoreConfig(true))
+            _store[key as keyof typeof storeFilesData] = safeCreateStore(createStoreConfig(true))
 
             // move user data files to data/Config folder if not already
             if (previousLocation && data.portable) moveStore(key as keyof typeof storeFilesData, previousLocation, setup)
@@ -132,7 +134,7 @@ export function createStores(previousLocation?: string | null, setup = false) {
 
             // try again at app data location
             try {
-                _store[key as keyof typeof storeFilesData] = new Store(createStoreConfig(false))
+                _store[key as keyof typeof storeFilesData] = safeCreateStore(createStoreConfig(false))
                 console.log(`Created store for ${key} without custom cwd`)
             } catch (fallbackErr) {
                 console.error(`Failed to create store for ${key} even without cwd:`, fallbackErr)

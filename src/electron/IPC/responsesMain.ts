@@ -25,31 +25,34 @@ import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegi
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
-import { importShow } from "../data/import"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { OutputHelper } from "../output/OutputHelper"
 import { pptToPdf } from "../output/ppt/pptToPdf"
-import { getPresentationApplications, presentationControl, startSlideshow } from "../output/ppt/presentation"
 import { setWebsiteCapture } from "../output/websiteCapture"
-import { closeServers, startServers, updateServerData } from "../servers"
 import { detectEncoders, setRtmpEncoderSetting } from "../streaming/encoderDetection"
 import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
-import { processAudioData, timecodeStart, timecodeStop, updateTimecodeValue } from "../timecode/timecode"
 import { apiReturnData, emitChatMessage, emitChatResponse, emitOSC, startWebSocketAndRest, stopApiListener } from "../utils/api"
 import { closeMain } from "../utils/close"
 import { addToMediaFolder, bundleMediaFiles, createFolder, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { listGraphicsDevices } from "../utils/gpu"
 import { getMachineId } from "../utils/helpers"
-import { getHidDevices, hidAwaitInput, hidClose } from "../utils/hid"
 import { LyricSearch } from "../utils/LyricSearch"
-import { closeMidiInPorts, getMidiInputs, getMidiOutputs, receiveMidi, sendMidi } from "../utils/midi"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
 import { correctSpelling } from "../utils/spellcheck"
-import { executeSpotifyCommand, getSpotifyState } from "../utils/spotify"
 import checkForUpdates from "../utils/updater"
 import { sendToMain } from "./main"
+
+const lazy = {
+    presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
+    servers: () => require("../servers") as typeof import("../servers"),
+    midi: () => require("../utils/midi") as typeof import("../utils/midi"),
+    hid: () => require("../utils/hid") as typeof import("../utils/hid"),
+    timecode: () => require("../timecode/timecode") as typeof import("../timecode/timecode"),
+    spotify: () => require("../utils/spotify") as typeof import("../utils/spotify"),
+    importer: () => require("../data/import") as typeof import("../data/import")
+}
 
 // no need to await Promise returns here
 export const mainResponses: MainResponses = {
@@ -147,13 +150,13 @@ export const mainResponses: MainResponses = {
     [Main.ACCESS_SCREEN_PERMISSION]: () => getPermission("screen"),
     // PPT
     [Main.PPT_TO_PDF]: () => pptToPdf(),
-    [Main.SLIDESHOW_GET_APPS]: () => getPresentationApplications(),
-    [Main.START_SLIDESHOW]: (data) => startSlideshow(data),
-    [Main.PRESENTATION_CONTROL]: (data) => presentationControl(data),
+    [Main.SLIDESHOW_GET_APPS]: () => lazy.presentation().getPresentationApplications(),
+    [Main.START_SLIDESHOW]: (data) => lazy.presentation().startSlideshow(data),
+    [Main.PRESENTATION_CONTROL]: (data) => lazy.presentation().presentationControl(data),
     // SERVERS
-    [Main.START]: (data) => startServers(data),
-    [Main.STOP]: () => closeServers(),
-    [Main.SERVER_DATA]: (data) => updateServerData(data),
+    [Main.START]: (data) => lazy.servers().startServers(data),
+    [Main.STOP]: () => lazy.servers().closeServers(),
+    [Main.SERVER_DATA]: (data) => lazy.servers().updateServerData(data),
     // WebSocket / REST / OSC
     [Main.WEBSOCKET_START]: (data) => startWebSocketAndRest(data),
     [Main.WEBSOCKET_STOP]: () => stopApiListener(),
@@ -163,17 +166,15 @@ export const mainResponses: MainResponses = {
     [Main.CHAT_RESPONSE]: (data) => emitChatResponse(data),
     [Main.CHAT_MESSAGE]: (data) => emitChatMessage(data),
     // MIDI
-    [Main.GET_MIDI_OUTPUTS]: () => getMidiOutputs(),
-    [Main.GET_MIDI_INPUTS]: () => getMidiInputs(),
-    [Main.SEND_MIDI]: (data) => {
-        sendMidi(data)
-    },
-    [Main.RECEIVE_MIDI]: (data) => receiveMidi(data),
-    [Main.CLOSE_MIDI]: (data) => closeMidiInPorts(data.id),
+    [Main.GET_MIDI_OUTPUTS]: () => lazy.midi().getMidiOutputs(),
+    [Main.GET_MIDI_INPUTS]: () => lazy.midi().getMidiInputs(),
+    [Main.SEND_MIDI]: (data) => lazy.midi().sendMidi(data),
+    [Main.RECEIVE_MIDI]: (data) => lazy.midi().receiveMidi(data),
+    [Main.CLOSE_MIDI]: (data) => lazy.midi().closeMidiInPorts(data.id),
     // HID
-    [Main.GET_HID_DEVICES]: () => getHidDevices(true),
-    [Main.RECEIVE_HID]: (data) => hidAwaitInput(data),
-    [Main.CLOSE_HID]: (data) => hidClose(data),
+    [Main.GET_HID_DEVICES]: () => lazy.hid().getHidDevices(true),
+    [Main.RECEIVE_HID]: (data) => lazy.hid().hidAwaitInput(data),
+    [Main.CLOSE_HID]: (data) => lazy.hid().hidClose(data),
     // LYRICS
     [Main.GET_LYRICS]: (data) => getLyrics(data),
     [Main.SEARCH_LYRICS]: (data) => searchLyrics(data),
@@ -260,15 +261,15 @@ export const mainResponses: MainResponses = {
         return await provider.checkMediaLicense(data.mediaId)
     },
     // Timecode
-    [Main.TIMECODE_START]: (data) => timecodeStart(data),
-    [Main.TIMECODE_STOP]: () => timecodeStop(),
-    [Main.TIMECODE_VALUE]: (data) => updateTimecodeValue(data),
+    [Main.TIMECODE_START]: (data) => lazy.timecode().timecodeStart(data),
+    [Main.TIMECODE_STOP]: () => lazy.timecode().timecodeStop(),
+    [Main.TIMECODE_VALUE]: (data) => lazy.timecode().updateTimecodeValue(data),
     [Main.TIMECODE_STATUS]: (data) => console.log(data),
-    [Main.TIMECODE_AUDIO_DATA]: (data) => processAudioData(data),
+    [Main.TIMECODE_AUDIO_DATA]: (data) => lazy.timecode().processAudioData(data),
     // Spotify
-    [Main.SPOTIFY_GET_STATE]: () => getSpotifyState(),
+    [Main.SPOTIFY_GET_STATE]: () => lazy.spotify().getSpotifyState(),
     [Main.SPOTIFY_COMMAND]: async (data) => {
-        await executeSpotifyCommand(data.command, data.value)
+        await lazy.spotify().executeSpotifyCommand(data.command, data.value)
         return true
     },
     // FFmpeg
@@ -316,11 +317,11 @@ export async function startImport(data: { channel: string; format: { name: strin
     const needsFileAndNoFileSelected = data.format.extensions && !files.length
     if (needsFileAndNoFileSelected) return
 
-    importShow(data.channel, files || null)
+    lazy.importer().importShow(data.channel, files || null)
 }
 
 function importFiles(data: { id: string; paths: string[] }) {
-    importShow(data.id, data.paths)
+    lazy.importer().importShow(data.id, data.paths)
 }
 
 // BIBLE

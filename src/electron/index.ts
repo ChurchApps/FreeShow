@@ -6,16 +6,10 @@ import { BrowserWindow, Menu, app, ipcMain, powerSaveBlocker, protocol, screen }
 import { AUDIO, BLACKMAGIC, CLOUD, EXPORT, MAIN, NDI, OMT, OUTPUT, STARTUP } from "../types/Channels"
 import { Main } from "../types/IPC/Main"
 import type { Dictionary } from "../types/Settings"
-import { receiveAudio } from "./audio/receiveAudio"
-import { receiveBM } from "./blackmagic/bmdTalk"
-import { cloudConnect } from "./cloud/cloud"
-import { startExport } from "./data/export"
 import { cleanupProtectedCache, registerProtectedProtocol } from "./data/protected"
 import { config, setupStores } from "./data/store"
 import { receiveMain, sendMain } from "./IPC/main"
 import { autoErrorReport } from "./IPC/responsesMain"
-import { receiveNDI } from "./ndi/talk"
-import { receiveOMT } from "./omt/talk"
 import { RenderGroups } from "./output/helpers/RenderGroups"
 import { OutputHelper } from "./output/OutputHelper"
 import { callClose, exitApp, saveAndClose } from "./utils/close"
@@ -154,13 +148,6 @@ async function startApp() {
 
     registerProtectedProtocol()
     cleanupProtectedCache().catch((err) => console.error("Protected cache cleanup failed:", err))
-
-    // Start servers initialization early (asynchronously)
-    Promise.resolve()
-        .then(() => {
-            require("./servers")
-        })
-        .catch(console.error)
 
     if (RECORD_STARTUP_TIME) console.timeEnd("Initial")
 
@@ -424,12 +411,12 @@ function cleanupBeforeQuit() {
 ipcMain.once("LOADED", mainWindowLoaded)
 ipcMain.on(MAIN, receiveMain)
 ipcMain.on(OUTPUT, OutputHelper.receiveOutput)
-ipcMain.on(EXPORT, startExport)
-ipcMain.on(CLOUD, cloudConnect)
-ipcMain.on(NDI, receiveNDI)
-ipcMain.on(OMT, receiveOMT)
-ipcMain.on(BLACKMAGIC, receiveBM)
-ipcMain.on(AUDIO, receiveAudio)
+ipcMain.on(EXPORT, (e, msg) => require("./data/export").startExport(e, msg))
+ipcMain.on(CLOUD, (e, msg) => require("./cloud/cloud").cloudConnect(e, msg))
+ipcMain.on(NDI, (e, msg) => require("./ndi/talk").receiveNDI(e, msg))
+ipcMain.on(OMT, (e, msg) => require("./omt/talk").receiveOMT(e, msg))
+ipcMain.on(BLACKMAGIC, (e, msg) => require("./blackmagic/bmdTalk").receiveBM(e, msg))
+ipcMain.on(AUDIO, (e, msg) => require("./audio/receiveAudio").receiveAudio(e, msg))
 
 // send messages to main frontend (should not be used anymore - use sendMain() instead)
 export const toApp = (channel: string, ...args: any[]): void => {

@@ -10,7 +10,7 @@ import { cameraManager } from "../media/cameraManager"
 import { activePopup, activeProfile, alertMessage, cachePath, cloudSyncData, contentProviderData, currentWindow, dataPath, deviceId, driveKeys, isDev, isOptimizedMode, loaded, loadedState, os, outputs, profiles, providerConnections, shows, special, version, windowState } from "../stores"
 import { startTracking } from "./analytics"
 import { setupCloudSync } from "./cloudSync"
-import { wait, waitUntilValueIsDefined } from "./common"
+import { wait, waitForStore, waitUntilValueIsDefined } from "./common"
 import { getDefaultElements } from "./createData"
 import { setLanguage } from "./language"
 import { storeSubscriber } from "./listeners"
@@ -65,11 +65,9 @@ async function startupMain() {
     setupMainReceivers()
     initImeGuards()
     getMainData()
-
-    await wait(50)
     getStoredData()
 
-    await waitUntilValueIsDefined(() => get(loaded), 50, 8000)
+    await waitForStore(loaded, (v) => !!v, 8000)
 
     if (startupProfile) openProfileByName(startupProfile)
     else autoOpenLastUsedProfile()
@@ -161,8 +159,8 @@ export async function contentProviderSync(startup = false, remainingOnly = false
 
     // on startup, wait until data is loaded
     if (!Object.keys(get(shows)).length) {
-        await waitUntilValueIsDefined(() => get(loadedState).includes("synced_settings"), 200, 8000) // same await in getStoredData
-        await waitUntilValueIsDefined(() => Object.keys(get(shows)).length, 50, 2000)
+        await waitForStore(loadedState, (s) => s.includes("synced_settings"), 8000) // same await in getStoredData
+        await waitForStore(shows, (s) => Object.keys(s).length > 0, 2000)
     }
 
     const providers = [
@@ -222,15 +220,19 @@ function getMainData() {
 }
 
 async function getStoredData() {
-    sendMainMultiple([Main.SYNCED_SETTINGS, Main.STAGE, Main.PROJECTS, Main.OVERLAYS, Main.TEMPLATES, Main.EVENTS, Main.MEDIA, Main.THEMES, Main.DRIVE_API_KEY, Main.HISTORY, Main.CACHE, Main.USAGE])
+    sendMainMultiple([Main.SYNCED_SETTINGS, Main.THEMES, Main.PROJECTS, Main.STAGE, Main.OVERLAYS, Main.TEMPLATES, Main.EVENTS])
 
-    await waitUntilValueIsDefined(() => get(loadedState).includes("synced_settings"), 200, 8000)
+    await waitForStore(loadedState, (s) => s.includes("synced_settings"), 8000)
     sendMain(Main.SETTINGS)
 
     // LOAD SHOWS FROM FOLDER
     sendMain(Main.SHOWS)
 
     getDefaultElements()
+
+    // load these (larger cache) stores after the main window is already visible
+    await waitForStore(loaded, (v) => !!v, 8000)
+    sendMainMultiple([Main.MEDIA, Main.HISTORY, Main.CACHE, Main.USAGE, Main.DRIVE_API_KEY])
 }
 
 async function startupOutput() {

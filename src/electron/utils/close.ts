@@ -6,7 +6,6 @@ import { sendMain, sendToMain } from "../IPC/main"
 import { StreamReceiverHost } from "../capture/StreamReceiverHost"
 import { NdiReceiver } from "../ndi/NdiReceiver"
 import { OutputHelper } from "../output/OutputHelper"
-import { closeServers } from "../servers"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
@@ -43,7 +42,7 @@ export async function exitApp() {
 
     unsetPlayingAudio()
 
-    closeServers()
+    require("../servers").closeServers()
     stopApiListener()
 
     stopMidi()

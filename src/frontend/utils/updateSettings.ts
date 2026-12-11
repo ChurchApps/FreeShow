@@ -170,13 +170,6 @@ export function updateSettings(data: any) {
         )
     }
 
-    // remote
-    const disabled = data.disabledServers || {}
-    if (disabled.remote === undefined) disabled.remote = false
-    if (disabled.stage === undefined) disabled.stage = false
-    const customPorts: { [key: string]: number } = data.ports || { remote: 5510, stage: 5511 }
-    sendMain(Main.START, { ports: customPorts, max: data.maxConnections === undefined ? 10 : data.maxConnections, disabled, data: get(serverData) })
-
     // theme
     let currentTheme = get(themes)[data.theme]
     if (currentTheme?.colors) {
@@ -200,6 +193,13 @@ export function updateSettings(data: any) {
     loaded.set(true)
 
     window.api.send("LOADED")
+
+    // remote (after main window has finished loading)
+    const disabled = data.disabledServers || {}
+    if (disabled.remote === undefined) disabled.remote = false
+    if (disabled.stage === undefined) disabled.stage = false
+    const customPorts: { [key: string]: number } = data.ports || { remote: 5510, stage: 5511 }
+    sendMain(Main.START, { ports: customPorts, max: data.maxConnections === undefined ? 10 : data.maxConnections, disabled, data: get(serverData) })
 }
 
 // pre v1.6.1
