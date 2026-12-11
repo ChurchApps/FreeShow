@@ -7,7 +7,7 @@ import type { DriveData } from "../../types/Main"
 import type { Show, TrimmedShow } from "../../types/Show"
 import { _store, getStore, storeFilesData } from "../data/store"
 import { sendMain } from "../IPC/main"
-import { deleteFile, doesPathExist, getDataFolderPath, getFileStats, loadShows, readFileAsync, writeFile } from "../utils/files"
+import { deleteFile, doesPathExist, getDataFolderPath, getFileStats, loadShows, parseShow, readFileAsync, writeFile } from "../utils/files"
 import { trimShow } from "../utils/shows"
 import type { BibleCategories } from "./../../types/Tabs"
 
@@ -399,9 +399,13 @@ export async function syncDataDrive(data: DriveData) {
         let uploadCount = 0
         const allShows: { [key: string]: Show | { deleted: boolean; name: string } } = {}
 
+        const isValidShowObject = (val: any): val is Show => !!val && typeof val === "object" && !Array.isArray(val)
+
         await Promise.all(Object.entries(shows).map(checkShow))
         async function checkShow([id, show]: [string, TrimmedShow | Show]) {
-            const showName = (localShows[id]?.name || show?.name || id) + ".show"
+            const rawDriveShow = driveContent?.[id]
+            const validDriveShow = isValidShowObject(rawDriveShow) ? rawDriveShow : null
+            const showName = (localShows[id]?.name || (isValidShowObject(show) ? show.name : "") || id) + ".show"
             const localShowPath = path.join(showsPath, showName)
 
             let newest = getNewest({ driveFile, localPath: localShowPath })
@@ -410,18 +414,22 @@ export async function syncDataDrive(data: DriveData) {
             syncStates[newest]++
 
             if (newest === "same") {
-                const showContent = driveContent?.[id] || (await readFileAsync(localShowPath))
-                if (showContent) allShows[id] = showContent
+                let showContent: any = validDriveShow
+                if (!showContent) {
+                    const localRaw = await readFileAsync(localShowPath, "utf8")
+                    showContent = localRaw ? parseShow(localRaw)?.[1] : null
+                }
+                if (isValidShowObject(showContent)) allShows[id] = showContent
                 return
             }
 
             // get existing content
-            const cloudContent = driveContent?.[id] ? JSON.stringify([id, driveContent[id]]) : null
+            const cloudContent = validDriveShow ? JSON.stringify([id, validDriveShow]) : null
             const localContent = await readFileAsync(localShowPath, "utf8")
 
             // double check with content timestamp
             if (newest === "cloud" && cloudContent && localContent) {
-                const actualDrivetime = driveContent?.[id]?.timestamps?.modified || 0
+                const actualDrivetime = validDriveShow?.timestamps?.modified || 0
                 if (actualDrivetime && actualDrivetime < lastLocalTimestamp) {
                     newest = "local"
                     // DEBUG:
@@ -431,30 +439,30 @@ export async function syncDataDrive(data: DriveData) {
                 }
             }
 
-            const isDeleted = currentlyDeletedShows.includes(id) || driveContent?.[id]?.deleted
-            if ((newest === "cloud" || data.method === "download" || isDeleted) && cloudContent) {
+            const isDeleted = currentlyDeletedShows.includes(id) || validDriveShow?.deleted
+            if ((newest === "cloud" || data.method === "download" || isDeleted) && cloudContent && validDriveShow) {
                 // deleted locally
                 if (currentlyDeletedShows.includes(id)) {
-                    allShows[id] = { deleted: true, name: driveContent[id].name || "" }
+                    allShows[id] = { deleted: true, name: validDriveShow.name || "" }
 
                     delete shows[id]
                     uploadCount++
-                    if (DEBUG) console.info("Show has been deleted from cloud:", driveContent[id]?.name || "")
+                    if (DEBUG) console.info("Show has been deleted from cloud:", validDriveShow.name || "")
 
                     return
                 }
 
-                allShows[id] = driveContent[id]
+                allShows[id] = validDriveShow
 
                 // if a show is deleted, synced and undone it can't be restored unless a duplicate is created with new ID!
                 // but it can be restored when deleted before it's synced
                 // deleted in cloud
-                if (driveContent[id].deleted === true) {
+                if (validDriveShow.deleted === true) {
                     const filePath: string = path.join(showsPath, showName)
                     if (doesPathExist(filePath)) {
                         deleteFile(filePath)
                         downloadCount++
-                        if (DEBUG) console.info("Show has been deleted locally:", driveContent[id]?.name || "")
+                        if (DEBUG) console.info("Show has been deleted locally:", validDriveShow.name || "")
                     }
 
                     delete shows[id]
@@ -462,19 +470,24 @@ export async function syncDataDrive(data: DriveData) {
                     return
                 }
             } else if (localContent) {
-                try {
-                    if (!isDeleted) allShows[id] = JSON.parse(localContent)[1]
-                } catch (err) {
-                    console.error(`Could not parse show ${showName}.`, err)
+                const parsedLocal = parseShow(localContent)
+                if (!parsedLocal) {
+                    console.error(`Could not parse show ${showName}.`)
                     return
                 }
+                if (!isDeleted) allShows[id] = parsedLocal[1]
             }
 
             if (cloudContent && localContent === cloudContent) return
 
             // "download" show
-            if (cloudContent && (newest === "cloud" || data.method === "download") && data.method !== "upload") {
-                const newName = (show?.name || id) + ".show"
+            if (cloudContent && validDriveShow && (newest === "cloud" || data.method === "download") && data.method !== "upload") {
+                const resolvedName = (isValidShowObject(show) ? show.name : "") || validDriveShow.name
+                if (!resolvedName && !validDriveShow.slides) {
+                    delete shows[id]
+                    return
+                }
+                const newName = (resolvedName || id) + ".show"
                 if (localShows[id] && newName !== showName) {
                     if (DEBUG) console.info("Rename file:", showName, "->", newName)
                     deleteFile(localShowPath) // renamed
@@ -483,7 +496,7 @@ export async function syncDataDrive(data: DriveData) {
 
                 writeFile(newPath, cloudContent, id)
 
-                const trimmedShow = trimShow({ ...(driveContent?.[id] || {}), name: show?.name || id })
+                const trimmedShow = trimShow({ ...validDriveShow, name: resolvedName || id })
                 if (!trimmedShow) {
                     delete shows[id]
                     return

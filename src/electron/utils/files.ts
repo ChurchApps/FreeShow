@@ -1371,7 +1371,9 @@ function getTextCacheString(show: Show) {
 }
 
 export function parseShow(jsonData: string) {
-    return parseJSON(jsonData) as [string, Show] | null
+    const parsed = parseJSON(jsonData)
+    if (!Array.isArray(parsed) || typeof parsed[0] !== "string" || !parsed[1] || typeof parsed[1] !== "object" || Array.isArray(parsed[1])) return null
+    return parsed as [string, Show]
 }
 // export function parseBible(jsonData: string) {
 //     return parseJSON(jsonData) as [string, Bible] | null
