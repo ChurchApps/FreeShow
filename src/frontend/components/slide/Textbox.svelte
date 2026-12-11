@@ -989,5 +989,16 @@
         position: relative;
         width: 100%;
         height: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+    }
+    .textTransitionContainer > :global(.transitioner) {
+        position: relative;
+        grid-area: 1 / 1;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
     }
 </style>
