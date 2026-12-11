@@ -27,6 +27,7 @@ export interface OS {
     platform: NodeJS.Platform
     name: string
     arch: string
+    wayland?: boolean
 }
 
 export interface SpotifyState {

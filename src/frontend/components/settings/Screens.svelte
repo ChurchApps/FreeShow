@@ -3,7 +3,7 @@
     import { OUTPUT } from "../../../types/Channels"
     import { Main } from "../../../types/IPC/Main"
     import { requestMain } from "../../IPC/main"
-    import { activePopup, alertMessage, currentOutputSettings, outputs, styles } from "../../stores"
+    import { activePopup, alertMessage, currentOutputSettings, os, outputs, styles } from "../../stores"
     import { triggerClickOnEnterSpace } from "../../utils/clickable"
     import { send } from "../../utils/request"
     import { clone, keysToID, sortByName } from "../helpers/array"
@@ -256,6 +256,10 @@
     {#key currentScreen.boundsLocked}
         <Tip value="settings.{currentScreen.boundsLocked ? 'output_locked' : 'select_display'}" bottom={20} />
     {/key}
+
+    {#if $os.wayland}
+        <Tip type="warning" value="Wayland restricts automatic output positioning. Launch FreeShow with --ozone-platform=x11 for better output control." bottom={20} />
+    {/if}
 
     <MaterialButton variant="outlined" style="width: 100%;" icon="edit" disabled={currentScreen.boundsLocked} on:click={() => activePopup.set("change_output_values")} title={activateOutput ? "popup.change_output_values" : "settings.manual_input_hint"}>
         <p><T id={activateOutput ? "settings.manual_input_hint" : "popup.change_output_values"} /></p>

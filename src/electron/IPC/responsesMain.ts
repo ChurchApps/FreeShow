@@ -12,6 +12,7 @@ import type { ErrorLog, LyricSearchResult, OS } from "../../types/Main"
 import { completeLLM, fetchProviderModels } from "../ai/llm/llmProviders"
 import { setAiKey } from "../ai/setup/aiKeys"
 import { aiHandleLocalSetup, LocalModelManager } from "../ai/setup/LocalModelManager"
+import { isNativeWayland } from "../utils/gpu"
 import { aiGetModelStatus } from "../ai/setup/status"
 import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { getAudioMetadata } from "../audio/audio"
@@ -388,7 +389,7 @@ async function sendSocketMessage(data: { churchId: string; teamId: string; displ
 }
 
 function getOS() {
-    return { platform: os.platform(), name: os.hostname(), arch: os.arch() } as OS
+    return { platform: os.platform(), name: os.hostname(), arch: os.arch(), wayland: isNativeWayland() } as OS
 }
 
 function getDeviceName() {
