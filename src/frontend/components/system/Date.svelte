@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
+    import { language } from "../../stores"
     import { dateToString } from "../helpers/time"
 
     let d: Date = new Date()
@@ -13,7 +14,7 @@
         if (dateInterval) clearInterval(dateInterval)
     })
 
-    $: dateString = dateToString(d)
+    $: dateString = dateToString(d, false, $language)
 </script>
 
 <div>

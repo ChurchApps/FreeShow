@@ -40,10 +40,12 @@ export function joinTimeBig(time: number, showHours = true, padding = true) {
     return (days + [h, m, allTimes.s].filter(Boolean).join(":")).replace(" :", " ")
 }
 
-export function dateToString(date: string | number | Date, short = false): string {
+export function dateToString(date: string | number | Date, short = false, locale?: string): string {
     if (!date) return ""
 
     date = new Date(date)
+
+    const loc = (locale || get(language) || "").replace("_", "-") || undefined
 
     if (short) {
         const now = new Date()
@@ -54,7 +56,7 @@ export function dateToString(date: string | number | Date, short = false): strin
         if (diffDays >= 0 && diffDays <= 7) {
             if (diffDays === 0) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+                    const rtf = new Intl.RelativeTimeFormat(loc, { numeric: "auto" })
                     const res = rtf.format(0, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -63,7 +65,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays < 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(loc, { numeric: "always" })
                     const res = rtf.format(-diffDays, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -72,7 +74,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays === 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(loc, { numeric: "always" })
                     const res = rtf.format(-1, "week")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -82,8 +84,8 @@ export function dateToString(date: string | number | Date, short = false): strin
         }
 
         try {
-            const parts = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).formatToParts(date)
-            const fullParts = new Intl.DateTimeFormat(undefined, { month: "long" }).formatToParts(date)
+            const parts = new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", year: "numeric" }).formatToParts(date)
+            const fullParts = new Intl.DateTimeFormat(loc, { month: "long" }).formatToParts(date)
             const fullMonth = fullParts.find((p) => p.type === "month")?.value
             if (fullMonth && fullMonth.length <= 4) {
                 const mPart = parts.find((p) => p.type === "month")
@@ -91,12 +93,12 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             return parts.map((p) => p.value).join("")
         } catch {
-            return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+            return date.toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })
         }
     }
 
     try {
-        const str = date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        const str = date.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
         return str.charAt(0).toUpperCase() + str.slice(1)
     } catch {
         const weekday = getWeekday(date.getDay(), get(dictionary), true)
