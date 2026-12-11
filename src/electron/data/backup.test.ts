@@ -221,5 +221,18 @@ describe("backup.ts", () => {
             expect(sendMain).toHaveBeenCalledWith(Main.SHOWS, expect.anything())
             expect(sendToMain).toHaveBeenCalledWith(ToMain.RESTORE2, { finished: true })
         })
+
+        it("skips rewriting shows whose content is already identical on disk", async () => {
+            const showContent = JSON.stringify(["show1", { name: "Test Show" }])
+            vi.mocked(decompressZip).mockResolvedValue([{ name: "SHOWS/test.show", content: showContent }] as any)
+            vi.mocked(getFileStats).mockReturnValue({ stat: { size: Buffer.byteLength(showContent, "utf8") }, folder: false } as any)
+            vi.mocked(readFile).mockReturnValue(showContent)
+
+            await restoreFiles({ path: "/mock/backups/backup.zip" })
+
+            expect(writeFile).not.toHaveBeenCalled()
+            expect(sendMain).not.toHaveBeenCalledWith(Main.SHOWS, expect.anything())
+            expect(sendToMain).toHaveBeenCalledWith(ToMain.RESTORE2, { finished: true })
+        })
     })
 })

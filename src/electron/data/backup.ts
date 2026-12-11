@@ -168,11 +168,24 @@ function removeBackup(fullPath: string) {
 // RESTORE
 
 export async function restoreFiles(data?: { path: string }) {
+    const showsPath = getDataFolderPath("shows")
     let files: { name: string; content: string | Buffer }[] = []
+    let skippedShowsCount = 0
+
+    // Skip decompressing show files already on disk with matching size & mtime (2s ZIP DOS timestamp tolerance)
+    const shouldSkipEntry = async (entry: { name: string; uncompressedSize: number; lastModDate: Date }) => {
+        if (!entry.name.startsWith("SHOWS/")) return false
+
+        const stat = await fs.promises.stat(path.resolve(showsPath, path.basename(entry.name))).catch(() => null)
+        if (!stat?.isFile() || stat.size !== entry.uncompressedSize || Math.abs(stat.mtimeMs - entry.lastModDate.getTime()) > 2000) return false
+
+        skippedShowsCount++
+        return true
+    }
 
     if (data?.path) {
         if (data.path.endsWith(".zip")) {
-            const decompressed = await decompressZip([data.path], false)
+            const decompressed = await decompressZip([data.path], false, { shouldSkip: shouldSkipEntry })
             files = decompressed.map((d) => ({ name: d.name, content: d.content }))
         } else {
             files = readFolder(data.path).map((name) => ({ name, content: readFile(path.join(data.path, name)) || "" }))
@@ -184,7 +197,7 @@ export async function restoreFiles(data?: { path: string }) {
         if (selectedPaths?.length) {
             for (const p of selectedPaths) {
                 if (p.endsWith(".zip")) {
-                    const decompressed = await decompressZip([p], false)
+                    const decompressed = await decompressZip([p], false, { shouldSkip: shouldSkipEntry })
                     files.push(...decompressed.map((d) => ({ name: d.name, content: d.content })))
                 } else {
                     files.push({ name: path.basename(p), content: readFile(p) || "" })
@@ -193,14 +206,14 @@ export async function restoreFiles(data?: { path: string }) {
         }
     }
 
-    if (!files?.length) return sendToMain(ToMain.RESTORE2, { finished: false })
+    if (!files?.length && !skippedShowsCount) return sendToMain(ToMain.RESTORE2, { finished: false })
     sendToMain(ToMain.RESTORE2, { starting: true })
 
-    const showsPath = getDataFolderPath("shows")
     const portableStoreFiles = Object.entries(storeFilesData)
         .filter(([_, data]) => data.portable)
         .map(([key, _]) => key)
 
+    let showsDirEnsured = false
     let showsRestored = false
     files.forEach((file: { name: string; content: string | Buffer }) => {
         if (typeof file.content !== "string") return
@@ -213,8 +226,7 @@ export async function restoreFiles(data?: { path: string }) {
         }
 
         if (filePath.startsWith("SHOWS/")) {
-            restoreSingleShow(file.name, file.content)
-            showsRestored = true
+            if (restoreSingleShow(file.name, file.content)) showsRestored = true
             return
         }
 
@@ -257,7 +269,10 @@ export async function restoreFiles(data?: { path: string }) {
         const shows: Shows = JSON.parse(file)
 
         // create Shows folder if it does not exist
-        if (!doesPathExist(showsPath)) makeDir(showsPath)
+        if (!showsDirEnsured) {
+            if (!doesPathExist(showsPath)) makeDir(showsPath)
+            showsDirEnsured = true
+        }
 
         const resolvedShowsPath = path.resolve(showsPath)
         Object.entries(shows).forEach(saveShow)
@@ -270,14 +285,25 @@ export async function restoreFiles(data?: { path: string }) {
         }
     }
 
-    function restoreSingleShow(name: string, content: string) {
-        if (!content || !isValidJSON(content)) return
+    function restoreSingleShow(name: string, content: string): boolean {
+        if (!content || !isValidJSON(content)) return false
 
         const fileName = path.basename(name)
         const showPath = path.resolve(showsPath, fileName)
 
-        if (!doesPathExist(showsPath)) makeDir(showsPath)
+        if (!showsDirEnsured) {
+            if (!doesPathExist(showsPath)) makeDir(showsPath)
+            showsDirEnsured = true
+        }
+
+        // If the file already exists with identical content (e.g. mtime differed), avoid rewriting it
+        const existingStats = getFileStats(showPath)
+        if (existingStats && !existingStats.folder && existingStats.stat.size === Buffer.byteLength(content, "utf8")) {
+            if (readFile(showPath) === content) return false
+        }
+
         writeFile(showPath, content)
+        return true
     }
 }
 

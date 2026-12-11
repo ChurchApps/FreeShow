@@ -11,6 +11,8 @@ import { createFolder, getExtension } from "../utils/files"
 // https://www.npmjs.com/package/yauzl (decompression)
 
 const STRING_CONVERT_LIMIT = 50 * 1024 * 1024 // 50 MB
+const BUFFER_READ_LIMIT = 1024 * 1024 // 1 MB - read smaller files in parallel batches instead of sequentially
+const ZIP_READ_CONCURRENCY = 64
 
 export function compressToZip(entries: { name: string; content?: Buffer | string; filePath?: string }[], outputPath: string): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -35,34 +37,41 @@ export function compressToZip(entries: { name: string; content?: Buffer | string
         // yazl reads added files lazily and reports failures on the ZipFile itself.
         zipfile.on("error", (err: Error) => fail(err))
 
-        entries.forEach((entry) => {
-            try {
-                if (entry.filePath) {
-                    // one unreadable file should not fail the entire zip,
-                    // this also catches folders, which yazl refuses to add
-                    const stats = fs.statSync(entry.filePath, { throwIfNoEntry: false })
-                    if (!stats?.isFile()) {
-                        console.error(`Skipped file in zip: ${entry.name} (${entry.filePath})`)
-                        return
-                    }
-
-                    zipfile.addFile(entry.filePath, entry.name)
-                    return
-                }
-
-                if (entry.content !== undefined && entry.content !== null) {
-                    const buffer = typeof entry.content === "string" ? Buffer.from(entry.content, "utf-8") : entry.content
-                    zipfile.addBuffer(buffer, entry.name)
-                    return
-                }
-
-                console.error(`Skipped empty zip entry: ${entry.name}`)
-            } catch (err) {
-                console.error(`Error adding to zip: ${entry.name}`, err)
+        ;(async () => {
+            for (let i = 0; i < entries.length; i += ZIP_READ_CONCURRENCY) {
+                if (settled) return
+                await Promise.all(entries.slice(i, i + ZIP_READ_CONCURRENCY).map(addEntry))
             }
-        })
 
-        zipfile.end()
+            if (!settled) zipfile.end()
+        })().catch((err) => fail(err instanceof Error ? err : new Error(String(err))))
+
+        async function addEntry(entry: { name: string; content?: Buffer | string; filePath?: string }) {
+            if (entry.filePath) {
+                const stats = await fs.promises.stat(entry.filePath).catch(() => null)
+                if (!stats?.isFile()) {
+                    console.error(`Skipped file in zip: ${entry.name} (${entry.filePath})`)
+                    return
+                }
+
+                const meta = { mtime: stats.mtime, mode: stats.mode }
+                if (stats.size <= BUFFER_READ_LIMIT) {
+                    const buffer = await fs.promises.readFile(entry.filePath)
+                    if (!settled) zipfile.addBuffer(buffer, entry.name, meta)
+                } else if (!settled) {
+                    zipfile.addFile(entry.filePath, entry.name, meta)
+                }
+                return
+            }
+
+            if (entry.content !== undefined && entry.content !== null) {
+                const buffer = typeof entry.content === "string" ? Buffer.from(entry.content, "utf-8") : entry.content
+                if (!settled) zipfile.addBuffer(buffer, entry.name)
+                return
+            }
+
+            console.error(`Skipped empty zip entry: ${entry.name}`)
+        }
 
         function fail(err: Error) {
             if (settled) return
@@ -72,6 +81,7 @@ export function compressToZip(entries: { name: string; content?: Buffer | string
             // stop yazl from pumping remaining entries
             zipfile.outputStream.unpipe(writeStream)
             ;(zipfile.outputStream as Readable).destroy()
+            writeStream.destroy()
 
             // clean up output file and reject promise
             fs.rmSync(outputPath, { force: true })
@@ -83,6 +93,8 @@ export function compressToZip(entries: { name: string; content?: Buffer | string
 export interface DecompressStreamOptions {
     // Return output path to write to disk, or undefined to buffer in memory
     getOutputPath?: (fileName: string) => string | undefined
+    // Return true to skip decompressing an entry altogether (e.g. already up to date on disk)
+    shouldSkip?: (entry: { name: string; uncompressedSize: number; lastModDate: Date }) => boolean | Promise<boolean>
 }
 
 function getZipErrorAlert(file: string, error: unknown) {
@@ -177,9 +189,18 @@ function sanitizeZipPath(name: string): string {
         .join("/")
 }
 
-function processEntry(entry: yauzl.Entry, zipfile: yauzl.ZipFile, data: { content: Buffer | string; name: string; extension: string }[], asBuffer: boolean, options: DecompressStreamOptions | undefined, fileName: string) {
+async function processEntry(entry: yauzl.Entry, zipfile: yauzl.ZipFile, data: { content: Buffer | string; name: string; extension: string }[], asBuffer: boolean, options: DecompressStreamOptions | undefined, fileName: string) {
     const name = fileName
     const safeName = sanitizeZipPath(name)
+
+    if (options?.shouldSkip) {
+        const skip = await Promise.resolve(options.shouldSkip({ name: safeName, uncompressedSize: entry.uncompressedSize, lastModDate: entry.getLastModDate() })).catch(() => false)
+        if (skip) {
+            zipfile.readEntry()
+            return
+        }
+    }
+
     const extension = getExtension(name)
     // pass the sanitized name to callers that build a destination path, so "../" entries can't escape the target folder
     const outputPath = options?.getOutputPath?.(safeName)

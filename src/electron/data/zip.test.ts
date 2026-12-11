@@ -107,4 +107,20 @@ describe("compressToZip", () => {
         await new Promise((resolve) => setTimeout(resolve, 100))
         expect(fs.existsSync(zipPath)).toBe(true)
     })
+
+    it("skips entries when shouldSkip returns true during decompression", async () => {
+        const entries = [
+            { name: "SETTINGS.json", content: JSON.stringify({ theme: "dark" }) },
+            { name: "SHOWS/keep.show", content: JSON.stringify(["1", { name: "Keep" }]) },
+            { name: "SHOWS/skip.show", content: JSON.stringify(["2", { name: "Skip" }]) }
+        ]
+
+        await compressToZip(entries, zipPath)
+
+        const files = await decompressZipStream(zipPath, false, {
+            shouldSkip: (entry) => entry.name === "SHOWS/skip.show"
+        })
+
+        expect(files.map((a) => a.name).sort()).toEqual(["SETTINGS.json", "SHOWS/keep.show"])
+    })
 })
