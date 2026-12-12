@@ -143,7 +143,7 @@
         "macadam": "github:vassbo/macadam#1f0b7b4",
         "mdb-reader": "^1.2.1",
         "mp4box": "^0.6.5",
-        "music-metadata": "^7.14.0",
+        "music-metadata": "^13.4.0",
         "node-hid": "^3.4.0",
         "node-machine-id": "^1.1.12",
         "openmediatransport": "github:meros-co/openmediatransport-node#1eb7bb50b0c135fbb7ddbbbd858d774f630d9df4",
