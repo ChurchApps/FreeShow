@@ -1,5 +1,5 @@
 import type { ExifData } from "exif"
-import type { ICommonTagsResult } from "music-metadata/lib/type"
+import type { ICommonTagsResult } from "music-metadata"
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist"
 import { get } from "svelte/store"
 import { OUTPUT } from "../../../types/Channels"
@@ -1331,10 +1331,10 @@ const dynamicValues = {
 
     // audio
     audio_title: ({ audioPath }) => getMetadata(audioPath).title || removeExtension(getFileName(audioPath)) || "",
-    audio_subtitle: ({ audioPath }) => (getMetadata(audioPath).subtitle || []).join(", "),
+    audio_subtitle: ({ audioPath }) => (getMetadata(audioPath).subtitles || []).join(", "),
     audio_artist: ({ audioPath }) => getArtist(getMetadata(audioPath)),
     audio_album: ({ audioPath }) => getMetadata(audioPath).album || "",
-    audio_genre: ({ audioPath }) => (getMetadata(audioPath).genre || []).join(", "),
+    audio_genre: ({ audioPath }) => (getMetadata(audioPath).genres || []).join(", "),
     audio_year: ({ audioPath }) => getMetadata(audioPath).date || "",
     // audio_cover: ({audioPath}) => getMetadata(audioPath).picture?.[0].data, // buffer
     // disk: {no: null, of: null}
@@ -1607,10 +1607,10 @@ function getMetadata(audioPath: string) {
     return get(audioData)[audioPath]?.metadata || {}
 }
 
+// artist is set from music-metadata's getArtist() in the main process
 function getArtist(metadata: ICommonTagsResult) {
     if (!metadata) return ""
-    const list = (metadata.artists?.length ? metadata.artists : [metadata.artist || metadata.albumartist || metadata.originalartist]).filter((a): a is string => Boolean(a))
-    return [...new Set(list.map((a) => a.trim()).filter(Boolean))].join(", ")
+    return metadata.artist || metadata.albumArtist || metadata.originalArtist || ""
 }
 
 // INTERACTION

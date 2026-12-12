@@ -4,41 +4,12 @@ export async function getAudioMetadata(filePath: string) {
     if (!filePath) return null
 
     try {
-        const metadata = await parseFile(filePath, { skipCovers: true })
+        const metadata = await parseFile(filePath, { skipCovers: true, id3v23Separator: "" })
 
-        let replayGainDb: number | null = null
-        let replayGainPeak: number | null = null
-
-        // Helper to parse values that could be numbers, strings, or objects (music-metadata IRatio)
-        function parseValue(val: any, field: "dB" | "ratio"): number | null {
-            if (typeof val === "number") return val
-            if (val && typeof val === "object") return val[field] ?? val.ratio ?? val.dB
-            if (typeof val === "string") {
-                const parsed = parseFloat(val.replace(/[^\d.-]/g, ""))
-                return isNaN(parsed) ? null : parsed
-            }
-            return null
-        }
-
-        // Recursive function to search for ReplayGain keys
-        function findReplayGain(obj: any) {
-            if (!obj || typeof obj !== "object") return
-            if (replayGainDb !== null && replayGainPeak !== null) return
-
-            for (const key of Object.keys(obj)) {
-                const cleanKey = key.toLowerCase().replace(/[\s_]/g, "")
-
-                if (replayGainDb === null && (cleanKey === "replaygaintrackgain" || cleanKey === "replaygainalbumgain")) {
-                    replayGainDb = parseValue(obj[key], "dB")
-                } else if (replayGainPeak === null && (cleanKey === "replaygaintrackpeak" || cleanKey === "replaygainalbumpeak")) {
-                    replayGainPeak = parseValue(obj[key], "ratio")
-                } else if (obj[key] && typeof obj[key] === "object") {
-                    findReplayGain(obj[key])
-                }
-            }
-        }
-
-        findReplayGain(metadata)
+        // music-metadata normalizes ReplayGain from Vorbis, APEv2, ID3v2, MP4 and ASF tags
+        const { replayGainTrackGain, replayGainAlbumGain, replayGainTrackPeak, replayGainAlbumPeak } = metadata.common
+        const replayGainDb = finiteOrNull((replayGainTrackGain ?? replayGainAlbumGain)?.dB)
+        const replayGainPeak = finiteOrNull((replayGainTrackPeak ?? replayGainAlbumPeak)?.ratio)
 
         const returnData: any = { common: metadata.common }
         if (replayGainDb !== null) {
@@ -63,4 +34,8 @@ export async function getAudioMetadata(filePath: string) {
         console.error("Error parsing audio metadata:", err.message)
         return null
     }
+}
+
+function finiteOrNull(value: number | undefined): number | null {
+    return typeof value === "number" && Number.isFinite(value) ? value : null
 }
