@@ -132,14 +132,13 @@ export function getWeekday(day: number, d = get(dictionary), uppercase = false, 
     return weekday
 }
 
-export function getMonthName(month: number, d = get(dictionary), uppercase = false, locale?: string) {
-    const mIndex = month >= 1 && month <= 12 ? month - 1 : month
+export function getMonthName(monthIndex: number, d = get(dictionary), uppercase = false, locale?: string) {
     const loc = (locale || get(language) || "").replace("_", "-") || undefined
     let monthname = ""
     try {
-        monthname = new Date(2000, mIndex, 1).toLocaleDateString(loc, { month: "long" })
+        monthname = new Date(2000, monthIndex, 1).toLocaleDateString(loc, { month: "long" })
     } catch {
-        monthname = d.month ? d.month[mIndex + 1] : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mIndex]
+        monthname = d.month ? d.month[monthIndex + 1] : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][monthIndex]
     }
     if (!monthname?.length) return ""
     if (uppercase) monthname = monthname[0].toUpperCase() + monthname.slice(1)
