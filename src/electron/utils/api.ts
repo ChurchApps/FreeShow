@@ -94,12 +94,12 @@ function connected(socket: Socket) {
 
         socket.join(AUTH_ROOM)
 
-        let returnData
         if (parsedData.isVariable) {
-            returnData = { isVariable: true, values: (await requestToMain(ToMain.GET_DYNAMIC_VALUES, parsedData.keys || [])) || {} }
-        } else {
-            returnData = await receivedData(parsedData, log, socket.id)
+            await sendVariables(Array.isArray(parsedData.keys) ? parsedData.keys : [])
+            return
         }
+
+        const returnData = await receivedData(parsedData, log, socket.id)
         if (!returnData) return
 
         safeEmit("data", returnData)
@@ -108,6 +108,35 @@ function connected(socket: Socket) {
     socket.on("disconnect", () => {
         log("Client disconnected.")
     })
+
+    // Variable polling: only one request per client is in flight, any that arrive meanwhile are merged into one follow-up.
+    // A client that kept polling while the app was closed sends its whole backlog at once when it connects
+    // (one request per second closed), which would otherwise flood the main window and stall every other request.
+    let variablesInFlight = false
+    let queuedVariableKeys: Set<string> | null = null
+    async function sendVariables(keys: string[]) {
+        if (variablesInFlight) {
+            const queued = queuedVariableKeys || (queuedVariableKeys = new Set<string>())
+            keys.forEach((key) => queued.add(key))
+            return
+        }
+
+        variablesInFlight = true
+        try {
+            let nextKeys: string[] | null = keys
+            while (nextKeys && socket.connected) {
+                const values = (await requestToMain(ToMain.GET_DYNAMIC_VALUES, nextKeys)) || {}
+                safeEmit("data", { isVariable: true, values })
+
+                const queued = queuedVariableKeys
+                queuedVariableKeys = null
+                nextKeys = queued ? [...queued] : null
+            }
+        } finally {
+            variablesInFlight = false
+            queuedVariableKeys = null
+        }
+    }
 
     function safeEmit(event: string, payload: any) {
         try {

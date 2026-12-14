@@ -37,7 +37,6 @@ export async function receiveMain(e: Electron.IpcMainEvent, msg: MainReceiveValu
     if (response !== undefined) e.reply(MAIN, { channel: msg.channel, data: response }, listenerId)
 }
 
-const currentlyAwaiting: string[] = []
 // single shared MAIN listener that routes each reply to its awaiting request by listenerId
 const pendingToMain = new Map<string, (msg: ToMainReceiveValue) => void>()
 let toMainDispatcherRegistered = false
@@ -54,7 +53,6 @@ function ensureToMainDispatcher() {
 // @ts-ignore
 export async function requestToMain<ID extends ToMain, R = Awaited<ToMainReturnPayloads[ID]>>(id: ID, value: ToMainSendValue<ID>, callback?: (data: R | null) => void, timeoutMs = 15000) {
     const listenerId = id + uid(5)
-    currentlyAwaiting.push(listenerId)
     ensureToMainDispatcher()
 
     // LISTENER
@@ -64,9 +62,6 @@ export async function requestToMain<ID extends ToMain, R = Awaited<ToMainReturnP
     const cleanup = () => {
         if (timeout) clearTimeout(timeout)
         pendingToMain.delete(listenerId)
-
-        const waitIndex = currentlyAwaiting.indexOf(listenerId)
-        if (waitIndex > -1) currentlyAwaiting.splice(waitIndex, 1)
     }
 
     const returnData: R | null = await new Promise((resolve) => {
