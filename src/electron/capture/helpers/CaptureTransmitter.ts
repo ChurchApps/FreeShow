@@ -319,6 +319,8 @@ export class CaptureTransmitter {
 
     private static sendRawToEncoder(captureId: string, buffer: Buffer, size: Size) {
         if (!EncoderBridge.isRunning(captureId)) return
+        // shared-texture OSR outputs feed the encoder off-main in yuv420p; don't race a main-thread bgra frame before isOffMainActive flips
+        if (OutputHelper.getOutput(captureId)?.osr && this.groupOffMainInfo([captureId]).eligible) return
         EncoderBridge.updateFrame(captureId, Buffer.from(buffer), size)
     }
 
