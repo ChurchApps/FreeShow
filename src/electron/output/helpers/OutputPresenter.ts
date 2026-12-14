@@ -24,6 +24,8 @@ export class OutputPresenter {
                 for (const id of [...this.wanted]) this.wire(id)
             } else if (msg.type === "presentNeedTarget") {
                 this.wire(msg.targetId)
+            } else if (msg.type === "presentConnected") {
+                OutputHelper.Lifecycle.requestRepaint(msg.targetId)
             }
         }
     }

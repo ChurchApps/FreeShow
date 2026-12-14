@@ -36,15 +36,20 @@
 
     // presenter mode: draw the capture's frames instead of rendering the content
     let presentCanvas: HTMLCanvasElement | null = null
+    let presentReady = false
     const presentRenderer = new StreamCanvasRenderer()
     let unlistenPresent: (() => void) | null = null
     $: listenPresent($presenting)
     function listenPresent(active: boolean) {
         unlistenPresent?.()
         unlistenPresent = null
+        presentReady = false
         if (!active) return
         unlistenPresent = onStreamFrame("PRESENT", ({ frame }) => {
-            if (presentCanvas) presentRenderer.draw(presentCanvas, frame)
+            if (presentCanvas) {
+                presentRenderer.draw(presentCanvas, frame)
+                presentReady = true
+            }
         })
     }
     onDestroy(() => {
@@ -139,11 +144,14 @@
     {/if}
 
     {#if $presenting}
-        <canvas class="presentCanvas" bind:this={presentCanvas}></canvas>
-    {:else if $outputs[outputId]?.stageOutput}
-        <StageLayout {outputId} stageId={$outputs[outputId].stageOutput} edit={false} />
-    {:else if loaded}
-        <Output {outputId} style={getStyleResolution(resolution, width, height, "fit")} />
+        <canvas class="presentCanvas" class:hidden={!presentReady} bind:this={presentCanvas}></canvas>
+    {/if}
+    {#if !($presenting && presentReady)}
+        {#if $outputs[outputId]?.stageOutput}
+            <StageLayout {outputId} stageId={$outputs[outputId].stageOutput} edit={false} />
+        {:else if loaded}
+            <Output {outputId} style={getStyleResolution(resolution, width, height, "fit")} />
+        {/if}
     {/if}
 
     <!-- black overlay for live preparation/changes -->
@@ -161,6 +169,10 @@
         height: 100%;
         object-fit: contain;
         background-color: black;
+    }
+
+    .presentCanvas.hidden {
+        display: none;
     }
 
     .dragger {
