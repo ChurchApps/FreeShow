@@ -298,6 +298,12 @@
 
 <MaterialFolderPicker label="settings.data_location" value={$dataPath} on:change={updateDataPath} />
 
+<!-- store a copy of dropped files in the media folder, so they still work if e.g. an USB drive is removed -->
+<MaterialToggleSwitch label="settings.copy_dropped_files" title="settings.copy_dropped_files_tip" checked={$special.copyDroppedFiles || false} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "copyDroppedFiles")} />
+{#if $special.copyDroppedFiles}
+    <MaterialTextInput label="settings.copy_dropped_files_types" title="settings.copy_dropped_files_types_tip" placeholder="mp3, mp4, pdf" value={$special.copyDroppedFilesTypes || ""} defaultValue="" on:change={(e) => updateSpecial(e.detail.trim(), "copyDroppedFilesTypes")} />
+{/if}
+
 <!-- {#key refreshInput}
     <MaterialToggleSwitch label="settings.user_data_location" disabled={!$dataPath} checked={$special.customUserDataLocation || false} defaultValue={false} on:change={(e) => toggle(e.detail, "customUserDataLocation")} />
 {/key} -->

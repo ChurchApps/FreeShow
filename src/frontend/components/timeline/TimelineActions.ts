@@ -10,6 +10,7 @@ import { getLayoutRef } from "../helpers/show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { timelineSections } from "./timeline"
 import { loadShows } from "../helpers/setShow"
+import { getDroppedFilePath } from "../helpers/droppedFiles"
 
 export type TimelineType = "slide" | "show" | "project"
 export class TimelineActions {
@@ -247,7 +248,8 @@ export class TimelineActions {
 
     // DROP
 
-    handleDrop(e: DragEvent, dropTime: number) {
+    // droppedFiles: read from the event before any await, as dataTransfer is emptied after the event
+    handleDrop(e: DragEvent, dropTime: number, droppedFiles?: File[]) {
         const existingAudioActions = this.actions.some((a) => a.type === "audio")
         const existingVideoActions = this.actions.some((a) => a.type === "video")
 
@@ -256,17 +258,17 @@ export class TimelineActions {
         let dataToProcess = selection.data || []
 
         // external files
-        const files = e.dataTransfer?.files
-        if (files && files.length > 0) {
+        const files = droppedFiles || Array.from(e.dataTransfer?.files || [])
+        if (files.length > 0) {
             for (let i = 0; i < files.length; i++) {
                 const file = files[i]
 
                 if (file.type.startsWith("audio/") || getMediaType(getExtension(file.name)) === "audio") {
-                    const path = window.api.showFilePath(file)
+                    const path = getDroppedFilePath(file)
                     id = "audio"
                     dataToProcess = [{ path, name: file.name }]
                 } else if (file.type.startsWith("video/") || getMediaType(getExtension(file.name)) === "video") {
-                    const path = window.api.showFilePath(file)
+                    const path = getDroppedFilePath(file)
                     id = "video"
                     dataToProcess = [{ path, name: file.name }]
                 }

@@ -1187,6 +1187,51 @@ export async function addToMediaFolder(mediaPaths: string[], outputFolder?: stri
     return changed
 }
 
+// copy files dropped into the app to the media folder, so they keep working if the source is removed (e.g. an USB drive)
+// returns the new path for each copied file: { [originalPath]: newPath }
+export async function copyDroppedFiles(filePaths: string[]) {
+    const mediaFolderPath = getMediaSyncFolderPath()
+    const storedFolders = [mediaFolderPath, getDataFolderRoot()].map((folderPath) => path.join(folderPath, path.sep))
+    const copied: { [originalPath: string]: string } = {}
+
+    await asyncPool(5, filePaths, async (filePath) => {
+        if (!filePath || typeof filePath !== "string") return
+
+        // already stored by FreeShow
+        if (storedFolders.some((folderPath) => filePath.startsWith(folderPath))) {
+            copied[filePath] = filePath
+            return
+        }
+
+        const stat = await fs.promises.stat(filePath).catch(() => null)
+        if (!stat?.isFile()) return
+
+        // keep files with the same name from different folders apart
+        const newFolderPath = path.join(mediaFolderPath, getFileParentFolderId(filePath))
+        createFolder(newFolderPath)
+
+        const { name, ext } = path.parse(filePath)
+        let newFilePath = path.join(newFolderPath, name + ext)
+
+        // reuse an existing copy of the same file, otherwise find a free name
+        let count = 1
+        while (await doesPathExistAsync(newFilePath)) {
+            const existing = await fs.promises.stat(newFilePath).catch(() => null)
+            if (existing?.size === stat.size) {
+                copied[filePath] = newFilePath
+                return
+            }
+
+            newFilePath = path.join(newFolderPath, `${name} (${count})${ext}`)
+            count++
+        }
+
+        if (await copyFileAsync(filePath, newFilePath)) copied[filePath] = newFilePath
+    })
+
+    return copied
+}
+
 function getFileParentFolderId(filePath: string) {
     const fileFolderPath = path.posix.dirname(toUnix(filePath))
     const parentFolderName = path.posix.basename(fileFolderPath)

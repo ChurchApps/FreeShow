@@ -18,6 +18,7 @@ import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScri
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { addStageItem } from "../stage/stage"
+import { getDroppedFilePath } from "./droppedFiles"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
 import { history, historyAwait } from "./history"
@@ -154,7 +155,7 @@ export const dropActions = {
                 .map((a) => {
                     let path: string
                     try {
-                        path = a.path || window.api.showFilePath(a)
+                        path = getDroppedFilePath(a)
                     } catch (error) {
                         console.error("Error getting file path:", error)
                         return null
@@ -489,7 +490,7 @@ export const dropActions = {
     },
     templates: ({ drag, drop }: Data) => {
         if (drag.id === "files") {
-            const mediaPath: string = window.api.showFilePath(drag.data?.[0])
+            const mediaPath: string = getDroppedFilePath(drag.data?.[0])
             const templateId: string = drop.data
             if (!mediaPath || !templateId) return
 
@@ -531,7 +532,7 @@ export const dropActions = {
 
         if (drag.id === "media" || drag.id === "files") {
             drag.data.forEach((file) => {
-                const src = file.path || window.api.showFilePath(file) || (typeof file === "string" ? file : "")
+                const src = getDroppedFilePath(file)
                 if (isStage) addStageItem("media", { src })
                 else addItem("media", null, { src })
             })
@@ -580,7 +581,7 @@ export const dropActions = {
         if (dropIndex === undefined) dropIndex = songs.length
 
         if (drag.id === "files") {
-            const audioFiles = drag.data.map((a) => window.api.showFilePath(a))
+            const audioFiles = drag.data.map((a) => getDroppedFilePath(a))
             songs = addToPos(songs, audioFiles, dropIndex)
         } else {
             songs = mover(songs, getIndexes(drag.data), dropIndex)
@@ -590,7 +591,7 @@ export const dropActions = {
         return h
     },
     effects_library: ({ drag }: Data) => {
-        const rawFiles: any[] = drag.id === "files" ? drag.data.map((a: any) => ({ path: window.api.showFilePath(a), name: a.name })) : drag.data
+        const rawFiles: any[] = drag.id === "files" ? drag.data.map((a: any) => ({ path: getDroppedFilePath(a), name: a.name })) : drag.data
         if (!rawFiles?.length) return
 
         effectsLibrary.update((effects) => {
@@ -664,7 +665,7 @@ function dropFileInDrawerNavigation(drag) {
 
 export function addDrawerFolder(file: any, type: "media" | "audio") {
     // check if folder already exists
-    const path: string = file.path || window.api.showFilePath(file)
+    const path: string = getDroppedFilePath(file)
     const exists = Object.values(type === "media" ? get(mediaFolders) : get(audioFolders)).find((a) => a.path === path)
     if (exists) {
         newToast("error.folder_exists")
@@ -701,7 +702,7 @@ const slideDrop = {
                 const extension: string = getExtension(a.name)
                 if (files[drop.id].includes(extension)) {
                     data.push({
-                        path: window.api.showFilePath(a),
+                        path: getDroppedFilePath(a),
                         name: removeExtension(a.name),
                         type: getMediaType(extension)
                     })
@@ -846,7 +847,7 @@ const slideDrop = {
                 const extension: string = getExtension(a.name)
                 if (files[drop.id].includes(extension)) {
                     data.push({
-                        path: window.api.showFilePath(a),
+                        path: getDroppedFilePath(a),
                         name: removeExtension(a.name),
                         type: getMediaType(extension)
                     })

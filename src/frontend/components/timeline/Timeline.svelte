@@ -16,6 +16,7 @@
     import TimelineEasing from "./TimelineEasing.svelte"
     import { formatTime, getActionsAtPosition, getProjectShowDurations, getTickInterval, getTimelineSections, parseTime, TIMELINE_SECTION_GAP, TIMELINE_SECTION_HEIGHT, TIMELINE_SECTION_TOP, timelineSections, timelineZoom } from "./timeline"
     import { TimelineActions, type TimelineType } from "./TimelineActions"
+    import { copyDroppedFiles } from "../helpers/droppedFiles"
     import { getActiveTimelinePlayback, TimelinePlayback } from "./TimelinePlayback"
 
     export let type: TimelineType
@@ -537,7 +538,10 @@
         const dropTime = (offsetX / zoomLevel) * 1000
         const resultTime = Math.max(0, Math.min(Math.round(dropTime / 10) * 10, timelineDuration))
 
-        timeline.handleDrop(e, resultTime)
+        const files = Array.from(e.dataTransfer?.files || [])
+        await copyDroppedFiles(files)
+
+        timeline.handleDrop(e, resultTime, files)
     }
 
     onDestroy(() => {

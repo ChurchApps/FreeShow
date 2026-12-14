@@ -2,6 +2,7 @@
     import { selected } from "../../stores"
     import { mediaExtensions } from "../../values/extensions"
     import { type DropAreas, ondrop, validateDrop } from "../helpers/drop"
+    import { copyDroppedFiles } from "../helpers/droppedFiles"
     import { deselect } from "../helpers/select"
     import T from "../helpers/T.svelte"
 
@@ -46,6 +47,7 @@
             }
 
             // Regular local files
+            await copyDroppedFiles(files)
             selected.set({ id: "files", data: files })
             ondrop(e, id)
             return
