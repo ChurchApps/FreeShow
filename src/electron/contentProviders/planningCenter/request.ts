@@ -212,6 +212,9 @@ interface ProjectItem {
     custom_arrangement_sequence?: any[]
 }
 
+let lastRateLimitNotice = 0
+const RATE_LIMIT_NOTICE_COOLDOWN_MS = 60000
+
 export async function pcoRequest(data: PCORequestData, attempt = 0): Promise<any> {
     const MAX_RETRIES = 3
     const PCO_ACCESS = await pcoConnect(data.scope)
@@ -265,13 +268,17 @@ export async function pcoRequest(data: PCORequestData, attempt = 0): Promise<any
 
         function rateLimit(retryAfter: number) {
             if (attempt >= MAX_RETRIES) {
-                sendToMain(ToMain.ALERT, "Planning Center rate limit reached! Please try again later")
+                console.warn("Planning Center rate limit reached after max retries.")
+                const now = Date.now()
+                if (now - lastRateLimitNotice >= RATE_LIMIT_NOTICE_COOLDOWN_MS) {
+                    lastRateLimitNotice = now
+                    sendToMain(ToMain.TOAST, "Planning Center rate limit reached! Please try again later")
+                }
                 resolve(null)
                 return
             }
 
             console.warn(`Rate limited. Retrying after ${retryAfter} seconds... (attempt ${attempt + 1})`)
-            sendToMain(ToMain.ALERT, `Planning Center rate limit reached! Trying again in ${retryAfter} seconds`)
 
             setTimeout(async () => {
                 const retryResult = await pcoRequest(data, attempt + 1)
