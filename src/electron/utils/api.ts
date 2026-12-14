@@ -109,32 +109,26 @@ function connected(socket: Socket) {
         log("Client disconnected.")
     })
 
-    // Variable polling: only one request per client is in flight, any that arrive meanwhile are merged into one follow-up.
-    // A client that kept polling while the app was closed sends its whole backlog at once when it connects
-    // (one request per second closed), which would otherwise flood the main window and stall every other request.
-    let variablesInFlight = false
-    let queuedVariableKeys: Set<string> | null = null
+    // Coalesce concurrent variable requests per client so a backlog doesn't flood the main window
+    let pendingVariableKeys: Set<string> | null = null
     async function sendVariables(keys: string[]) {
-        if (variablesInFlight) {
-            const queued = queuedVariableKeys || (queuedVariableKeys = new Set<string>())
-            keys.forEach((key) => queued.add(key))
+        if (pendingVariableKeys) {
+            keys.forEach((k) => pendingVariableKeys!.add(k))
             return
         }
 
-        variablesInFlight = true
+        pendingVariableKeys = new Set()
         try {
             let nextKeys: string[] | null = keys
             while (nextKeys && socket.connected) {
                 const values = (await requestToMain(ToMain.GET_DYNAMIC_VALUES, nextKeys)) || {}
                 safeEmit("data", { isVariable: true, values })
 
-                const queued = queuedVariableKeys
-                queuedVariableKeys = null
-                nextKeys = queued ? [...queued] : null
+                nextKeys = pendingVariableKeys.size ? [...pendingVariableKeys] : null
+                pendingVariableKeys.clear()
             }
         } finally {
-            variablesInFlight = false
-            queuedVariableKeys = null
+            pendingVariableKeys = null
         }
     }
 
