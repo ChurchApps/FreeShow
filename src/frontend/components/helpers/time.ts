@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import type { Time } from "../../../types/Main"
-import { dictionary, language, os } from "../../stores"
+import { language, os } from "../../stores"
 
 export function secondsToTime(seconds: number): Time {
     // turn to positive (timers have custom negative placed before)
@@ -111,20 +111,20 @@ export function dateToString(date: string | number | Date, short = false): strin
         const str = date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
         return str.charAt(0).toUpperCase() + str.slice(1)
     } catch {
-        const weekday = getWeekday(date.getDay(), get(dictionary), true)
-        const monthName = getMonthName(date.getMonth(), get(dictionary), true)
+        const weekday = getWeekday(date.getDay(), true)
+        const monthName = getMonthName(date.getMonth(), true)
         return weekday + " " + String(date.getDate()) + ". " + String(monthName) + ", " + String(date.getFullYear())
     }
 }
 
-export function getWeekday(day: number, d = get(dictionary), uppercase = false, locale?: string) {
+export function getWeekday(day: number, uppercase = false, locale?: string) {
     const dIndex = day === 7 || day === 0 ? 0 : day
     const loc = (locale || get(language) || "").replace("_", "-") || undefined
     let weekday = ""
     try {
         weekday = new Date(2000, 0, 2 + dIndex).toLocaleDateString(loc, { weekday: "long" })
     } catch {
-        weekday = d.weekday ? d.weekday[day === 0 ? 7 : day] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dIndex]
+        weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dIndex]
     }
     if (!weekday?.length) return ""
     if (uppercase) weekday = weekday[0].toUpperCase() + weekday.slice(1)
@@ -132,14 +132,13 @@ export function getWeekday(day: number, d = get(dictionary), uppercase = false, 
     return weekday
 }
 
-export function getMonthName(month: number, d = get(dictionary), uppercase = false, locale?: string) {
-    const mIndex = month >= 1 && month <= 12 ? month - 1 : month
+export function getMonthName(month: number, uppercase = false, locale?: string) {
     const loc = (locale || get(language) || "").replace("_", "-") || undefined
     let monthname = ""
     try {
-        monthname = new Date(2000, mIndex, 1).toLocaleDateString(loc, { month: "long" })
+        monthname = new Date(2000, month, 1).toLocaleDateString(loc, { month: "long" })
     } catch {
-        monthname = d.month ? d.month[mIndex + 1] : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mIndex]
+        monthname = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]
     }
     if (!monthname?.length) return ""
     if (uppercase) monthname = monthname[0].toUpperCase() + monthname.slice(1)

@@ -35,7 +35,6 @@ import {
     audioData,
     cachedDynamicValues,
     customMetadata,
-    dictionary,
     dynamicValueData,
     editingProjectTemplate,
     focusMode,
@@ -1197,8 +1196,8 @@ const dynamicValues = {
     time_seconds: ({ offset }) => addZero(getOffsetDate(offset, "seconds").getSeconds()),
     // time_weeknum: () => "52",
 
-    time_str_day: ({ offset }) => getWeekday(getOffsetDate(offset, "date").getDay(), get(dictionary), true),
-    time_str_month: ({ offset }) => getMonthName(getOffsetDate(offset, "month").getMonth(), get(dictionary), true),
+    time_str_day: ({ offset }) => getWeekday(getOffsetDate(offset, "date").getDay(), true),
+    time_str_month: ({ offset }) => getMonthName(getOffsetDate(offset, "month").getMonth(), true),
 
     // project
     project_section: ({ outSlide, offset }) => {
