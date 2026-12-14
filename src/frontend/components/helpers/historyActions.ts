@@ -423,7 +423,13 @@ function handleSlides(obj, data, initializing) {
         if (data.layout?.backgrounds?.[1]) data.layout.backgrounds.reverse()
     }
 
-    slides.forEach((slide, i) => processSlide(slide, i, { deleting, data, showId, layout, ref, index, type }))
+    let insertOffset = 0
+    slides.forEach((slide, i) => {
+        const hasSlideIndex = slide.index !== undefined
+        const isParent = slide.group !== null
+        processSlide(slide, i, { deleting, data, showId, layout, ref, index, type, insertOffset: hasSlideIndex ? 0 : insertOffset })
+        if (!deleting && !hasSlideIndex && isParent) insertOffset++
+    })
 
     if (deleting) {
         if (type === "delete" || type === "delete_group") {
@@ -447,7 +453,7 @@ function handleSlides(obj, data, initializing) {
     else obj.newData = clone(data)
 }
 
-function processSlide(slide, i, { deleting, data, showId, layout, ref, index, type }) {
+function processSlide(slide, i, { deleting, data, showId, layout, ref, index, type, insertOffset = 0 }) {
     let slideId = slide.id
     delete slide.id
     const slideIndex = slide.index ?? index
@@ -458,7 +464,7 @@ function processSlide(slide, i, { deleting, data, showId, layout, ref, index, ty
     }
 
     if (deleting) removeSlideFromLayout(showId, layout, slideId, slideIndex, isParent, type)
-    else addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, data, index, isParent)
+    else addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, data, index, isParent, insertOffset)
 }
 
 function removeSlideFromLayout(showId, layout, slideId, slideIndex, isParent, type) {
@@ -510,7 +516,7 @@ function promoteFirstChildInLayout(layoutSlides, slideId, currentSlide, slides, 
     })
 }
 
-function addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, data, index, isParent) {
+function addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, data, index, isParent, insertOffset = 0) {
     const slideData = clone(slide)
     if (data.addItems === false) slideData.items = []
     _show(showId).slides([slideId]).add([slideData], isParent)
@@ -528,7 +534,7 @@ function addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, da
 
     if (isParent) {
         const refAtIndex = ref[slideIndex - 1]?.parent || ref[slideIndex - 1]
-        const slideLayoutIndex = refAtIndex ? refAtIndex.index + 1 : (slideIndex ?? ref.length)
+        const slideLayoutIndex = (refAtIndex ? refAtIndex.index + 1 : (slideIndex ?? ref.length)) + insertOffset
         _show(showId).layouts([layout]).slides([slideLayoutIndex]).add([layoutValue])
         const updatedRef = _show(showId).layouts([layout]).ref()[0] || []
         index = updatedRef.find((a) => a.id === layoutValue.id)?.layoutIndex ?? index
