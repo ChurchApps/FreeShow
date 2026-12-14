@@ -465,6 +465,7 @@ export type Popups =
     | "manage_tags"
     | "about"
     | "update_manager"
+    | "performance"
     | "shortcuts"
     | "unsaved"
     | "restore"
