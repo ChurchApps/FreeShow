@@ -60,6 +60,7 @@ export class BlackmagicSender {
     private static macadamInitMutex: Promise<void> = Promise.resolve()
     // Core state
     static playbackData: { [key: string]: PlaybackData } = {}
+    private static initGeneration: { [key: string]: number } = {}
     // per-output pool of card frames (4K is 16-33MB); a buffer is reused once every holder has released it
     private static freeBuffers = new Map<string, Buffer[]>()
     private static bufferRefs = new Map<Buffer, { outputId: string; count: number }>()
@@ -215,6 +216,7 @@ export class BlackmagicSender {
             }
         }
 
+        const generation = (this.initGeneration[outputId] = (this.initGeneration[outputId] || 0) + 1)
         this.isPaused[outputId] = false
 
         // Always use at least 2 audio channels to ensure proper audio support
@@ -224,6 +226,7 @@ export class BlackmagicSender {
         const maxAttempts = 3
 
         while (attempts < maxAttempts) {
+            if (this.initGeneration[outputId] !== generation) return false
             try {
                 // Use completely isolated promise with timeout for macadam initialization
                 // This is critical to prevent segfaults during hardware initialization
@@ -303,6 +306,16 @@ export class BlackmagicSender {
                         reject(err)
                     }
                 })
+
+                // If stop() was called while macadam.playback() was awaiting, immediately release the device
+                if (this.initGeneration[outputId] !== generation) {
+                    try {
+                        playback.stop()
+                    } catch {
+                        // ignore
+                    }
+                    return false
+                }
 
                 // Use BufferManager for optimal buffer size calculation
                 const targetBufferSize = BufferManager.calculateOptimalBufferSize(displayModeName, pixelFormat)
@@ -1179,6 +1192,9 @@ export class BlackmagicSender {
     }
 
     static stop(outputId: string): boolean {
+        // Bump generation so any in-flight initialize() releases the device on completion
+        this.initGeneration[outputId] = (this.initGeneration[outputId] || 0) + 1
+
         const data = this.playbackData[outputId]
         if (!data) return false
 
