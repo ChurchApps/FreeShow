@@ -8,6 +8,7 @@
     import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, isOptimizedMode, labelsDisabled, media, mediaFolders, mediaOptions, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
+    import { triggerFunction } from "../../../utils/common"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
     import { splitPath } from "../../helpers/get"
     import { setDrawerTabData } from "../../helpers/historyHelpers"
@@ -90,7 +91,17 @@
 
         let onlineFiles: any[] = []
         if (onlineTab === "pixabay") {
-            onlineFiles = await loadFromPixabay(searchValue || "landscape", activeView === "video")
+            const query = searchValue || "landscape"
+            if (activeView === "all") {
+                // images and videos are separate Pixabay searches: show both, alternating
+                const [images, videos] = await Promise.all([loadFromPixabay(query, false), loadFromPixabay(query, true)])
+                for (let i = 0; i < Math.max(images.length, videos.length); i++) {
+                    if (images[i]) onlineFiles.push(images[i])
+                    if (videos[i]) onlineFiles.push(videos[i])
+                }
+            } else {
+                onlineFiles = await loadFromPixabay(query, activeView === "video")
+            }
         } else if (onlineTab === "unsplash") {
             onlineFiles = await loadFromUnsplash(searchValue || "landscape")
         }
@@ -145,6 +156,8 @@
     }
 
     const onlineTabs = ["website", "youtube", "vimeo"]
+    // providers you search instead of adding items to
+    const searchTabs = ["pixabay", "unsplash"]
     let onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "website"
     $: if (active === "online" && onlineTab === "pixabay" && (searchValue !== null || activeView)) loadFilesAsync()
     $: if (active === "online" && onlineTab === "unsplash" && (searchValue !== null || activeView)) loadFilesAsync()
@@ -601,7 +614,7 @@
                 {/if}
             </div>
         {:else if searchedFiles.length}
-            <div class="context #media" style="display: contents;">
+            <div class={active === "online" ? "" : "context #media"} style="display: contents;">
                 {#key searchedFiles}
                     {#if $mediaOptions.mode === "grid"}
                         <MediaGrid items={searchedFiles} columns={$mediaOptions.columns} let:item>
@@ -649,33 +662,32 @@
         <MaterialZoom columns={$mediaOptions.columns} defaultValue={5} on:change={(e) => mediaOptions.set({ ...$mediaOptions, columns: e.detail })} />
     </FloatingInputs>
 {:else if active === "online"}
-    {#if onlineTabs.includes(onlineTab)}
-        <FloatingInputs onlyOne>
-            <MaterialButton
-                title="media.add_{onlineTab}"
-                on:click={() => {
-                    popupData.set({ active: onlineTab })
-                    activePopup.set("create_online")
-                }}
-            >
-                <Icon id="add" />
-                {#if !$labelsDisabled}<T id="settings.add" />{/if}
-            </MaterialButton>
-        </FloatingInputs>
-    {:else if onlineTab !== "canva" || $providerConnections.canva}
+    {#if onlineTab !== "canva" || $providerConnections.canva}
         <FloatingInputs>
-            {#if onlineTab === "pixabay"}
-                <MaterialButton title="media.image" on:click={() => setView("image")}>
-                    <Icon size={1.2} id="image" white={activeView === "video"} />
+            {#if onlineTabs.includes(onlineTab)}
+                <MaterialButton
+                    title="media.add_{onlineTab}"
+                    on:click={() => {
+                        popupData.set({ active: onlineTab })
+                        activePopup.set("create_online")
+                    }}
+                >
+                    <Icon id="add" />
+                    {#if !$labelsDisabled}<T id="settings.add" />{/if}
                 </MaterialButton>
-                <MaterialButton title="media.video" on:click={() => setView("video")}>
-                    <Icon size={1.2} id="video" white={activeView !== "video"} />
+
+                <div class="divider"></div>
+            {:else if searchTabs.includes(onlineTab)}
+                <MaterialButton title="media.search_{onlineTab}" on:click={() => triggerFunction("drawer_search")}>
+                    <Icon id="search" />
+                    {#if !$labelsDisabled}<T id="main.search" />{/if}
                 </MaterialButton>
 
                 <div class="divider"></div>
             {/if}
 
             <MaterialButton
+                class="context #media_online_views{onlineTab === 'pixabay' ? '_type' : ''}"
                 on:click={() =>
                     mediaOptions.update((a) => {
                         a.mode = slidesViews[$mediaOptions.mode]

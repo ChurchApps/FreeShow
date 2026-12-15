@@ -149,4 +149,10 @@
         text-align: start;
         padding: 0 10px;
     }
+    /* renamable labels (HiddenInput) line up like the plain list titles */
+    div.label.list :global(p),
+    div.label.list :global(input) {
+        text-align: start;
+        padding: 0 10px;
+    }
 </style>

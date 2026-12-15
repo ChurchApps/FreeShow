@@ -22,6 +22,7 @@
         livePrepare,
         media,
         mediaFolders,
+        mediaOptions,
         os,
         outputs,
         overlayCategories,
@@ -74,6 +75,12 @@
     }
 
     const conditions = {
+        // media views (online tabs)
+        media_view_grid: () => ($mediaOptions.mode === "grid" ? (enabled = true) : ""),
+        media_view_list: () => ($mediaOptions.mode === "list" ? (enabled = true) : ""),
+        media_type_all: () => (($mediaOptions.view || "all") === "all" ? (enabled = true) : ""),
+        media_type_image: () => ($mediaOptions.view === "image" ? (enabled = true) : ""),
+        media_type_video: () => ($mediaOptions.view === "video" ? (enabled = true) : ""),
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
         view_simple: () => ($slidesOptions.mode === "simple" ? (enabled = true) : ""),

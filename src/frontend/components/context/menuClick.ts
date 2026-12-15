@@ -1180,6 +1180,13 @@ const clickActions = {
         removeTemplatesFromShow(get(activeShow)?.id || "", "", true)
     },
 
+    // media views (online tabs)
+    media_view_grid: () => mediaOptions.update((a) => ({ ...a, mode: "grid" })),
+    media_view_list: () => mediaOptions.update((a) => ({ ...a, mode: "list" })),
+    media_type_all: () => mediaOptions.update((a) => ({ ...a, view: "all" })),
+    media_type_image: () => mediaOptions.update((a) => ({ ...a, view: "image" })),
+    media_type_video: () => mediaOptions.update((a) => ({ ...a, view: "video" })),
+
     // slide views
     view_grid: () => {
         slidesOptions.set({ ...get(slidesOptions), mode: "grid" })

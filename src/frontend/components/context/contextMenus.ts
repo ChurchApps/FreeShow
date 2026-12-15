@@ -143,6 +143,12 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     view_grouped: { label: "show.grouped", icon: "grouped" },
     view_list: { label: "show.list", icon: "list" },
     view_lyrics: { label: "show.lyrics", icon: "lyrics" },
+    // MEDIA VIEWS (online tabs)
+    media_view_grid: { label: "show.grid", icon: "grid" },
+    media_view_list: { label: "show.list", icon: "list" },
+    media_type_all: { label: "media.all", icon: "media" },
+    media_type_image: { label: "media.image", icon: "image" },
+    media_type_video: { label: "media.video", icon: "video" },
     // SLIDE
     slide_transition: { label: "popup.transition", icon: "transition", iconColor: "#ffd5bb" },
     disable: { label: "actions.disable", icon: "disable", iconColor: "#ff5454" },
@@ -397,6 +403,8 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     metadata_tools: ["manage_metadata"],
     // global_group: ["rename"],
     layout: ["GROUP_rename_only", "duplicate", "remove"],
+    media_online_views: ["media_view_grid", "media_view_list"],
+    media_online_views_type: ["media_view_grid", "media_view_list", "SEPARATOR", "media_type_all", "media_type_image", "media_type_video"],
     slideViews: ["view_grid", "view_list", "view_lyrics", "SEPARATOR", "view_simple", "view_groups", "view_grouped"],
     show_template: ["remove_template"],
     tag: ["GROUP_rename_recolor", "delete"],

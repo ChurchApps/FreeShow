@@ -5,7 +5,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import type { PlayerVideo } from "../../../../types/Tabs"
     import { sendMain } from "../../../IPC/main"
-    import { activeFocus, activePlayerTagFilter, activeShow, focusMode, outLocked, outputs, playerTags, playerVideos } from "../../../stores"
+    import { activeFocus, activePlayerTagFilter, activeShow, focusMode, mediaOptions, outLocked, outputs, playerTags, playerVideos } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { destroy, receive } from "../../../utils/request"
     import { clone, sortByName } from "../../helpers/array"
@@ -21,6 +21,11 @@
 
     export let active: string
     export let searchValue = ""
+
+    // follow the media grid/list setting (list rows are short text rows, like Pixabay)
+    $: listMode = $mediaOptions.mode === "list"
+    // same icons as the media list rows: videos use "movie" in the accent color
+    $: listIcon = active === "website" ? "web" : "movie"
 
     $: videos = sortByName(
         Object.entries($playerVideos)
@@ -124,7 +129,7 @@
         {@const tags = video.tags || []}
 
         <Card
-            loaded={active === "website" || loaded[video.rid]}
+            loaded={listMode || active === "website" || loaded[video.rid]}
             class="context #player_button"
             preview={$activeShow?.id === video.rid}
             active={findMatchingOut(video.rid, $outputs) !== null}
@@ -132,6 +137,8 @@
             label={video.name || ""}
             renameId="player_{video.rid}"
             title={video.id || ""}
+            mode={listMode ? "list" : "grid"}
+            width={listMode ? 100 : 0}
             showPlayOnHover
             on:click={(e) => {
                 if ($outLocked || e.ctrlKey || e.metaKey || iconClicked) return
@@ -167,8 +174,12 @@
                 {/if}
             </div>
 
-            <SelectElem id="player" data={video.rid} style="width: 100%;height: 100%;" draggable>
-                {#if active === "website" && !video.thumbnail}
+            <SelectElem id="player" data={video.rid} style={listMode ? "height: 100%;" : "width: 100%;height: 100%;"} draggable>
+                {#if listMode}
+                    <div class="listIcon">
+                        <Icon size={2.5} id={listIcon} white={active === "website"} />
+                    </div>
+                {:else if active === "website" && !video.thumbnail}
                     <div class="website" data-title={video.id || ""}><Icon id="web" size={3} white /></div>
                 {:else}
                     <img src={active === "website" ? `${encodeFilePath(video.thumbnail || "")}?v=${video.thumbnailUpdated || 0}` : getThumbnail(video.id || "")} alt="Thumbnail for {video.name || 'video'}" style="width: 100%;height: 100%;aspect-ratio: 19/9;object-fit: cover;" on:load={() => (loaded[video.rid] = true)} />
@@ -183,6 +194,17 @@
 {/if}
 
 <style>
+    .listIcon {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        height: 100%;
+    }
+    .listIcon :global(svg) {
+        height: 100%;
+    }
+
     .website {
         width: 100%;
         height: 100%;
