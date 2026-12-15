@@ -614,7 +614,7 @@
                 {/if}
             </div>
         {:else if searchedFiles.length}
-            <div class={active === "online" ? "" : "context #media"} style="display: contents;">
+            <div class="context #media" style="display: contents;">
                 {#key searchedFiles}
                     {#if $mediaOptions.mode === "grid"}
                         <MediaGrid items={searchedFiles} columns={$mediaOptions.columns} let:item>
