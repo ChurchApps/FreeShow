@@ -332,8 +332,8 @@
     const receiveBMD = {
         GET_DEVICES: (data) => {
             const parsedData = JSON.parse(data)
-            blackmagicDevices = parsedData.map((a) => ({
-                id: a.deviceHandle,
+            blackmagicDevices = parsedData.map((a, index) => ({
+                id: a.deviceHandle || `bmd-index:${index}`,
                 name: a.displayName || a.modelName,
                 data: {
                     displayModes: a.outputDisplayModes || a.inputDisplayModes,
