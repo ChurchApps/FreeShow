@@ -414,7 +414,7 @@
         <div class="divider" />
 
         <MaterialButton
-            title="media.toggle_shuffle"
+            title={`media.shuffle${$audioPlaylists[active || ""]?.mode === "shuffle" ? ": settings.enabled" : ""}`}
             on:click={() => {
                 if (!active) return
                 AudioPlaylist.update(active, "mode", $audioPlaylists[active]?.mode === "shuffle" ? "default" : "shuffle")
