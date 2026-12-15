@@ -652,7 +652,7 @@
     {#if onlineTabs.includes(onlineTab)}
         <FloatingInputs onlyOne>
             <MaterialButton
-                title="groups.toggle_global_group"
+                title="media.add_{onlineTab}"
                 on:click={() => {
                     popupData.set({ active: onlineTab })
                     activePopup.set("create_online")
