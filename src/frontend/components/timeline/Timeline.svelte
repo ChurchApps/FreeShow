@@ -61,6 +61,9 @@
         shouldLoop = data?.shouldLoop || false
         player.setLoopState(shouldLoop)
 
+        endTime = data?.endTime ?? null
+        player.setEndTime(endTime)
+
         actions = a
         player.setActions(a)
         tabIds = getTimelineSections(sections, a)
@@ -227,6 +230,83 @@
         autoScrollTimeout = setTimeout(autoScrollLoop, 300)
         window.addEventListener("mousemove", updateScrub)
         window.addEventListener("mouseup", endScrub)
+    }
+
+    // TRIM (end point, works like trimming a clip end in a video editor)
+
+    let endTime: number | null = null
+    let isTrimming = false
+    $: trimTime = endTime !== null ? Math.min(endTime, timelineDuration) : timelineDuration
+    $: isTrimmed = endTime !== null && endTime < timelineDuration
+
+    function getActionEnd(action: TimelineAction) {
+        const duration = action.duration || (type === "project" && action.type === "show" ? projectShowDurations[action.data?.id || ""] : 0) || 0
+        return action.time + duration * 1000
+    }
+
+    function setTrim(time: number | null) {
+        endTime = time
+        player.setEndTime(time)
+    }
+
+    function startTrimDrag(e: MouseEvent) {
+        if (e.button !== 0) return
+        e.stopPropagation()
+        e.preventDefault()
+
+        isTrimming = true
+        window.addEventListener("mousemove", updateTrim)
+        window.addEventListener("mouseup", endTrim)
+    }
+
+    const TRIM_SNAP_PX = 8
+    function updateTrim(e: MouseEvent) {
+        if (!isTrimming || !trackWrapper) return
+
+        const rect = trackWrapper.getBoundingClientRect()
+        const offsetX = e.clientX - rect.left + trackWrapper.scrollLeft
+        let time = (offsetX / zoomLevel) * 1000
+
+        // magnetic snap to the playhead and action edges (hold Shift to move freely)
+        let snapped = false
+        if (!e.shiftKey) {
+            const targets = [currentTime, ...actions.map((a) => a.time), ...actions.map(getActionEnd)]
+            const maxDistance = (TRIM_SNAP_PX / zoomLevel) * 1000
+            let closest = maxDistance
+            targets.forEach((target) => {
+                const distance = Math.abs(target - time)
+                if (target <= 0 || distance > closest) return
+                closest = distance
+                time = target
+                snapped = true
+            })
+        }
+        if (!snapped && !e.shiftKey) time = Math.round(time / snapInterval) * snapInterval
+
+        time = Math.max(snapInterval, Math.min(time, timelineDuration))
+        // dragged all the way to the end: no trim
+        setTrim(time >= timelineDuration ? null : time)
+    }
+
+    function endTrim() {
+        isTrimming = false
+        window.removeEventListener("mousemove", updateTrim)
+        window.removeEventListener("mouseup", endTrim)
+
+        timeline.setEndTime(endTime)
+    }
+
+    function clearTrim() {
+        setTrim(null)
+        timeline.setEndTime(null)
+    }
+
+    function toggleTrimAtPlayhead() {
+        if (isTrimmed) return clearTrim()
+        if (currentTime <= 0) return
+
+        setTrim(currentTime)
+        timeline.setEndTime(currentTime)
     }
 
     function startContentInteraction(e: MouseEvent) {
@@ -750,6 +830,10 @@
                         {/if}
                     {/each}
 
+                    <!-- Trim (end point) -->
+                    <div class="trim-region" style="left: {(trimTime / 1000) * zoomLevel}px; width: {((timelineDuration - trimTime) / 1000) * zoomLevel}px;"></div>
+                    <div class="trim-handle" class:trimmed={isTrimmed} class:dragging={isTrimming} style="left: {(trimTime / 1000) * zoomLevel}px;" data-title={formatTime(trimTime, type, $timelineStore)} on:mousedown={startTrimDrag} on:dblclick|stopPropagation={clearTrim}></div>
+
                     <!-- Playhead (Line Only) -->
                     <div class="playhead" style="left: {(currentTime / 1000) * zoomLevel}px;">
                         <div class="playhead-line"></div>
@@ -793,6 +877,10 @@
                             {/each}
                         {/if}
                     {/each}
+
+                    <!-- Trim (end point) -->
+                    <div class="trim-region in-ruler" style="left: {(trimTime / 1000) * zoomLevel}px; width: {((timelineDuration - trimTime) / 1000) * zoomLevel}px;"></div>
+                    <div class="trim-handle in-ruler" class:trimmed={isTrimmed} class:dragging={isTrimming} style="left: {(trimTime / 1000) * zoomLevel}px;" data-title={formatTime(trimTime, type, $timelineStore)} on:mousedown={startTrimDrag} on:dblclick|stopPropagation={clearTrim}></div>
 
                     <!-- Playhead Knob -->
                     <div class="playhead-knob" style="left: {(currentTime / 1000) * zoomLevel}px;"></div>
@@ -903,6 +991,9 @@
                         <div class="selection-box" style="left: {selectionRect.x}px; top: {selectionRect.y}px; width: {selectionRect.w}px; height: {selectionRect.h}px;" out:fade={{ duration: 80 }}></div>
                     {/if}
 
+                    <!-- Trim (end point) -->
+                    <div class="trim-region" style="left: {(trimTime / 1000) * zoomLevel}px; width: {((timelineDuration - trimTime) / 1000) * zoomLevel}px;"></div>
+
                     <!-- Playhead (Line Only) -->
                     <div class="playhead" style="left: {(currentTime / 1000) * zoomLevel}px;">
                         <div class="playhead-line"></div>
@@ -938,6 +1029,14 @@
 
                     <MaterialButton title={translateText("media._loop" + (shouldLoop ? ": settings.enabled" : ""), $dictionary) || "Loop"} on:click={() => (shouldLoop = timeline.toggleLoop())} active={shouldLoop}>
                         <Icon size={1.1} id="loop" white={!shouldLoop} />
+                    </MaterialButton>
+                {/if}
+
+                {#if !disablePlayback}
+                    <div class="divider"></div>
+
+                    <MaterialButton title="actions.trim" disabled={!isTrimmed && currentTime <= 0} on:click={toggleTrimAtPlayhead} active={isTrimmed}>
+                        <Icon size={1.1} id="cut" white={!isTrimmed} />
                     </MaterialButton>
                 {/if}
 
@@ -1318,4 +1417,29 @@
         font-size: 0.9em;
         white-space: nowrap;
     } */
+    /* TRIM (end point): seam between the active and inactive part, dragged from the ruler (invisible grab area) */
+
+    .trim-region {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        pointer-events: none;
+        z-index: 6;
+        background-color: rgba(0, 0, 0, 0.5);
+        border-left: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .trim-region.in-ruler {
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.4);
+    }
+
+    .trim-handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 14px;
+        transform: translateX(-50%);
+        z-index: 108;
+        cursor: ew-resize;
+    }
 </style>

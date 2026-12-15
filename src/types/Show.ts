@@ -333,6 +333,7 @@ export interface Timeline {
     // name: string
     actions: TimelineAction[]
     loop?: boolean
+    endTime?: number // ms, playback ends here (trim)
 }
 
 export interface TimelineAction {
