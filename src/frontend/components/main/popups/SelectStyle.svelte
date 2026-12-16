@@ -50,7 +50,7 @@
         return override
     }
 
-    $: outputData = $outputs[outputId]?.out
+    $: outputData = $outputs[outputId]?.out ? { ...$outputs[outputId].out, scene: null } : undefined
 
     function createNew() {
         const styleId = uid()
