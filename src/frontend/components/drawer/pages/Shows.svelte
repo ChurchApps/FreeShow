@@ -4,7 +4,7 @@
     // import VirtualList from "./VirtualList2.svelte"
     import type { ShowList } from "../../../../types/Show"
     import { ShowObj } from "../../../classes/Show"
-    import { activeEdit, activeFocus, activePopup, activeProfile, activeProject, activeShow, activeTagFilter, categories, drawer, focusedArea, focusMode, labelsDisabled, loaded, shows, sorted, sortedShowsList } from "../../../stores"
+    import { activeEdit, activeFocus, activePopup, activeProfile, activeProject, activeShow, activeTagFilter, categories, drawer, focusedArea, focusMode, labelsDisabled, loadedState, shows, sorted, sortedShowsList } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { formatSearch, showSearch } from "../../../utils/search"
@@ -278,7 +278,7 @@
                     </SelectElem>
                 </VirtualList>
             {/key}
-        {:else if !$loaded}
+        {:else if !$loadedState.includes("shows")}
             <Center>
                 <Loader />
             </Center>

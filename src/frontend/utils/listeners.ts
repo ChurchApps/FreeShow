@@ -49,6 +49,7 @@ import {
     scriptures,
     shows,
     showsCache,
+    sortedShowsList,
     slideTimelineSpeedMultiplier,
     special,
     stageShows,
@@ -73,7 +74,7 @@ import { arrayToObject, eachConnection, filterObjectArray, sendData, timedout } 
 
 export function storeSubscriber() {
     shows.subscribe(async (data) => {
-        if (await hasNewerUpdate("LISTENER_SHOWS", 800)) return
+        if (get(sortedShowsList).length && (await hasNewerUpdate("LISTENER_SHOWS", 800))) return
 
         // sendData(REMOTE, { channel: "SHOWS", data })
 
