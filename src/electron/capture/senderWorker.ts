@@ -506,6 +506,7 @@ function presentFrames() {
         log: (text) => console.info("[present frames]", text),
         onListening: (info) => port.postMessage({ type: "presentWs", port: info.port, token: info.token }),
         onNeedTarget: (targetId) => port.postMessage({ type: "presentNeedTarget", targetId }),
+        onConnected: (targetId) => port.postMessage({ type: "presentConnected", targetId }),
         retain: (frame) => {
             const pb = servedPacer.get(frame)
             if (pb) pb.refs++

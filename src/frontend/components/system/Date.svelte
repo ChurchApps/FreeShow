@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
+    import { os } from "../../stores"
     import { dateToString } from "../helpers/time"
 
     let d: Date = new Date()
@@ -14,6 +15,7 @@
     })
 
     $: dateString = dateToString(d)
+    $: if ($os.locale) dateString = dateToString(d) // updater
 </script>
 
 <div>

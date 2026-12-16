@@ -650,10 +650,6 @@ const pasteActions = {
             removeTemplatesFromShow(showId)
         }
 
-        // reverse to paste at correct order
-        newSlides.reverse()
-        layouts.reverse()
-
         history({ id: "SLIDES", newData: { data: newSlides, layouts, media: data.media, index: index !== undefined ? index + 1 : undefined } })
     },
     group: (data: any, extraData: any = {}, isDuplicating: boolean = false) => pasteActions.slide(data, extraData, isDuplicating),

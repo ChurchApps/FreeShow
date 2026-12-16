@@ -215,7 +215,7 @@ function getDayNameIfCloseToToday(day: Date): string {
     if (daysUntilEvent === 1) return translateText("calendar.tomorrow")
     if (daysUntilEvent < 7 && daysUntilEvent > 0) {
         const weekDay = new Date(day).getDay() || 7
-        return getWeekday(weekDay, undefined, true)
+        return getWeekday(weekDay, true)
     }
 
     return ""

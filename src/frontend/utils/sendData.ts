@@ -82,10 +82,21 @@ export async function sendData(id: Clients, msg: ClientMessage, check = false) {
 
     if (channel === "API") {
         if (id !== REMOTE && id !== STAGE) return
-        if (id === REMOTE && get(serverData)?.remote?.password && !get(connections).REMOTE?.[connectionId]?.entered) return
+
+        const apiId = msg.api || ""
+
+        // don't allow certain API commands from RemoteShow
+        if (id === REMOTE) {
+            if (get(serverData)?.remote?.password && !get(connections).REMOTE?.[connectionId]?.entered) return
+            const REMOTE_BLOCKED_API = ["send_rest_command", "close"]
+            if (REMOTE_BLOCKED_API.includes(apiId) || (apiId.startsWith("delete_") && apiId !== "delete_project")) return
+        }
+
+        // only allow certain API commands from StageShow
+        const STAGE_ALLOWED_API = ["get_dynamic_value"]
+        if (id === STAGE && !STAGE_ALLOWED_API.includes(apiId)) return
 
         if (!msg.data) msg.data = {}
-        const apiId = msg.api || ""
         const data = await API_ACTIONS[apiId]?.(msg.data)
 
         if (apiId === "get_thumbnail") msg.data.thumbnail = data

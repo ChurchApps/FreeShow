@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
     import { clone } from "../../helpers/array"
@@ -15,8 +16,8 @@
     export let animationStyle = ""
     export let mirror = false
 
-    $: duration = transition.duration ?? 800
-    $: noTransition = transition.type === "none" || !duration
+    $: duration = transition.type === "none" ? 0 : (transition.duration ?? 800)
+    $: noTransition = !duration
     $: style = `height: 100%;zoom: ${1 / ratio};transition: filter ${duration}ms, backdrop-filter ${duration}ms;${slideFilter}`
 
     let firstActive = true
@@ -30,23 +31,28 @@
 
     let loading = false
     let timeout: NodeJS.Timeout | null = null
+    let clearOldTimeout: NodeJS.Timeout | null = null
     let tooRapid: NodeJS.Timeout | null = null
     let tryAgain = false
     $: if (data) createBackground()
     function createBackground() {
         // prevent svelte bug creating multiple items if creating new while old clears
-        if (tooRapid) {
-            tryAgain = true
-            return
+        if (!noTransition) {
+            if (tooRapid) {
+                tryAgain = true
+                return
+            }
+            tooRapid = setTimeout(() => {
+                tooRapid = null
+                if (tryAgain) createBackground()
+                tryAgain = false
+            }, duration / 2)
         }
-        tooRapid = setTimeout(() => {
-            tooRapid = null
-            if (tryAgain) createBackground()
-            tryAgain = false
-        }, duration / 2)
 
+        if (clearOldTimeout) clearInactive(firstActive)
         if (timeout) {
             clearTimeout(timeout)
+            timeout = null
             firstActive = !background2?.path
         }
         if (loading) loading = false
@@ -55,6 +61,9 @@
         if (!data.path && !data.id) {
             background1 = null
             background2 = null
+            animation1 = ""
+            animation2 = ""
+            if (animationTimeout) clearTimeout(animationTimeout)
             return
         }
 
@@ -84,9 +93,7 @@
             return
         }
 
-        const hasActiveBg = !!(background1 || background2)
-        const mountDelay = hasActiveBg ? duration / 4 + 20 : 0
-        timeout = setTimeout(() => {
+        const mountNew = () => {
             loading = true
             let loadingFirst = !background1 // && background2?.path ? background2?.path !== data.path : background2?.id !== data.id
             currentlyLoadingFirst = loadingFirst
@@ -105,7 +112,11 @@
             timeout = setTimeout(() => {
                 if (loading) loaded(loadingFirst)
             }, maxLoadTimeout)
-        }, mountDelay)
+        }
+
+        const mountDelay = !noTransition && (background1 || background2) ? duration / 4 + 20 : 0
+        if (mountDelay) timeout = setTimeout(mountNew, mountDelay)
+        else mountNew()
     }
 
     function loaded(isFirst: boolean) {
@@ -115,15 +126,27 @@
         firstActive = isFirst
 
         // allow firstActive to trigger first
-        timeout = setTimeout(() => {
-            if (isFirst) {
-                background2 = null
-            } else {
-                background1 = null
-            }
-            timeout = null
-        })
+        clearOldTimeout = setTimeout(() => clearInactive(isFirst))
     }
+
+    function clearInactive(isFirst: boolean) {
+        if (clearOldTimeout) clearTimeout(clearOldTimeout)
+        clearOldTimeout = null
+        if (isFirst) {
+            background2 = null
+            animation2 = ""
+        } else {
+            background1 = null
+            animation1 = ""
+        }
+    }
+
+    onDestroy(() => {
+        if (timeout) clearTimeout(timeout)
+        if (clearOldTimeout) clearTimeout(clearOldTimeout)
+        if (tooRapid) clearTimeout(tooRapid)
+        if (animationTimeout) clearTimeout(animationTimeout)
+    })
 
     // don't remove data when clearing
     let background1Data: OutBackground = {}
@@ -137,11 +160,22 @@
     // don't "refresh" animation when chaning slide
     let animation1 = ""
     let animation2 = ""
+    let animationTimeout: NodeJS.Timeout | null = null
     $: updateAnimation(animationStyle)
-    function updateAnimation(animation) {
-        setTimeout(
+    function updateAnimation(animation: string) {
+        if (animationTimeout) clearTimeout(animationTimeout)
+        if (!animation && !background1 && !background2) {
+            animation1 = ""
+            animation2 = ""
+            return
+        }
+        animationTimeout = setTimeout(
             () => {
-                if (background1 && !(loading && !firstActive)) animation1 = animation
+                animationTimeout = null
+                if (!background1 && !background2) {
+                    animation1 = ""
+                    animation2 = ""
+                } else if (background1 && !(loading && !firstActive)) animation1 = animation
                 else animation2 = animation
             },
             duration / 4 + 60

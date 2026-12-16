@@ -35,11 +35,11 @@ export class BlackmagicManager {
     }
 
     static getDeviceById(deviceHandle: string) {
-        return this.getDevices().find((a) => a.deviceHandle === deviceHandle)
+        return this.getDevices().find((device, index) => device.deviceHandle === deviceHandle || deviceHandle === `bmd-index:${index}`)
     }
 
     static getIndexById(deviceHandle: string) {
-        return this.getDevices().findIndex((a) => a.deviceHandle === deviceHandle)
+        return this.getDevices().findIndex((device, index) => device.deviceHandle === deviceHandle || deviceHandle === `bmd-index:${index}`)
     }
 
     static getDeviceConfig(deviceHandle: string) {

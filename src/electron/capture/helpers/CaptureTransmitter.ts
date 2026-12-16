@@ -90,7 +90,7 @@ export class CaptureTransmitter {
         let dstW = Math.min(size.width, this.HEAVY_IMAGE_MAX_WIDTH)
         if (!this.previewViewersConnected()) {
             const wanted = PreviewStream.requestedWidth(memberIds)
-            if (wanted > 0) dstW = Math.min(dstW, Math.max(2, wanted + (wanted % 2)))
+            if (wanted > 0) dstW = Math.min(size.width, Math.max(2, wanted + (wanted % 2)))
         }
         const dstH = Math.max(1, Math.round((dstW * size.height) / size.width))
         return { dstW, dstH }
@@ -319,6 +319,8 @@ export class CaptureTransmitter {
 
     private static sendRawToEncoder(captureId: string, buffer: Buffer, size: Size) {
         if (!EncoderBridge.isRunning(captureId)) return
+        // shared-texture OSR outputs feed the encoder off-main in yuv420p; don't race a main-thread bgra frame before isOffMainActive flips
+        if (OutputHelper.getOutput(captureId)?.osr && this.groupOffMainInfo([captureId]).eligible) return
         EncoderBridge.updateFrame(captureId, Buffer.from(buffer), size)
     }
 

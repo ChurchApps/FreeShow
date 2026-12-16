@@ -67,9 +67,15 @@ function startWebSocket(PORT: number) {
     ioServer.on("connection", connected)
 }
 
+const AUTH_ROOM = "authenticated"
+
 function connected(socket: Socket) {
     log("Client connected.")
     sendToMain(ToMain.WEBSOCKET, "connected")
+
+    if (checkAuth(getAuthToken(socket.handshake.auth, socket.handshake.headers?.authorization, socket.handshake.headers, socket.handshake.query))) {
+        socket.join(AUTH_ROOM)
+    }
 
     socket.on("data", async (data: string | any) => {
         let parsedData
@@ -86,12 +92,14 @@ function connected(socket: Socket) {
             return
         }
 
-        let returnData
+        socket.join(AUTH_ROOM)
+
         if (parsedData.isVariable) {
-            returnData = { isVariable: true, values: (await requestToMain(ToMain.GET_DYNAMIC_VALUES, parsedData.keys || [])) || {} }
-        } else {
-            returnData = await receivedData(parsedData, log, socket.id)
+            await sendVariables(Array.isArray(parsedData.keys) ? parsedData.keys : [])
+            return
         }
+
+        const returnData = await receivedData(parsedData, log, socket.id)
         if (!returnData) return
 
         safeEmit("data", returnData)
@@ -100,6 +108,29 @@ function connected(socket: Socket) {
     socket.on("disconnect", () => {
         log("Client disconnected.")
     })
+
+    // Coalesce concurrent variable requests per client so a backlog doesn't flood the main window
+    let pendingVariableKeys: Set<string> | null = null
+    async function sendVariables(keys: string[]) {
+        if (pendingVariableKeys) {
+            keys.forEach((k) => pendingVariableKeys!.add(k))
+            return
+        }
+
+        pendingVariableKeys = new Set()
+        try {
+            let nextKeys: string[] | null = keys
+            while (nextKeys && socket.connected) {
+                const values = (await requestToMain(ToMain.GET_DYNAMIC_VALUES, nextKeys)) || {}
+                safeEmit("data", { isVariable: true, values })
+
+                nextKeys = pendingVariableKeys.size ? [...pendingVariableKeys] : null
+                pendingVariableKeys.clear()
+            }
+        } finally {
+            pendingVariableKeys = null
+        }
+    }
 
     function safeEmit(event: string, payload: any) {
         try {
@@ -314,7 +345,7 @@ export async function emitChatResponse(payload: ChatResponse) {
 
     if (ioServer) {
         try {
-            ioServer.emit("chat_response", responseData)
+            ioServer.to(AUTH_ROOM).emit("chat_response", responseData)
         } catch (err) {
             console.error("WebSocket: Error emitting chat_response:", err)
         }
@@ -337,7 +368,7 @@ export function emitChatMessage(message: Pick<ChatMessage, "id" | "sender" | "di
     if (!ioServer) return
 
     try {
-        ioServer.emit("chat_message", message)
+        ioServer.to(AUTH_ROOM).emit("chat_message", message)
     } catch (err) {
         console.error("WebSocket: Error emitting chat_message:", err)
     }

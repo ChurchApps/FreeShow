@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte"
+    import { afterUpdate, createEventDispatcher } from "svelte"
     import { translateText } from "../../../utils/language"
     import { groups } from "../../../stores"
     import { getGlobalGroup } from "../../helpers/show"
@@ -22,6 +22,8 @@
         }
     }
 
+    afterUpdate(syncScroll)
+
     function input() {
         syncScroll()
         if (timeout) return
@@ -40,7 +42,7 @@
 
     function getHighlighted(val: string, currentGroups: any) {
         if (!val) return ""
-        let escaped = val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        let escaped = val.replace(/\r\n?/g, "\n").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
         // Highlight brackets [] and curly braces {} with faded brackets and colored inner text
         escaped = escaped.replace(/(\[|\{)([^\]\}]*)(\]|\})/g, (_match, openSymbol, innerText, closeSymbol) => {
@@ -65,7 +67,7 @@
             {@html highlightedText}
         </div>
     </div>
-    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
+    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:paste={() => requestAnimationFrame(syncScroll)} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
 </div>
 
 <style>
@@ -88,11 +90,12 @@
         overflow-x: hidden;
         scrollbar-gutter: stable;
         z-index: 1;
-        scrollbar-width: none;
     }
 
-    .backdrop::-webkit-scrollbar {
-        display: none;
+    .backdrop::-webkit-scrollbar-track,
+    .backdrop::-webkit-scrollbar-corner,
+    .backdrop::-webkit-scrollbar-thumb {
+        background: transparent;
     }
 
     .highlight-overlay {

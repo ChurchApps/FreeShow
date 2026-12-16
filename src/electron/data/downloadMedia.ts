@@ -37,16 +37,24 @@ function checkLesson(lesson: LessonsData) {
         .filter((a) => a)
 
     function getFilePath(file: LessonFile) {
-        if (type === "planningcenter") return path.join(lessonFolder, file.name)
+        const resolvedLessonFolder = path.resolve(lessonFolder)
+        const safeBaseName = path.basename(file.name || "")
+        if (!safeBaseName) return
+
+        if (type === "planningcenter") {
+            const target = path.resolve(resolvedLessonFolder, safeBaseName)
+            return target.startsWith(resolvedLessonFolder + path.sep) ? target : undefined
+        }
 
         if (file.streamUrl) file.fileType = "video/mp4"
         const extension = getFileExtension(file.url, file.fileType)
         if (!extension) return
 
-        let fileName = file.name
+        let fileName = safeBaseName
         if (!fileName.includes("." + extension)) fileName += "." + extension
 
-        return path.join(lessonFolder, fileName)
+        const target = path.resolve(resolvedLessonFolder, fileName)
+        return target.startsWith(resolvedLessonFolder + path.sep) ? target : undefined
     }
 }
 

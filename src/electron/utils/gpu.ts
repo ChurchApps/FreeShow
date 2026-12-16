@@ -100,6 +100,13 @@ function getOptimalLinuxRenderNode(): string | null {
     }
 }
 
+export function isNativeWayland(): boolean {
+    if (!isLinux) return false
+    const isWayland = Boolean(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland")
+    const ozonePlatform = app.commandLine.getSwitchValue("ozone-platform")
+    return ozonePlatform === "wayland" || (!app.commandLine.hasSwitch("ozone-platform") && isWayland)
+}
+
 // ---- application (BEFORE app ready; switches must precede GPU process launch) ----
 
 export function applyGraphicsDeviceSelection() {
@@ -125,12 +132,7 @@ export function applyGraphicsDeviceSelection() {
         // On native Wayland, pinning a DRM render node can cause dmabuf buffer/modifier
         // import mismatches with the desktop compositor (fatal Wayland error 7 on NVIDIA,
         // scrambled/garbled display on dual-GPU AMD).
-        const isWayland = Boolean(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland")
-        const ozonePlatform = app.commandLine.getSwitchValue("ozone-platform")
-        // applyLinuxSwitches() defaults to --ozone-platform=x11 whenever DISPLAY is present
-        const isOzoneWayland = ozonePlatform === "wayland" || (!app.commandLine.hasSwitch("ozone-platform") && isWayland && !process.env.DISPLAY)
-
-        if (isOzoneWayland && !process.env.FS_LINUX_RENDER_NODE) {
+        if (isNativeWayland() && !process.env.FS_LINUX_RENDER_NODE) {
             const vendor = linuxNodeVendor(node)
             console.warn(`[GPU] skipping GPU render node pinning for ${node} (${vendor || "unknown"}) under native Wayland to prevent dmabuf mismatch`)
             return

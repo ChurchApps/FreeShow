@@ -1218,6 +1218,8 @@ export function loadShows(returnShows = false, reCacheNames: string[] = []) {
         .map((name) => name.slice(0, -5)) // remove .show extension
         .filter((trimmedName) => trimmedName) // remove files with no name
 
+    const filesInFolderSet = new Set(filesInFolder)
+
     for (const name of filesInFolder) checkShow(name)
     function checkShow(name: string) {
         const matchingShowId = cachedShowNames.get(name)
@@ -1240,7 +1242,8 @@ export function loadShows(returnShows = false, reCacheNames: string[] = []) {
 
         let id = show[0]
         // handle duplicate IDs across different show files
-        if (!id || newCachedShows[id] || (cachedShows[id] && cachedShows[id].name !== name)) {
+        const existingCachedName = cachedShows[id]?.name
+        if (!id || newCachedShows[id] || (existingCachedName && existingCachedName !== name && filesInFolderSet.has(existingCachedName))) {
             id = uid()
             writeFile(showPath, JSON.stringify([id, show[1]]), id)
         }
@@ -1277,6 +1280,7 @@ export async function loadShowsAsync(returnShows = false, reCacheNames: string[]
         .filter((name) => name.toLowerCase().endsWith(".show"))
         .map((name) => name.slice(0, -5)) // remove .show extension
         .filter((trimmedName) => trimmedName) // remove files with no name
+    const filesInFolderSet = new Set(filesInFolder)
 
     const cachedShows = getStore("SHOWS") || {}
     const newCachedShows: TrimmedShows = {}
@@ -1322,7 +1326,8 @@ export async function loadShowsAsync(returnShows = false, reCacheNames: string[]
 
             let id = show[0]
             // handle duplicate IDs across different show files
-            if (!id || newCachedShows[id] || (cachedShows[id] && cachedShows[id].name !== name)) {
+            const existingCachedName = cachedShows[id]?.name
+            if (!id || newCachedShows[id] || (existingCachedName && existingCachedName !== name && filesInFolderSet.has(existingCachedName))) {
                 id = uid()
                 await writeFileAsync(showPath, JSON.stringify([id, show[1]]), id)
             }
@@ -1371,7 +1376,9 @@ function getTextCacheString(show: Show) {
 }
 
 export function parseShow(jsonData: string) {
-    return parseJSON(jsonData) as [string, Show] | null
+    const parsed = parseJSON(jsonData)
+    if (!Array.isArray(parsed) || typeof parsed[0] !== "string" || !parsed[1] || typeof parsed[1] !== "object" || Array.isArray(parsed[1])) return null
+    return parsed as [string, Show]
 }
 // export function parseBible(jsonData: string) {
 //     return parseJSON(jsonData) as [string, Bible] | null

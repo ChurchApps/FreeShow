@@ -29,11 +29,13 @@
 
         // Get folders in this parent
         const folderEntries = Object.entries(foldersSnapshot)
-            .filter(([, folder]: [string, any]) => !folder.deleted && (folder.parent === parent || (parent === "/" && !foldersSnapshot[folder.parent])))
+            .filter(([, folder]: [string, any]) => !folder.deleted && (folder.parent === parent || (parent === "/" && (!foldersSnapshot[folder.parent] || foldersSnapshot[folder.parent].deleted))))
             .map(([folderId, folder]: [string, any]) => ({ ...folder, id: folderId, type: "folder" as const }))
 
         // Get projects in this parent
-        const projectEntries = projectsSnapshot.filter((p: any) => p.parent === parent || (parent === "/" && !foldersSnapshot[p.parent])).map((p: any) => ({ ...p, type: "project" as const }))
+        const projectEntries = projectsSnapshot
+            .filter((p: any) => p.parent === parent || (parent === "/" && (!foldersSnapshot[p.parent] || foldersSnapshot[p.parent].deleted)))
+            .map((p: any) => ({ ...p, type: "project" as const }))
 
         // Sort and combine
         const sortedFolders = sortByName(folderEntries)
@@ -46,7 +48,7 @@
                 id: item.id,
                 name: item.name,
                 type: "folder",
-                parent: item.parent || "/",
+                parent,
                 index,
                 path: path
             })
@@ -62,7 +64,7 @@
                 id: item.id,
                 name: item.name,
                 type: "project",
-                parent: item.parent || "/",
+                parent,
                 index,
                 path: path
             })
@@ -97,10 +99,10 @@
         return sections.filter((a) => a.length)
     })()
 
-    function checkIfShown(item: TreeItem): boolean {
+    function checkIfShown(item: TreeItem, opened: string[]): boolean {
         if (item.parent === "/") return true
         const pathParts = item.path.split("/").filter(Boolean)
-        return pathParts.every((id) => $openedFolders.includes(id))
+        return pathParts.every((id) => opened.includes(id))
     }
 
     function toggleFolder(folderId: string) {
@@ -146,7 +148,7 @@
                             {#if item.id === "ROOT"}
                                 <div class="title">{translate("category.unlabeled", $dictionary) || "Unlabeled"}</div>
                             {:else}
-                                {@const shown = checkIfShown(item)}
+                                {@const shown = checkIfShown(item, $openedFolders)}
                                 {@const isOpened = $openedFolders.includes(item.id)}
                                 {@const isActive = $activeProject?.id === item.id}
                                 {@const activeProjectParent = $activeProject?.parent || "/"}

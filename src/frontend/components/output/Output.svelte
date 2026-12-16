@@ -272,7 +272,7 @@
     let currentAnimationId = ""
     $: slideAnimation = slideData?.actions?.animate || null
 
-    $: if (slide) stopAnimation()
+    $: if (slide !== undefined) stopAnimation()
     onDestroy(() => {
         stopAnimation()
         if (linesTimeout) clearTimeout(linesTimeout)

@@ -196,13 +196,14 @@ export class VideoPlayer {
         const startPlayback = async () => {
             if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
 
-            delete (audio as any).isPlayPending
             if (audio instanceof HTMLAudioElement) await this.attachToAnalyser(id, audio, linkedOutputIds || [])
+            if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
 
+            delete (audio as any).isPlayPending
             if (!options.paused) this.play(id)
 
             if (!audio.muted && audio instanceof HTMLAudioElement && durationMs > 0 && options.hasActiveBg) {
-                await this.fadeIn(id, audio, durationMs)
+                this.fadeIn(id, audio, durationMs)
             }
 
             this.initSyncClock()
@@ -484,9 +485,8 @@ export class VideoPlayer {
         if (audio instanceof HTMLAudioElement) {
             try {
                 audio.pause()
-                audio.src = ""
                 audio.removeAttribute("src")
-                audio.load()
+                audio.src = ""
             } catch {}
         } else if ("timeTick" in audio) {
             audio.paused = true

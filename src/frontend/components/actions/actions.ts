@@ -43,7 +43,7 @@ export function runActionByName(name: string, source = "action") {
 
 const MAX_ACTION_HISTORY_ENTRIES = 200
 const loopPrevention = { actionId: "", count: 0, timeout: null as NodeJS.Timeout | null }
-export async function runAction(action, { midiIndex = -1, slideIndex = -1, source = "action" } = {}, isCategoryAction = false) {
+export async function runAction(action, { midiIndex = -1, slideIndex = -1, outputIds = [] as string[], source = "action" } = {}, isCategoryAction = false) {
     // console.log(action)
     if (!action) return
     action = convertOldMidiToNewAction(action)
@@ -120,14 +120,15 @@ export async function runAction(action, { midiIndex = -1, slideIndex = -1, sourc
         }
 
         if (actionId === "start_slide_timers" && slideIndex > -1) {
-            const outputRef = getFirstActiveOutput()?.out?.slide
+            const outputRef = outputIds.map((id) => get(outputs)[id]?.out?.slide).find(Boolean) || getFirstActiveOutput()?.out?.slide
             const showId = outputRef?.id || "active"
             const layoutRef = _show(showId)
                 .layouts(outputRef?.layout ? [outputRef.layout] : "active")
                 .ref()[0]
             if (layoutRef) {
+                const slideId = layoutRef[slideIndex]?.id || ""
                 const overlayIds = layoutRef[slideIndex]?.data?.overlays || []
-                triggerData = { overlayIds }
+                triggerData = { showId, slideId, overlayIds }
             }
         } else if (actionId === "send_midi" && triggerData.midi) triggerData = triggerData.midi
 

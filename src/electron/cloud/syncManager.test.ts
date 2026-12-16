@@ -1462,5 +1462,107 @@ describe("syncManager tests", () => {
             expect(showContentC).toContain("Team Show")
             expect(_store.PROJECTS?.store.projects["proj-1"].name).toBe("Team Project")
         })
+
+        it("should preserve show ID when a synced show is renamed on another device", async () => {
+            const now = Date.now()
+            const originalId = "orig-show-id"
+
+            await createCloudState([], {
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now }
+            })
+
+            const showsDirA = path.join(h.userDataDir, "device-A", "Shows")
+            const showsDirB = path.join(h.userDataDir, "device-B", "Shows")
+
+            // 1. Device A creates "Old Title.show" and syncs
+            h.currentMachineId = "device-A"
+            resetSyncManagerModule()
+            createStores()
+            fs.mkdirSync(showsDirA, { recursive: true })
+            await writeFileAsync(path.join(showsDirA, "Old Title.show"), JSON.stringify([originalId, { name: "Old Title", slides: {}, timestamps: { modified: now + 1000 } }]))
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            // 2. Device B syncs so _store.SHOWS caches { [originalId]: { name: "Old Title", ... } }
+            h.currentMachineId = "device-B"
+            resetSyncManagerModule()
+            createStores()
+            fs.mkdirSync(showsDirB, { recursive: true })
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+            expect(fs.existsSync(path.join(showsDirB, "Old Title.show"))).toBe(true)
+            expect(_store.SHOWS?.store[originalId]?.name).toBe("Old Title")
+
+            // 3. Device A renames "Old Title.show" -> "New Title.show" (preserving originalId) and syncs
+            h.currentMachineId = "device-A"
+            resetSyncManagerModule()
+            createStores()
+            fs.unlinkSync(path.join(showsDirA, "Old Title.show"))
+            await writeFileAsync(path.join(showsDirA, "New Title.show"), JSON.stringify([originalId, { name: "New Title", slides: {}, timestamps: { modified: now + 2000 } }]))
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            // 4. Device B syncs: should delete "Old Title.show", download "New Title.show", and preserve originalId
+            h.currentMachineId = "device-B"
+            resetSyncManagerModule()
+            createStores()
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            expect(fs.existsSync(path.join(showsDirB, "Old Title.show"))).toBe(false)
+            expect(fs.existsSync(path.join(showsDirB, "New Title.show"))).toBe(true)
+
+            const syncedShow = JSON.parse(fs.readFileSync(path.join(showsDirB, "New Title.show"), "utf8"))
+            expect(syncedShow[0]).toBe(originalId)
+            expect(_store.SHOWS?.store[originalId]?.name).toBe("New Title")
+        })
+
+        it("should preserve show file and ID on a case-only rename across devices", async () => {
+            const now = Date.now()
+            const originalId = "case-rename-id"
+
+            await createCloudState([], {
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now }
+            })
+
+            const showsDirA = path.join(h.userDataDir, "device-A", "Shows")
+            const showsDirB = path.join(h.userDataDir, "device-B", "Shows")
+
+            // 1. Device A creates "my song.show" and syncs
+            h.currentMachineId = "device-A"
+            resetSyncManagerModule()
+            createStores()
+            fs.mkdirSync(showsDirA, { recursive: true })
+            await writeFileAsync(path.join(showsDirA, "my song.show"), JSON.stringify([originalId, { name: "my song", slides: {}, timestamps: { modified: now + 1000 } }]))
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            // 2. Device B syncs
+            h.currentMachineId = "device-B"
+            resetSyncManagerModule()
+            createStores()
+            fs.mkdirSync(showsDirB, { recursive: true })
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+            expect(fs.readdirSync(showsDirB)).toContain("my song.show")
+            expect(_store.SHOWS?.store[originalId]?.name).toBe("my song")
+
+            // 3. Device A renames "my song.show" -> "My Song.show" (case-only) and syncs
+            h.currentMachineId = "device-A"
+            resetSyncManagerModule()
+            createStores()
+            fs.renameSync(path.join(showsDirA, "my song.show"), path.join(showsDirA, "My Song.show"))
+            await writeFileAsync(path.join(showsDirA, "My Song.show"), JSON.stringify([originalId, { name: "My Song", slides: {}, timestamps: { modified: now + 2000 } }]))
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            // 4. Device B syncs: file must NOT be deleted, casing must update to "My Song.show", and ID must be preserved
+            h.currentMachineId = "device-B"
+            resetSyncManagerModule()
+            createStores()
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+
+            expect(fs.readdirSync(showsDirB)).toContain("My Song.show")
+            expect(fs.readdirSync(showsDirB)).not.toContain("my song.show")
+
+            const syncedShow = JSON.parse(fs.readFileSync(path.join(showsDirB, "My Song.show"), "utf8"))
+            expect(syncedShow[0]).toBe(originalId)
+            expect(_store.SHOWS?.store[originalId]?.name).toBe("My Song")
+        })
     })
 })

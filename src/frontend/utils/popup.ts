@@ -93,6 +93,7 @@ import Timer from "../components/main/popups/Timer.svelte"
 import Transition from "../components/main/popups/Transition.svelte"
 import Unsaved from "../components/main/popups/Unsaved.svelte"
 import UpdateManager from "../components/main/popups/UpdateManager.svelte"
+import PerformanceMonitor from "../components/settings/tabs/PerformanceMonitor.svelte"
 import Variable from "../components/main/popups/Variable.svelte"
 import { activePopup, popupData } from "../stores"
 
@@ -160,6 +161,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     manage_tags: ManageTags,
     about: About,
     update_manager: UpdateManager,
+    performance: PerformanceMonitor,
     shortcuts: Shortcuts,
     unsaved: Unsaved,
     restore: Restore,

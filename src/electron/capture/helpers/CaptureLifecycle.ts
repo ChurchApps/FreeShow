@@ -254,8 +254,9 @@ export class CaptureLifecycle {
             }
 
             // getBounds() is the DPI-corrected render size (halved on HiDPI for capture-only outputs),
-            // so broadcast at the configured resolution instead
-            const bounds = o.intendedBounds || o.window?.getBounds() || { width: 1920, height: 1080 }
+            // so broadcast at the configured resolution instead; H.264 / yuv420p / nv12 require even dimensions
+            const rawBounds = o.intendedBounds || o.window?.getBounds() || { width: 1920, height: 1080 }
+            const bounds = { width: Math.max(2, rawBounds.width & ~1), height: Math.max(2, rawBounds.height & ~1) }
             const recordFps = o.captureOptions?.framerates?.recorder || CaptureHelper.defaultFramerates().recorder
             const fps = streaming && o.rtmpData!.fps ? Number(o.rtmpData!.fps) : streaming ? 30 : recordFps
             // a recording alone gets a bitrate from its pixel rate

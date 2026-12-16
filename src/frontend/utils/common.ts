@@ -1,4 +1,4 @@
-import { get } from "svelte/store"
+import { get, type Readable } from "svelte/store"
 import { OUTPUT } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
 import type { ErrorLog } from "../../types/Main"
@@ -74,6 +74,22 @@ export async function waitUntilValueIsDefined(value: () => any, intervalTime = 5
             clearTimeout(timeout)
             clearInterval(interval)
         }
+    })
+}
+
+// resolves the moment a store changes and predicate returns true
+export function waitForStore<T>(store: Readable<T>, predicate: (value: T) => boolean, timeoutMs = 5000): Promise<void> {
+    if (predicate(get(store))) return Promise.resolve()
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(timer)
+            unsubscribe()
+            resolve()
+        }
+        const timer = setTimeout(done, timeoutMs)
+        const unsubscribe = store.subscribe((value) => {
+            if (predicate(value)) done()
+        })
     })
 }
 

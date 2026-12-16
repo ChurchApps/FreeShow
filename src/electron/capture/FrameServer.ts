@@ -10,6 +10,8 @@ export type FrameServerOptions = {
     onListening: (info: { port: number; token: string }) => void
     /** called once per target that has frames but no window */
     onNeedTarget?: (targetId: string, preview: boolean) => void
+    /** called when a target window completes its WebSocket handshake */
+    onConnected?: (targetId: string) => void
     /** refcount hooks for frames held while waiting or being copied */
     retain?: (frame: ServedFrame) => void
     release?: (frame: ServedFrame) => void
@@ -126,6 +128,7 @@ export class FrameServer {
                 this.requested.delete(targetId)
                 if (this.subscribers[targetId]?.ws !== ws) this.drop(targetId)
                 this.subscribers[targetId] = { ws, inFlight: 0, sentAt: [], roundTrips: [], pending: null, roundTrip: 0, frameInterval: 0, lastFrameAt: 0, wantsShm: !!hello.shm && !!shmModule, ring: null }
+                this.opts.onConnected?.(targetId)
                 return
             }
             if (text === "1") this.onAck(targetId, -1)

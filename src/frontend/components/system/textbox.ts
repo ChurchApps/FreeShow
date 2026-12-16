@@ -93,8 +93,9 @@ export function moveBox(e: any, mouse: TMouse, ratio: number, active: (number | 
         const itemWidth = isResizing ? Number(styles.width) || currentDims.width : currentDims.width
         const itemHeight = isResizing ? Number(styles.height) || currentDims.height : currentDims.height
 
-        const slideWidth = Math.round(slideElem.offsetWidth / ratio)
-        const slideHeight = Math.round(slideElem.offsetHeight / ratio)
+        const slideRect = slideElem.getBoundingClientRect()
+        const slideWidth = Math.round(slideRect.width / ratio)
+        const slideHeight = Math.round(slideRect.height / ratio)
 
         const xLines = [0, slideWidth / 2, slideWidth]
         const yLines = [0, slideHeight / 2, slideHeight]

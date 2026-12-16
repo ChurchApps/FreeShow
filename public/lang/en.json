@@ -195,7 +195,7 @@
         "auto_next": "Auto play next",
         "play": "Play",
         "play_multiple": "Play multiple",
-        "toggle_shuffle": "Toggle shuffle",
+        "shuffle": "Shuffle",
         "next": "Next",
         "previous": "Previous",
         "play_no_audio": "Play without audio",
@@ -584,6 +584,7 @@
         "reset_all_action": "This will reset the whole program, but not delete the .show files in your \"Shows\"-folder.",
         "quit": "Quit without saving",
         "save_quit": "Save & Quit",
+        "performance": "Performance",
         "ai_model_manager": "Manage models",
         "ai_chat": "Chat"
     },
@@ -1826,6 +1827,13 @@
         "output_clear": "Clear individual output layers, or clear all layers in the output.",
         "edit": "Open slide editing with one click at the top.",
         "end": "Feel free to look on the web if you need help with other features."
+    },
+    "performance": {
+        "total": "Total",
+        "usage": "Usage",
+        "total_usage": "Total usage",
+        "free_available": "Free",
+        "turn_off_unused": "Turn off if unused"
     },
     "chat": {
         "chat": "Chat",

@@ -7,6 +7,7 @@
     import { getItemText } from "../edit/scripts/textStyle"
     import { clone } from "../helpers/array"
     import { getFirstActiveOutput } from "../helpers/output"
+    import { sanitizeHtml } from "../../utils/sanitize"
     import { replaceDynamicValues } from "../helpers/showActions"
     import { getStyles } from "../helpers/style"
     import { calculateShapeVerticalOffset, getShapeFloatSide } from "../edit/scripts/shapeOutside"
@@ -303,7 +304,7 @@
 
     function getTextValue(value: string, i: number, ti: number, _updater: number) {
         if (!dynamicValues || !value || typeof value !== "string" || !value.includes("{")) {
-            return value || ""
+            return sanitizeHtml(value || "")
         }
 
         if (_updater !== lastUpdater) {
@@ -315,7 +316,7 @@
         const cached = textValueCache.get(cacheKey)
         if (cached !== undefined) return cached
 
-        const newValue = replaceDynamicValues(value, { ...ref, slideIndex }, _updater)
+        const newValue = sanitizeHtml(replaceDynamicValues(value, { ...ref, slideIndex }, _updater))
 
         const id = i + "_" + ti
         if (previousValue[id] !== newValue) {

@@ -429,7 +429,7 @@ export class RtmpStreamer {
         if (!streamer.encoder) return
 
         for (const relay of streamer.relays.values()) {
-            this.restartRelay(streamer, relay, reason, { resetBackoff: true })
+            this.restartRelay(streamer, relay, reason, { resetBackoff: true, immediate: true })
         }
     }
 
@@ -621,17 +621,22 @@ export class RtmpStreamer {
     }
 
     /** Reconnect one relay without touching the encoder or the other destinations. */
-    private static restartRelay(streamer: StreamInstance, relay: RelayInstance, reason: string, { resetBackoff = false } = {}) {
+    private static restartRelay(streamer: StreamInstance, relay: RelayInstance, reason: string, { resetBackoff = false, immediate = false } = {}) {
+        const wasLive = relay.state === "live"
         const child = relay.process
         this.clearRelayProcess(relay)
         killGracefully(child)
+
+        // if a file relay never wrote a keyframe, reuse its filename instead of leaving a 0-byte file and jumping to _part2
+        if (relay.destination.file && !wasLive && relay.fileParts) relay.fileParts--
 
         // a reconnect we initiated is not the destination's fault, so it should not be penalised
         if (resetBackoff) relay.backoffMs = BACKOFF_START_MS
         else this.noteRelayIssue(relay, reason)
 
         this.setRelayState(streamer, relay, "reconnecting", reason)
-        this.scheduleRelayRestart(streamer, relay)
+        if (immediate) this.spawnRelay(streamer, relay)
+        else this.scheduleRelayRestart(streamer, relay)
     }
 
     private static fanOut(streamer: StreamInstance, chunk: Buffer) {

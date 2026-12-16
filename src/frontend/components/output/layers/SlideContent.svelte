@@ -585,8 +585,8 @@
         position: absolute;
         top: -10000px;
         left: -10000px;
-        width: 0;
-        height: 0;
+        width: 100%;
+        height: 100%;
         overflow: hidden;
         pointer-events: none;
         visibility: hidden;

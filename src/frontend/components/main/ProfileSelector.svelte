@@ -19,7 +19,9 @@
             // admin profile
             const adminPassword = $profiles.admin?.password || ""
             if (adminPassword) {
+                console.info(adminPassword) // encoded string
                 const pwd = await promptCustom(translateText("remote.password"), "password")
+                if (!pwd) return
                 if (!checkPassword(pwd, adminPassword)) {
                     newToast("remote.wrong_password")
                     return

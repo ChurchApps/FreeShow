@@ -27,6 +27,8 @@ export interface OS {
     platform: NodeJS.Platform
     name: string
     arch: string
+    wayland?: boolean
+    locale?: string
 }
 
 export interface SpotifyState {
@@ -463,6 +465,7 @@ export type Popups =
     | "manage_tags"
     | "about"
     | "update_manager"
+    | "performance"
     | "shortcuts"
     | "unsaved"
     | "restore"
