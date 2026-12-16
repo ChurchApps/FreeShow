@@ -76,7 +76,7 @@
 </script>
 
 {#if users.length}
-    <div class="users" style="{isWindows ? 'top: 25px;' : ''}width: calc(17px + ((22px - 5px) * {users.length}));" data-title={translateText("settings.connections")}>
+    <div class="users" style="{isWindows ? 'top: 25px;' : ''}width: calc(17px + ((22px - 5px) * {users.length}));" data-title={translateText("settings.connections", $dictionary)}>
         {#each users as user, i}
             {@const isSameArea = $activeShow && user.activeShow?.id === $activeShow?.id}
             {@const name = user.displayName || DEFAULT_DISPLAY_NAME}

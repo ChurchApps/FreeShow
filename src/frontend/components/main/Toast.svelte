@@ -1,6 +1,6 @@
 <script lang="ts">
     import { slide } from "svelte/transition"
-    import { toastMessages } from "../../stores"
+    import { dictionary, toastMessages } from "../../stores"
     import { translateText } from "../../utils/language"
 
     $: messages = $toastMessages
@@ -46,7 +46,7 @@
 
 {#if messages?.[0]}
     <div class="toast" transition:slide>
-        {translateText(messages[0])}
+        {translateText(messages[0], $dictionary)}
     </div>
 {/if}
 

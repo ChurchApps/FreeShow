@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { SelectIds } from "../../../types/Main"
-    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeTimerTagFilter, activeVariableTagFilter, audioPlaylists, drawerTabsData, outputs, selected, templates } from "../../stores"
+    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeTimerTagFilter, activeVariableTagFilter, audioPlaylists, dictionary, drawerTabsData, outputs, selected, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { customIconsColors } from "../../values/customIcons"
     import { getActionIcon } from "../actions/actions"
@@ -105,40 +105,40 @@
 
 <SelectElem style="width: 100%;" id={selectId} selectable={!noEdit || canDropTag} {draggable} borders="center" trigger="column" data={id}>
     <MaterialButton class={className} style="width: 100%;font-weight: normal;padding: 0.2em {boxedIcon ? 0.64 : 0.8}em;" {isActive} {showOutline} on:click={click} on:dblclick={dblclick} tab>
-        <div style="max-width: 85%;{boxedIcon ? 'gap: 9px;' : ''}" data-title={translateText(label)}>
+        <div style="max-width: 85%;{boxedIcon ? 'gap: 9px;' : ''}" data-title={translateText(label, $dictionary)}>
             <Icon id={icon} size={isSubmenu ? 0.85 : 1} color={isSubmenu ? category.color : boxedIcon ? customIconsColors[icon] || "" : ""} white custom={customIcon} boxed={isSubmenu || boxedIcon} />
 
             {#if noEdit || isSubmenu}
                 <p style="margin: {isSubmenu ? 3 : 5}px;">
                     {#if label}
-                        {translateText(label)}
+                        {translateText(label, $dictionary)}
                     {:else}
-                        <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed")}</span>
+                        <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed", $dictionary)}</span>
                     {/if}
                 </p>
             {:else}
-                <HiddenInput value={translateText(label)} id="category_{drawerId}_{id}" on:edit={rename} />
+                <HiddenInput value={translateText(label, $dictionary)} id="category_{drawerId}_{id}" on:edit={rename} />
             {/if}
         </div>
 
         <div class="icons">
             {#if option}
-                <span style="padding: 0 2px;{option.style}" data-title={translateText(option.title)}>
+                <span style="padding: 0 2px;{option.style}" data-title={translateText(option.title, $dictionary)}>
                     <Icon id={option.icon} size={0.8} white />
                 </span>
             {/if}
             {#if metadata}
-                <span style="padding: 0 2px;" data-title={translateText(`tools.metadata: <b>${metadataDisplayValues.find((a) => a.id === metadata)?.name}</b>`)}>
+                <span style="padding: 0 2px;" data-title={translateText(`tools.metadata: <b>${metadataDisplayValues.find((a) => a.id === metadata)?.name}</b>`, $dictionary)}>
                     <Icon id="info" size={0.8} white />
                 </span>
             {/if}
             {#if template && $templates[template]}
-                <span style="padding: 0 2px;" data-title={translateText(`info.template: <b>${$templates[template].name}</b>`)}>
+                <span style="padding: 0 2px;" data-title={translateText(`info.template: <b>${$templates[template].name}</b>`, $dictionary)}>
                     <Icon id="templates" size={0.8} white />
                 </span>
             {/if}
             {#if action && $actions[action]}
-                <span style="padding: 0 2px;" data-title={translateText(`popup.action: <b>${$actions[action].name}</b>`)}>
+                <span style="padding: 0 2px;" data-title={translateText(`popup.action: <b>${$actions[action].name}</b>`, $dictionary)}>
                     <Icon id={getActionIcon(action)} size={0.8} white />
                 </span>
             {/if}
