@@ -528,7 +528,7 @@ function playSlideActions(slideActions: SlideAction[], outputIds: string[] = [],
         // no need to "re-run" actions triggered right before output
         if (shouldTriggerBefore(a)) return
 
-        runAction(a, { slideIndex, source: "slide" })
+        runAction(a, { slideIndex, outputIds, source: "slide" })
     })
 
     playOutputStyleTemplateActions(outputIds)
