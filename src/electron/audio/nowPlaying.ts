@@ -1,5 +1,5 @@
 import { nativeImage } from "electron"
-import { type ICommonTagsResult, parseFile } from "music-metadata"
+import { type ICommonMetadata, type ICommonTagsResult, parseFile, selectCover } from "music-metadata"
 import { join } from "path"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
@@ -39,8 +39,8 @@ export async function setPlayingState(data: NowPlayingData) {
 
     // create album art cover BEFORE converting dynamic values
     const filePathCover = getNowPlayingMediaPath()
-    const cover = metadata?.picture?.[0]
-    const buffer = cover?.data
+    const cover = selectCover(metadata?.picture)
+    const buffer = cover?.data ? Buffer.from(cover.data) : undefined
     let coverBuffer: Buffer | undefined
     if (!buffer) {
         if (doesPathExist(filePathCover)) {
@@ -120,8 +120,7 @@ async function convertDynamicValues(data: NowPlayingData, metadata: ICommonTagsR
 // same as frontend function
 function getArtist(metadata: ICommonTagsResult) {
     if (!metadata) return ""
-    const list = (metadata.artists?.length ? metadata.artists : [metadata.artist || metadata.albumartist || metadata.originalartist]).filter((a): a is string => Boolean(a))
-    return [...new Set(list.map((a) => a.trim()).filter(Boolean))].join(", ")
+    return metadata.artist || metadata.albumArtist || metadata.originalArtist || ""
 }
 
 // remove now playing when not playing
@@ -168,11 +167,16 @@ async function getAudioMetadata(filePath: string): Promise<ICommonTagsResult | n
 
     return new Promise(async (resolve) => {
         try {
-            const metadata = (await parseFile(filePath))?.common
-            if (!metadata) {
+            // keep names with a slash whole, like "AC/DC"
+            const common: ICommonMetadata | undefined = (await parseFile(filePath, { id3v23Separator: "" }))?.common
+            if (!common) {
                 resolve(null)
                 return
             }
+
+            // getArtist() falls back to the joined artist list when there is no artist credit;
+            // set it here, as the accessor is not sent to the frontend
+            const metadata: ICommonTagsResult = { ...common, artist: common.getArtist() }
 
             sendToMain(ToMain.AUDIO_METADATA, { filePath, metadata })
             resolve(metadata)
