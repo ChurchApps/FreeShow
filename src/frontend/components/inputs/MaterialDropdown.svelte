@@ -234,6 +234,7 @@
     })
 
     $: selected = options.find((o) => o.value === value)
+    $: notFound = !selected && !!value && options.length > 0
     $: useVirtualList = options.length > 100
 
     // RESET
@@ -285,7 +286,7 @@
     <div
         class="input edit dropdown-trigger {$$props.class || ''}"
         id="#{value}"
-        data-title="{translateText(label)}{selected ? `: <b>${selected.label || '—'}</b>` : ''}"
+        data-title="{translateText(label)}{selected ? `: <b>${selected.label || '—'}</b>` : notFound ? `: <b>${translateText('error.not_found', $dictionary)} (${value})</b>` : ''}"
         role="button"
         tabindex={disabled ? undefined : 0}
         on:click={(e) => {
@@ -302,7 +303,7 @@
                 {#if selected?.icon}<Icon id={selected.icon} style="margin-right: 5px;" color={selected?.iconColor} boxed={!!selected?.iconColor} white />{/if}
                 {#if selected?.prefix}<span class="prefix">{selected.prefix}</span>{/if}
                 <!-- show value if options list has not loaded yet (e.g. fonts) -->
-                {#if selected?.value !== undefined}{selected?.label || "—"}{:else if value}{value}{/if}
+                {#if selected?.value !== undefined}{selected?.label || "—"}{:else if notFound}<span class="not-found">{translateText("error.not_found", $dictionary)} ({value})</span>{:else if value}{value}{/if}
             </span>
         {/if}
         <svg class="arrow {open ? 'open' : ''}" width={inline ? "16" : "24"} height={inline ? "16" : "24"} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -532,6 +533,11 @@
 
         display: flex;
         align-items: center;
+    }
+
+    .not-found {
+        font-style: italic;
+        opacity: 0.6;
     }
 
     .arrow {
