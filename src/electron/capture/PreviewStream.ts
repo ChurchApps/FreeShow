@@ -14,7 +14,7 @@ export class PreviewStream {
 
     static subscribe(outputId: string, subscriber = "", width = 0) {
         this.refs[outputId] = (this.refs[outputId] || 0) + 1
-        this.setWidth(outputId, subscriber, width)
+        this.setWidth(outputId, subscriber, width, false)
         this.ensurePort()
         this.onSubscribersChanged?.(outputId)
     }
@@ -30,9 +30,12 @@ export class PreviewStream {
         this.onSubscribersChanged?.(outputId)
     }
 
-    static setWidth(outputId: string, subscriber: string, width: number) {
+    static setWidth(outputId: string, subscriber: string, width: number, notify = true) {
         if (!width || !subscriber) return
-        ;(this.widths[outputId] ||= {})[subscriber] = Math.round(width)
+        const rounded = Math.round(width)
+        const prev = this.widths[outputId]?.[subscriber] || 0
+        ;(this.widths[outputId] ||= {})[subscriber] = rounded
+        if (notify && rounded > prev) this.onSubscribersChanged?.(outputId)
     }
 
     // 0 = no size known yet

@@ -90,7 +90,7 @@ export class CaptureTransmitter {
         let dstW = Math.min(size.width, this.HEAVY_IMAGE_MAX_WIDTH)
         if (!this.previewViewersConnected()) {
             const wanted = PreviewStream.requestedWidth(memberIds)
-            if (wanted > 0) dstW = Math.min(dstW, Math.max(2, wanted + (wanted % 2)))
+            if (wanted > 0) dstW = Math.min(size.width, Math.max(2, wanted + (wanted % 2)))
         }
         const dstH = Math.max(1, Math.round((dstW * size.height) / size.width))
         return { dstW, dstH }
