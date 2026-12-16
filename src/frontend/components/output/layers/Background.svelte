@@ -16,8 +16,8 @@
     export let animationStyle = ""
     export let mirror = false
 
-    $: duration = transition.duration ?? 800
-    $: noTransition = transition.type === "none" || !duration
+    $: duration = transition.type === "none" ? 0 : (transition.duration ?? 800)
+    $: noTransition = !duration
     $: style = `height: 100%;zoom: ${1 / ratio};transition: filter ${duration}ms, backdrop-filter ${duration}ms;${slideFilter}`
 
     let firstActive = true
@@ -37,15 +37,17 @@
     $: if (data) createBackground()
     function createBackground() {
         // prevent svelte bug creating multiple items if creating new while old clears
-        if (tooRapid) {
-            tryAgain = true
-            return
+        if (!noTransition) {
+            if (tooRapid) {
+                tryAgain = true
+                return
+            }
+            tooRapid = setTimeout(() => {
+                tooRapid = null
+                if (tryAgain) createBackground()
+                tryAgain = false
+            }, duration / 2)
         }
-        tooRapid = setTimeout(() => {
-            tooRapid = null
-            if (tryAgain) createBackground()
-            tryAgain = false
-        }, duration / 2)
 
         if (clearOldTimeout) clearInactive(firstActive)
         if (timeout) {
@@ -91,9 +93,7 @@
             return
         }
 
-        const hasActiveBg = !!(background1 || background2)
-        const mountDelay = hasActiveBg ? duration / 4 + 20 : 0
-        timeout = setTimeout(() => {
+        const mountNew = () => {
             loading = true
             let loadingFirst = !background1 // && background2?.path ? background2?.path !== data.path : background2?.id !== data.id
             currentlyLoadingFirst = loadingFirst
@@ -112,7 +112,11 @@
             timeout = setTimeout(() => {
                 if (loading) loaded(loadingFirst)
             }, maxLoadTimeout)
-        }, mountDelay)
+        }
+
+        const mountDelay = !noTransition && (background1 || background2) ? duration / 4 + 20 : 0
+        if (mountDelay) timeout = setTimeout(mountNew, mountDelay)
+        else mountNew()
     }
 
     function loaded(isFirst: boolean) {
