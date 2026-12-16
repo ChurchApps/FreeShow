@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
     import { clone } from "../../helpers/array"
@@ -30,6 +31,7 @@
 
     let loading = false
     let timeout: NodeJS.Timeout | null = null
+    let clearOldTimeout: NodeJS.Timeout | null = null
     let tooRapid: NodeJS.Timeout | null = null
     let tryAgain = false
     $: if (data) createBackground()
@@ -45,8 +47,10 @@
             tryAgain = false
         }, duration / 2)
 
+        if (clearOldTimeout) clearInactive(firstActive)
         if (timeout) {
             clearTimeout(timeout)
+            timeout = null
             firstActive = !background2?.path
         }
         if (loading) loading = false
@@ -118,17 +122,27 @@
         firstActive = isFirst
 
         // allow firstActive to trigger first
-        timeout = setTimeout(() => {
-            if (isFirst) {
-                background2 = null
-                animation2 = ""
-            } else {
-                background1 = null
-                animation1 = ""
-            }
-            timeout = null
-        })
+        clearOldTimeout = setTimeout(() => clearInactive(isFirst))
     }
+
+    function clearInactive(isFirst: boolean) {
+        if (clearOldTimeout) clearTimeout(clearOldTimeout)
+        clearOldTimeout = null
+        if (isFirst) {
+            background2 = null
+            animation2 = ""
+        } else {
+            background1 = null
+            animation1 = ""
+        }
+    }
+
+    onDestroy(() => {
+        if (timeout) clearTimeout(timeout)
+        if (clearOldTimeout) clearTimeout(clearOldTimeout)
+        if (tooRapid) clearTimeout(tooRapid)
+        if (animationTimeout) clearTimeout(animationTimeout)
+    })
 
     // don't remove data when clearing
     let background1Data: OutBackground = {}

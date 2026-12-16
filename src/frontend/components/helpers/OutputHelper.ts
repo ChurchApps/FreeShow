@@ -168,12 +168,7 @@ export class OutputHelper {
             this.currentActiveShow = { time: 0, show: null }
 
             // play directly in focus mode
-            if ((newItem.type || "show") === "show") {
-                const newOut = this.getSubsequent(outputId, { id: newItem.id, layout: newItem.layout }, next)
-                if (newOut) this.playSlide(outputId, newOut, options.slideLayers)
-            } else {
-                this.playItem(outputId, newItem, next, options)
-            }
+            this.playProjectItem(outputId, newItem, next, options)
             return
         }
 
@@ -186,21 +181,27 @@ export class OutputHelper {
         const newItem = projectItems[newIndex]
         if (!newItem) return
 
-        this.runSectionAction(newItem)
-
-        openProjectItem(get(activeProject) || "", newIndex)
+        // avoid running section action / opening project item multiple times when synced outputs advance together
+        const now = Date.now()
+        if (this.lastChangedProjectItem.index !== newIndex || now - this.lastChangedProjectItem.time > 50) {
+            this.lastChangedProjectItem = { time: now, index: newIndex }
+            this.runSectionAction(newItem)
+            openProjectItem(get(activeProject) || "", newIndex)
+        }
 
         // play directly from "Next slide timer" & "nextAfterMedia"
-        if (options.playNext) {
-            if ((newItem.type || "show") === "show") {
-                // allow show to load first
-                loadShows([newItem.id]).then(() => {
-                    const newOut = this.getSubsequent(outputId, { id: newItem.id, layout: newItem.layout }, next)
-                    if (newOut) this.playSlide(outputId, newOut, options.slideLayers)
-                })
-            } else {
-                this.playItem(outputId, newItem, next, options)
-            }
+        if (options.playNext) this.playProjectItem(outputId, newItem, next, options)
+    }
+
+    private static playProjectItem(outputId: string, newItem: ProjectShowRef, next: boolean, options: Options) {
+        if ((newItem.type || "show") === "show") {
+            // allow show to load first
+            loadShows([newItem.id]).then(() => {
+                const newOut = this.getSubsequent(outputId, { id: newItem.id, layout: newItem.layout }, next)
+                if (newOut) this.playSlide(outputId, newOut, options.slideLayers)
+            })
+        } else {
+            this.playItem(outputId, newItem, next, options)
         }
     }
 
@@ -487,6 +488,7 @@ export class OutputHelper {
 
     // store active show so we can reference it in case we have multiple outputs and the first changes the active show
     private static currentActiveShow: { time: number; show: ShowRef | null } = { time: 0, show: null }
+    private static lastChangedProjectItem: { time: number; index: number } = { time: 0, index: -1 }
     private static getActiveItem() {
         // use the last active if less than 50ms ago
         if (this.currentActiveShow.time > Date.now() - 50) return this.currentActiveShow.show
