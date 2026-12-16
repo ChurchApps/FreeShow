@@ -25,6 +25,7 @@ import { defaultThemes } from "../components/settings/tabs/defaultThemes"
 import { processTimecodeFrame, updateTimelineStatus, updateTimelineTime } from "../components/timeline/timecode"
 import { importBibles } from "../converters/bible"
 import { convertCalendar } from "../converters/calendar"
+import { convertChurchTools } from "../converters/churchtools"
 import { convertChordPro } from "../converters/chordpro"
 import { convertCSV } from "../converters/csv"
 import { convertEasyslides } from "../converters/easyslides"
@@ -634,6 +635,12 @@ export const mainResponses: MainResponses = {
     },
     [ToMain.IMPORT2]: (a) => {
         const mainData = a.data
+
+        // Handle ChurchTools project data (object, not array)
+        if (a.channel === "churchtools" && mainData && typeof mainData === "object" && !Array.isArray(mainData)) {
+            convertChurchTools(mainData)
+            return
+        }
 
         const receiveFilePathIMPORT = {
             // Media

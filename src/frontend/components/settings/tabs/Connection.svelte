@@ -19,6 +19,7 @@
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import Tip from "../../main/Tip.svelte"
+    import ChurchToolsConnectionButton from "../ChurchToolsConnectionButton.svelte"
     import { stopPcoPlanChangeWatcher } from "../../../utils/pcoPlanSync"
 
     let ip = "localhost"
@@ -401,6 +402,11 @@
 
     <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.onstage?.songOrigin || ""} on:change={(e) => updateProvider("onstage", "songOrigin", e.detail)} />
 {/if}
+
+<!-- ChurchTools is a cloud service alongside APlay and OnStage, not its own section. -->
+<InputRow>
+    <ChurchToolsConnectionButton />
+</InputRow>
 
 <!-- OBS Studio Controller -->
 <Title label="OBS Studio" icon="record" />

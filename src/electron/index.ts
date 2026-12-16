@@ -8,6 +8,7 @@ import { Main } from "../types/IPC/Main"
 import type { Dictionary } from "../types/Settings"
 import { cleanupProtectedCache, registerProtectedProtocol } from "./data/protected"
 import { config, setupStores } from "./data/store"
+import { migrateChurchToolsPat } from "./contentProviders/churchtools/ChurchToolsCredentials"
 import { receiveMain, sendMain } from "./IPC/main"
 import { autoErrorReport } from "./IPC/responsesMain"
 import { RenderGroups } from "./output/helpers/RenderGroups"
@@ -145,6 +146,8 @@ async function startApp() {
     setTimeout(createLoading)
 
     await setupStores()
+    // Encrypt a legacy plaintext ChurchTools PAT once, right after the stores load.
+    migrateChurchToolsPat()
 
     registerProtectedProtocol()
     cleanupProtectedCache().catch((err) => console.error("Protected cache cleanup failed:", err))

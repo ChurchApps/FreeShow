@@ -20,6 +20,8 @@ import { renderSignatureHook } from "./renderSignature"
 import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, unsavedUpdater } from "./save"
 import { initImeGuards } from "./shortcuts"
+import { normalizeChurchToolsToken, normalizeChurchToolsUrl } from "../../shared/churchtoolsUrl"
+import { queueChurchToolsSync } from "./churchtoolsSync"
 
 let initialized = false
 let startupProfile = ""
@@ -170,6 +172,54 @@ export async function contentProviderSync(startup = false, remainingOnly = false
         { providerId: "onstage" as ContentProviderId, scope: "presenter", data: get(contentProviderData).onstage || {}, autoSync: get(contentProviderData).onstage?.autoSync !== false }
     ]
 
+    // ChurchTools: auto-connect on startup if credentials are saved.
+    // Local songs folder is only passed if autoImport is explicitly enabled.
+    const ctConfig = get(contentProviderData).churchtools || {}
+    const normalizedChurchToolsUrl = normalizeChurchToolsUrl(ctConfig.baseUrl || "")
+    const normalizedChurchToolsPat = normalizeChurchToolsToken(ctConfig.pat || "")
+    if (normalizedChurchToolsUrl.ok && ctConfig.baseUrl !== normalizedChurchToolsUrl.url) {
+        contentProviderData.update((data) => {
+            if (!data.churchtools) data.churchtools = {}
+            data.churchtools.baseUrl = normalizedChurchToolsUrl.url
+            return data
+        })
+    }
+    if (normalizedChurchToolsUrl.ok) ctConfig.baseUrl = normalizedChurchToolsUrl.url
+    // The token may only exist encrypted in the main process after a restart.
+    const churchToolsStatus = ctConfig.baseUrl ? await requestMain(Main.CHURCHTOOLS_GET_STATUS).catch(() => null) : null
+    const hasChurchToolsCredentials = !!(normalizedChurchToolsPat || churchToolsStatus?.hasStoredPat)
+    if (churchToolsStatus?.hasStoredPat && ctConfig.pat) {
+        // The main process already owns the token: drop the plaintext renderer copy.
+        contentProviderData.update((data) => {
+            if (data.churchtools) delete data.churchtools.pat
+            return data
+        })
+        delete ctConfig.pat
+    }
+    const churchtoolsAutoSync = ctConfig.autoSync ?? ctConfig.autoImport !== false
+    if (ctConfig.baseUrl && hasChurchToolsCredentials) {
+        providers.push({
+            providerId: "churchtools" as ContentProviderId,
+            scope: "events",
+            data: { config: { ...ctConfig, pat: normalizedChurchToolsPat || undefined }, syncFolderIds: [], localSongsFolder: ctConfig.autoImport ? ctConfig.localSongsFolder || "" : "", credentialsInMain: !normalizedChurchToolsPat },
+            autoSync: churchtoolsAutoSync
+        })
+    }
+
+    // ChurchTools: sync upcoming events to the official calendar on startup.
+    // The sync is queued behind any provider load and skipped when a manual
+    // calendar sync already ran recently, so the two can never run in parallel.
+    if (ctConfig.baseUrl && hasChurchToolsCredentials && churchtoolsAutoSync) {
+        setTimeout(() => {
+            import("../components/drawer/calendar/churchtoolsCalendar")
+                .then(({ syncChurchToolsToCalendar, getLastChurchToolsCalendarSyncAt }) => {
+                    if (Date.now() - getLastChurchToolsCalendarSyncAt() < 10000) return
+                    return syncChurchToolsToCalendar()
+                })
+                .catch((err) => console.warn("ChurchTools calendar sync failed:", err))
+        }, 1000)
+    }
+
     providers.forEach(({ providerId, scope, data, autoSync }) => {
         if (startup && autoSync === false) return
 
@@ -180,7 +230,16 @@ export async function contentProviderSync(startup = false, remainingOnly = false
         lastProviderSyncs[providerId] = now
 
         const cloudOnly = providerId === "churchApps" && get(special).churchAppsCloudOnly
-        sendMain(Main.PROVIDER_STARTUP_LOAD, { providerId, scope, data, cloudOnly })
+        const payload = { providerId, scope, data, cloudOnly }
+        if (providerId === "churchtools") {
+            // ChurchTools provider loads, calendar syncs and manual syncs share one
+            // queue; waiting for the acknowledgement keeps them strictly sequential.
+            // Generous timeout: a slow ChurchTools instance must not make the queue
+            // hand over to the calendar sync while the provider is still connecting.
+            void queueChurchToolsSync(() => requestMain(Main.PROVIDER_STARTUP_LOAD, payload, undefined, 120000)).catch((error) => console.warn("ChurchTools provider sync failed:", error))
+            return
+        }
+        sendMain(Main.PROVIDER_STARTUP_LOAD, payload)
     })
 
     setTimeout(() => {

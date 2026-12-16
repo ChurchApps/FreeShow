@@ -4,6 +4,7 @@ import type { Show, TimelineAction } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import type { ShowObj } from "../../classes/Show"
 import { fixShowIssues } from "../../converters/importHelpers"
+import { repairEmptyMediaShow } from "../../converters/churchtoolsShowRepair"
 import { requestMain } from "../../IPC/main"
 import { cachedShowsData, categories, notFound, saved, shows, showsCache, textCache } from "../../stores"
 import { invalidateSearchIndex } from "../../utils/searchFast"
@@ -40,6 +41,10 @@ export async function setShow(id: string, value: "delete" | Show): Promise<Show>
             }
 
             value = await convertOldShowValues(value)
+
+            // Restore image/PDF slides that older ChurchTools imports lost on
+            // load, so the imported media is not shown as an empty show.
+            if (repairEmptyMediaShow(value)) saved.set(false)
         }
     }
 

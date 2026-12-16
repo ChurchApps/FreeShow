@@ -5,6 +5,7 @@ import type { ContentProvider } from "./base/ContentProvider"
 import { ContentProviderFactory } from "./base/ContentProvider"
 import type { ContentProviderId } from "./base/types"
 import { ChurchAppsProvider } from "./churchApps/ChurchAppsProvider"
+import { ChurchToolsProvider } from "./churchtools/ChurchToolsProvider"
 import { OnStageProvider } from "./onStage/OnStageProvider"
 import { PlanningCenterProvider } from "./planningCenter/PlanningCenterProvider"
 import type { PCOFolderTreeNode } from "./planningCenter/request"
@@ -25,6 +26,7 @@ export class ContentProviderRegistry {
 
         // Register all available content providers
         ContentProviderFactory.register("churchApps", ChurchAppsProvider)
+        ContentProviderFactory.register("churchtools", ChurchToolsProvider)
         ContentProviderFactory.register("planningcenter", PlanningCenterProvider)
         ContentProviderFactory.register("amazinglife", AmazingLifeProvider)
         ContentProviderFactory.register("onstage", OnStageProvider)
@@ -144,7 +146,10 @@ export class ContentProviderRegistry {
             return
         }
 
-        if (!getContentProviderAccess(providerId, scope)) {
+        // Providers may also start with inline credentials (e.g. ChurchTools PAT sent
+        // by the frontend), so don't bail out when no token was persisted yet
+        const hasInlineCredentials = !!(data?.config?.pat || data?.pat || data?.credentialsInMain)
+        if (!getContentProviderAccess(providerId, scope) && !hasInlineCredentials) {
             return
         }
 

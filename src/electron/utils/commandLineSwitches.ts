@@ -15,7 +15,28 @@ export function applyCommandLineSwitches() {
     if (process.platform === "linux") applyLinuxSwitches()
 }
 
+function getLinuxPasswordStore(env: NodeJS.ProcessEnv = process.env): "gnome-libsecret" | "kwallet5" | "kwallet6" {
+    const override = env.FS_PASSWORD_STORE
+    if (override === "gnome-libsecret" || override === "kwallet5" || override === "kwallet6") return override
+
+    const desktop = `${env.XDG_CURRENT_DESKTOP || ""} ${env.DESKTOP_SESSION || ""}`.toLowerCase()
+    if (desktop.includes("kde") || desktop.includes("plasma")) return env.KDE_SESSION_VERSION === "6" ? "kwallet6" : "kwallet5"
+
+    // Chromium otherwise selects basic_text on some wlroots desktops (e.g.
+    // Hyprland), even when a Secret Service keyring is available on the session bus.
+    return "gnome-libsecret"
+}
+
 function applyLinuxSwitches() {
+    // Electron/Chromium may choose the insecure `basic_text` backend on Linux
+    // desktops that don't identify as GNOME or KDE. Prefer the Secret Service by
+    // default, while preserving an explicit command-line selection and supporting
+    // KWallet. If the requested keyring is unavailable, safeStorage reports false
+    // and ChurchTools credentials are not silently saved in plaintext.
+    if (!app.commandLine.getSwitchValue("password-store")) {
+        app.commandLine.appendSwitch("password-store", getLinuxPasswordStore())
+    }
+
     // Note: Electron 38+ defaults --ozone-platform-hint to "auto", which selects native Wayland when
     // WAYLAND_DISPLAY is set. Chromium initializes the Ozone backend before main-process JS runs,
     // so app.commandLine.appendSwitch("ozone-platform", "x11") here is too late to switch platforms.
@@ -49,7 +70,7 @@ function applyLinuxSwitches() {
         console.info("[LINUX] VA-API hardware video decode skipped (--render-node-override is active; set FS_LINUX_VAAPI=1 to force)")
     } else if (config.get("disableHardwareAcceleration") !== true) {
         let vaapiFeatures = "AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks"
-        if (linuxVaapi === "zero") vaapiFeatures += ",AcceleratedVideoDecodeLinuxZeroCopyGL"
+        if (linuxVaapi === "zero") vaapiFeatures += "AcceleratedVideoDecodeLinuxZeroCopyGL"
         appendEnableFeatures(vaapiFeatures)
         console.info(`[LINUX] VA-API hardware video decode enabled by default (--enable-features=${app.commandLine.getSwitchValue("enable-features")})`)
     }

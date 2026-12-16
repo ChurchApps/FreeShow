@@ -22,9 +22,14 @@ import { getS3PublicConfig, setS3Config } from "../cloud/S3SyncManager"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
+import type { ChurchToolsProvider } from "../contentProviders/churchtools/ChurchToolsProvider"
+import type { ChurchToolsEventSummary } from "../contentProviders/churchtools/types"
+import { clearChurchToolsCredentials, getChurchToolsCredentials, getChurchToolsCredentialStatus, saveChurchToolsCredentials } from "../contentProviders/churchtools/ChurchToolsCredentials"
+import { decodeTextBuffer } from "../utils/textEncoding"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
+import { createFreeShowProjectFromChurchTools } from "../data/import"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
@@ -44,6 +49,10 @@ import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refresh
 import { correctSpelling } from "../utils/spellcheck"
 import checkForUpdates from "../utils/updater"
 import { sendToMain } from "./main"
+import { isSameChurchToolsBaseUrl, normalizeChurchToolsToken, normalizeChurchToolsUrl } from "../../shared/churchtoolsUrl"
+import { CHURCHTOOLS_MAX_EVENT_FILES, normalizeChurchToolsMaxAttachmentSizeMB } from "../../shared/churchtoolsAttachments"
+import { redact } from "../../shared/redact"
+import type { ChurchToolsErrorCode } from "../../shared/churchtoolsErrors"
 
 const lazy = {
     presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
@@ -56,6 +65,115 @@ const lazy = {
 }
 
 // no need to await Promise returns here
+
+function getChurchToolsIpcErrorMessage(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error || "")
+    const cause = error && typeof error === "object" && "cause" in error ? (error as { cause?: unknown }).cause : undefined
+    const causeCode = cause && typeof cause === "object" && "code" in cause ? String((cause as { code?: unknown }).code) : ""
+    const combined = `${message} ${causeCode}`
+    if (/base URL is empty|enter a ChurchTools address/i.test(combined)) return "Enter a ChurchTools address."
+    if (/credentials|username and password/i.test(combined)) return "Remove the username and password from the address and enter the token in the token field."
+    if (/unsupported_scheme|only http and https|must use http/i.test(combined)) return "Only HTTP and HTTPS addresses are supported."
+    if (/invalid URL|invalid ChurchTools address|base URL is invalid/i.test(combined)) return "Invalid ChurchTools address."
+    const status = combined.match(/(?:HTTP\s*|error:\s*)(401|403|404|408|429|500|502|503|504)\b/i)?.[1]
+    if (status === "401") return "ChurchTools rejected the token (401). Check that the Personal Access Token is correct and active."
+    if (status === "403") return "ChurchTools denied access (403). The token is missing required permissions."
+    if (status === "404") return "ChurchTools API endpoint not found (404). Check the server address and self-hosted subpath."
+    if (/timeout|timed out|aborted/i.test(combined)) return "ChurchTools connection timed out. Check the server and network connection."
+    if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|name not resolved/i.test(combined)) return "ChurchTools host could not be found (DNS). Check the address."
+    if (/certificate|ERR_TLS|TLS|SSL/i.test(combined)) return "ChurchTools TLS/certificate error. Check the HTTPS certificate and server address."
+    if (/Invalid URL/i.test(combined)) return "Invalid ChurchTools address."
+    return "Could not communicate with ChurchTools. Check the address, token and network connection."
+}
+
+function getChurchToolsErrorCode(error: unknown): ChurchToolsErrorCode {
+    const message = error instanceof Error ? error.message : String(error || "")
+    const cause = error && typeof error === "object" && "cause" in error ? (error as { cause?: unknown }).cause : undefined
+    const causeCode = cause && typeof cause === "object" && "code" in cause ? String((cause as { code?: unknown }).code) : ""
+    const combined = `${message} ${causeCode}`
+    if (/base URL is empty|enter a ChurchTools address|no ChurchTools access token/i.test(combined)) return "missing_token"
+    if (/credentials|username and password/i.test(combined)) return "invalid_url"
+    if (/unsupported_scheme|only http and https|must use http/i.test(combined)) return "insecure_url"
+    if (/invalid URL|invalid ChurchTools address|base URL is invalid/i.test(combined)) return "invalid_url"
+    const status = combined.match(/(?:HTTP\s*|error:\s*)(\d{3})\b/)?.[1]
+    if (status === "401") return "auth"
+    if (status === "403") return "permission"
+    if (status === "404") return "not_found"
+    if (status === "429") return "rate_limit"
+    if (status && status.startsWith("5")) return "server"
+    if (/timeout|timed out|aborted/i.test(combined)) return "timeout"
+    if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|name not resolved|network|fetch failed/i.test(combined)) return "network"
+    if (/certificate|ERR_TLS|TLS|SSL/i.test(combined)) return "network"
+    if (/invalid JSON|HTML page/i.test(combined)) return "format"
+    return "unknown"
+}
+
+function normalizeChurchToolsIpcConfig(config: { baseUrl?: string; pat?: string }) {
+    const normalized = normalizeChurchToolsUrl(config.baseUrl || "")
+    if (!normalized.ok) {
+        const messages = {
+            empty: "Enter a ChurchTools address.",
+            invalid: "Invalid ChurchTools address.",
+            credentials_in_url: "Remove the username and password from the address and enter the token in the token field.",
+            unsupported_scheme: "Only HTTP and HTTPS addresses are supported.",
+            insecure_http: "Public ChurchTools servers require HTTPS because the Personal Access Token would otherwise be sent unencrypted."
+        }
+        throw new Error(messages[normalized.error])
+    }
+    return { baseUrl: normalized.url, pat: normalizeChurchToolsToken(config.pat || "") }
+}
+
+/**
+ * Combines requested and stored credentials. A stored token is only reused for
+ * the address it was saved for, so a renderer cannot redirect it to another server.
+ */
+function getChurchToolsIpcConfig(requested: { baseUrl?: string; pat?: string }, stored: { baseUrl: string; pat: string }) {
+    const baseUrl = requested.baseUrl || stored.baseUrl
+    const pat = requested.pat || (isSameChurchToolsBaseUrl(baseUrl, stored.baseUrl) ? stored.pat : "")
+    return normalizeChurchToolsIpcConfig({ baseUrl, pat })
+}
+
+/** Credentials live in the main process; the renderer never has to send them. */
+function getStoredChurchToolsProviderConfig() {
+    const credentials = getChurchToolsCredentials()
+    if (!credentials.baseUrl) throw new Error("Enter a ChurchTools address.")
+    if (!credentials.pat) throw new Error("No ChurchTools access token stored. Enter a token in the settings.")
+    return normalizeChurchToolsIpcConfig(credentials)
+}
+
+function isValidChurchToolsEventId(value: unknown): value is number | string {
+    if (typeof value === "number") return Number.isInteger(value) && value > 0
+    if (typeof value === "string") return /^\d+$/.test(value) && Number(value) > 0
+    return false
+}
+
+function isValidDateValue(value: unknown): boolean {
+    return value === undefined || (typeof value === "string" && !Number.isNaN(new Date(value).getTime()))
+}
+
+/** Validates the attachment list sent by the (untrusted) renderer. */
+function validateChurchToolsEventFiles(eventFiles: unknown): string | null {
+    if (eventFiles === undefined) return null
+    if (!Array.isArray(eventFiles)) return "Invalid ChurchTools attachments payload."
+    if (eventFiles.length > CHURCHTOOLS_MAX_EVENT_FILES) return `Too many ChurchTools attachments (maximum ${CHURCHTOOLS_MAX_EVENT_FILES}).`
+    for (const entry of eventFiles) {
+        if (!entry || typeof entry !== "object") return "Invalid ChurchTools attachment entry."
+        const file = entry as Record<string, unknown>
+        if (file.domainType !== "file" && file.domainType !== "link") return "Invalid ChurchTools attachment type."
+        if (typeof file.frontendUrl !== "string" || !file.frontendUrl) return "Invalid ChurchTools attachment URL."
+        if (file.title !== undefined && typeof file.title !== "string") return "Invalid ChurchTools attachment title."
+        if (file.domainIdentifier !== undefined && typeof file.domainIdentifier !== "string") return "Invalid ChurchTools attachment identifier."
+    }
+    return null
+}
+
+function validateChurchToolsBooleanOptions(options: Record<string, unknown>, keys: string[]): string | null {
+    for (const key of keys) {
+        if (options[key] !== undefined && typeof options[key] !== "boolean") return `Invalid ChurchTools option: ${key}.`
+    }
+    return null
+}
+
 export const mainResponses: MainResponses = {
     // DEV
     [Main.LOG]: (data) => console.info(data),
@@ -110,6 +228,19 @@ export const mainResponses: MainResponses = {
         createStores(data.oldPath)
     },
     [Main.LOG_ERROR]: (data) => logError(data),
+    [Main.GET_ERROR_LOG]: () => {
+        const storedLog = getStore("ERROR_LOG")
+        const allLogs: ErrorLog[] = []
+        Object.values(storedLog || {}).forEach((logs: any) => {
+            if (Array.isArray(logs)) allLogs.push(...logs)
+        })
+        // Sort by time, newest first
+        allLogs.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+        return { logs: allLogs.slice(0, 500) }
+    },
+    [Main.CLEAR_ERROR_LOG]: () => {
+        _store.ERROR_LOG?.set({ main: [], renderer: [], request: [] })
+    },
     [Main.OPEN_LOG]: () => openInSystem(_store.ERROR_LOG?.path || ""),
     [Main.OPEN_CACHE]: () => openInSystem(getThumbnailFolderPath(), true),
     [Main.OPEN_APPDATA]: () => openInSystem(appDataPath, true),
@@ -193,7 +324,7 @@ export const mainResponses: MainResponses = {
     [Main.READ_BIBLES_FOLDER]: () => readBiblesFolder(),
     [Main.FILE_INFO]: (data) => getFileInfo(data),
     [Main.READ_FOLDER]: (data) => readFolderContent(data),
-    [Main.READ_FILE]: (data) => ({ content: readFile(data.path) }),
+    [Main.READ_FILE]: (data) => ({ content: data.decodeTextBuffer ? decodeTextBuffer(fs.readFileSync(data.path)) : readFile(data.path) }),
     [Main.OPEN_FOLDER]: (data) => selectFolder(data),
     [Main.OPEN_FILE]: (data) => selectFiles(data),
     // SYNC
@@ -216,7 +347,17 @@ export const mainResponses: MainResponses = {
         ContentProviderRegistry.disconnect(data.providerId, data.scope)
         return { success: true }
     },
-    [Main.PROVIDER_STARTUP_LOAD]: (data) => ContentProviderRegistry.startupLoad(data.providerId, data.scope || "", data.data, data.cloudOnly),
+    [Main.PROVIDER_STARTUP_LOAD]: async (data) => {
+        try {
+            await ContentProviderRegistry.startupLoad(data.providerId, data.scope || "", data.data, data.cloudOnly)
+            // Acknowledge so the renderer can serialize ChurchTools work that must
+            // wait for the provider connection (e.g. the calendar sync).
+            return true
+        } catch (error) {
+            console.error("PROVIDER_STARTUP_LOAD error:", error)
+            return false
+        }
+    },
     [Main.PROVIDER_FETCH_FOLDERS]: (data) => ContentProviderRegistry.fetchFolderTree(data.providerId),
     [Main.PCO_FETCH_SERVICE_TREE]: () => ContentProviderRegistry.fetchServiceTree("planningcenter"),
     [Main.PCO_LOAD_PLAN]: (data) => ContentProviderRegistry.loadSinglePlan(data.serviceTypeId, data.planId),
@@ -307,7 +448,318 @@ export const mainResponses: MainResponses = {
     [Main.AI_GET_STATUS]: (data) => aiGetModelStatus(data),
     [Main.AI_SETUP]: (data) => aiHandleLocalSetup(data),
     [Main.AI_SET_KEY]: (data) => setAiKey(data),
-    [Main.AI_LLM_COMPLETE]: (data) => completeLLM(data)
+    [Main.AI_LLM_COMPLETE]: (data) => completeLLM(data),
+    // ChurchTools
+    [Main.CHURCHTOOLS_TEST_CONNECTION]: async (data) => {
+        try {
+            const provider = ContentProviderRegistry.getProvider<ChurchToolsProvider>("churchtools")
+            if (!provider) {
+                return { success: false, message: "ChurchTools provider not found" }
+            }
+
+            const stored = getChurchToolsCredentials()
+            const providerConfig = getChurchToolsIpcConfig(data, stored)
+            const result = await provider.testConnectionDetailed(providerConfig)
+            return { success: result.success, message: result.message }
+        } catch (error: unknown) {
+            return { success: false, message: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
+        }
+    },
+    [Main.CHURCHTOOLS_GET_STATUS]: async () => getChurchToolsCredentialStatus(),
+    [Main.CHURCHTOOLS_SAVE_CREDENTIALS]: async (data) => {
+        try {
+            if (data.clear === true) {
+                clearChurchToolsCredentials()
+                return { success: true, encrypted: false }
+            }
+            const stored = getChurchToolsCredentials()
+            const providerConfig = normalizeChurchToolsIpcConfig({ baseUrl: data.baseUrl, pat: data.pat })
+            // Changing the server address requires the token again - never carry the
+            // stored token over to a different origin.
+            const baseChanged = !isSameChurchToolsBaseUrl(providerConfig.baseUrl, stored.baseUrl)
+            if (!providerConfig.pat && (!stored.pat || baseChanged)) return { success: false, encrypted: false, error: "missing_token" }
+            return saveChurchToolsCredentials(providerConfig.baseUrl, providerConfig.pat, data.allowPlaintext === true)
+        } catch (error: unknown) {
+            return { success: false, encrypted: false, error: getChurchToolsIpcErrorMessage(error) }
+        }
+    },
+    [Main.CHURCHTOOLS_CHECK_PERMISSIONS]: async (data) => {
+        try {
+            const provider = ContentProviderRegistry.getProvider<ChurchToolsProvider>("churchtools")
+            if (!provider) {
+                return { success: false, missing: [], message: "ChurchTools provider not found", errorCode: "provider_missing" as ChurchToolsErrorCode }
+            }
+
+            const stored = getChurchToolsCredentials()
+            const providerConfig = getChurchToolsIpcConfig(data, stored)
+            const permissions = await provider.getPermissionsWithConfig(providerConfig)
+            const missing: string[] = []
+
+            const churchservice = permissions?.churchservice || {}
+            if (!churchservice.view) missing.push("churchservice.view")
+            if (!Array.isArray(churchservice["view events"]) || churchservice["view events"].length === 0) {
+                missing.push("churchservice.view events")
+            }
+            if (!Array.isArray(churchservice["view agenda"]) || churchservice["view agenda"].length === 0) {
+                missing.push("churchservice.view agenda")
+            }
+            if (!Array.isArray(churchservice["view songcategory"]) || churchservice["view songcategory"].length === 0) {
+                missing.push("churchservice.view songcategory")
+            }
+            if (!Array.isArray(churchservice["view servicegroup"]) || churchservice["view servicegroup"].length === 0) {
+                missing.push("churchservice.view servicegroup")
+            }
+
+            const churchcal = permissions?.churchcal || {}
+            if (!churchcal.view) missing.push("churchcal.view")
+
+            const churchdb = permissions?.churchdb || {}
+            if (!churchdb.view) missing.push("churchdb.view")
+
+            return {
+                success: missing.length === 0,
+                missing,
+                message: missing.length === 0 ? "All required permissions are present." : "Some permissions are missing."
+            }
+        } catch (error: unknown) {
+            return { success: false, missing: [], message: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
+        }
+    },
+    [Main.CHURCHTOOLS_GET_EVENTS]: async (data) => {
+        try {
+            const provider = ContentProviderRegistry.getProvider<ChurchToolsProvider>("churchtools")
+            if (!provider) {
+                return { success: false as const, error: "ChurchTools provider not found", errorCode: "provider_missing" as ChurchToolsErrorCode }
+            }
+            if (!isValidDateValue(data.fromDate) || !isValidDateValue(data.toDate)) {
+                return { success: false as const, error: "Invalid ChurchTools date range.", errorCode: "format" as ChurchToolsErrorCode }
+            }
+
+            await provider.initialize(getStoredChurchToolsProviderConfig())
+            const connected = await provider.connect("events")
+            if (!connected) {
+                return { success: false as const, error: "Could not connect to ChurchTools", errorCode: "auth" as ChurchToolsErrorCode }
+            }
+
+            const fromDate = data.fromDate ? new Date(data.fromDate) : new Date()
+            const toDate = data.toDate ? new Date(data.toDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+
+            let events = await provider.getEvents(fromDate, toDate)
+
+            // Optionally drop events without an agenda. The agenda also tells us
+            // how much content each event has, so the list can show badges.
+            if (data.agendaOnly) {
+                const checkedEvents: ChurchToolsEventSummary[] = []
+                const CONCURRENCY = 4
+                for (let index = 0; index < events.length; index += CONCURRENCY) {
+                    const batch = events.slice(index, index + CONCURRENCY)
+                    const checked = await Promise.all(
+                        batch.map(async (event): Promise<ChurchToolsEventSummary> => {
+                            try {
+                                const agenda = await provider.getEventAgenda(event)
+                                const items = agenda?.items || []
+                                return { ...event, agendaItemCount: items.length, songCount: items.filter((item) => item.type === "song" && item.song?.songId != null).length }
+                            } catch (error) {
+                                // A missing permission or a network error must not make the
+                                // whole event list look empty. Keep the event and let the UI
+                                // mark the unknown agenda.
+                                console.warn(`ChurchTools: could not load agenda for event ${event.id}:`, error instanceof Error ? error.message : String(error))
+                                return { ...event, agendaError: true }
+                            }
+                        })
+                    )
+                    checkedEvents.push(...checked)
+                }
+                // Prefer events with an agenda, but never turn a permission
+                // problem into an empty list: when nothing has an agenda, all
+                // events are shown so one can still be selected.
+                const hasAnyAgenda = checkedEvents.some((event) => (event.agendaItemCount || 0) > 0)
+                events = hasAnyAgenda ? checkedEvents.filter((event) => (event.agendaItemCount || 0) > 0 || event.agendaError) : checkedEvents
+            }
+            provider.endSession()
+
+            return { success: true as const, events }
+        } catch (error: unknown) {
+            console.error("CHURCHTOOLS_GET_EVENTS error:", error)
+            return { success: false as const, error: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
+        }
+    },
+    [Main.CHURCHTOOLS_DOWNLOAD_FILES]: async (data) => {
+        try {
+            const provider = ContentProviderRegistry.getProvider<ChurchToolsProvider>("churchtools")
+            if (!provider) {
+                return { success: false as const, error: "ChurchTools provider not found", errorCode: "provider_missing" as ChurchToolsErrorCode }
+            }
+            const eventFilesError = validateChurchToolsEventFiles(data.eventFiles)
+            if (eventFilesError) {
+                return { success: false as const, error: eventFilesError, errorCode: "format" as ChurchToolsErrorCode }
+            }
+            const rawOptions = (data.options || {}) as Record<string, unknown>
+            const optionsError = validateChurchToolsBooleanOptions(rawOptions, ["convertPptxToPdf"])
+            if (optionsError) {
+                return { success: false as const, error: optionsError, errorCode: "format" as ChurchToolsErrorCode }
+            }
+            const selectedFiles = rawOptions.selectedFiles
+            if (selectedFiles !== undefined && (typeof selectedFiles !== "object" || selectedFiles === null || Array.isArray(selectedFiles))) {
+                return { success: false as const, error: "Invalid ChurchTools file selection.", errorCode: "format" as ChurchToolsErrorCode }
+            }
+
+            await provider.initialize(getStoredChurchToolsProviderConfig())
+            const connected = await provider.connect("events")
+            if (!connected) {
+                return { success: false as const, error: "Could not connect to ChurchTools", errorCode: "auth" as ChurchToolsErrorCode }
+            }
+
+            // Attachments are downloaded only after the user confirmed the import,
+            // so unselected/oversized files never hit the network or the disk.
+            const files = await provider.downloadAndConvertEventFiles(data.eventFiles || [], {
+                ...rawOptions,
+                maxAttachmentSizeMB: normalizeChurchToolsMaxAttachmentSizeMB(rawOptions.maxAttachmentSizeMB)
+            })
+            provider.endSession()
+            return { success: true as const, files }
+        } catch (error: unknown) {
+            console.error("CHURCHTOOLS_DOWNLOAD_FILES error:", error)
+            return { success: false as const, error: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
+        }
+    },
+    [Main.CHURCHTOOLS_IMPORT_EVENT]: async (data) => {
+        try {
+            const provider = ContentProviderRegistry.getProvider<ChurchToolsProvider>("churchtools")
+            if (!provider) {
+                return { success: false, message: "ChurchTools provider not found" }
+            }
+
+            if (!isValidChurchToolsEventId(data.eventId)) {
+                return { success: false, message: "Invalid ChurchTools event id.", errorCode: "format" as ChurchToolsErrorCode }
+            }
+            const config = data.config || {}
+            if (config.localSongsFolder !== undefined && typeof config.localSongsFolder !== "string") {
+                return { success: false, message: "Invalid ChurchTools local songs folder.", errorCode: "format" as ChurchToolsErrorCode }
+            }
+            const rawAttachmentOptions = (config.attachmentOptions || {}) as Record<string, unknown>
+            const attachmentOptionsError = validateChurchToolsBooleanOptions(rawAttachmentOptions, ["importAttachments", "convertPptxToSlides", "convertPdfToSlides", "importImagesAsSlides"])
+            if (attachmentOptionsError) {
+                return { success: false, message: attachmentOptionsError, errorCode: "format" as ChurchToolsErrorCode }
+            }
+            const maxAttachmentSizeMB = normalizeChurchToolsMaxAttachmentSizeMB(rawAttachmentOptions.maxAttachmentSizeMB)
+
+            await provider.initialize(getStoredChurchToolsProviderConfig())
+            const connected = (await provider.connect("events")) !== null
+
+            if (!connected) {
+                // Surface the concrete reason (invalid token, permissions, rate limit, ...)
+                // instead of a generic "failed to connect" message.
+                try {
+                    const detail = await provider.testConnectionDetailed()
+                    if (detail?.message) return { success: false, message: detail.message, errorCode: detail.errorCode || ("unknown" as ChurchToolsErrorCode) }
+                } catch {
+                    /* ignore */
+                }
+                return { success: false, message: "Failed to connect to ChurchTools", errorCode: "auth" as ChurchToolsErrorCode }
+            }
+
+            // Get full event details
+            const event = { id: data.eventId }
+            const fullEvent = await provider.getFullEvent(event)
+            if (!fullEvent) {
+                return { success: false, message: "Event not found", errorCode: "event_not_found" as ChurchToolsErrorCode }
+            }
+            const agenda = await provider.getEventAgenda(event)
+            if (!agenda) {
+                // Event exists but has no agenda - still allow import with empty agenda
+                return { success: false, message: "This event has no agenda. Please choose an event with an agenda.", errorCode: "no_agenda" as ChurchToolsErrorCode }
+            }
+            // Fetch songs for this event only - do NOT fall back to the whole song DB,
+            // otherwise an event without songs would import every song in ChurchTools.
+            // BUT: if the event has no linked songs, try to match agenda text items
+            // like "Lied: Ewigkeit" against the song database.
+            let songs = await provider.getSongs(event)
+            // Carry the arrangement chosen in the agenda through to lyrics extraction.
+            const arrangementBySong = new Map<number, number>()
+            for (const item of agenda?.items || []) {
+                if (item?.song?.songId != null && item.song.arrangementId != null) {
+                    arrangementBySong.set(Number(item.song.songId), Number(item.song.arrangementId))
+                }
+            }
+            for (const song of songs || []) {
+                const selected = arrangementBySong.get(Number(song.id))
+                if (selected != null) song.selectedArrangementId = selected
+            }
+            if ((!songs || songs.length === 0) && agenda?.items?.length) {
+                const matchedFromAgenda = await provider.matchSongsFromAgenda(agenda.items)
+                if (matchedFromAgenda.length > 0) {
+                    songs = matchedFromAgenda
+                    // Convert successfully matched text placeholders (e.g. "Lied: ...")
+                    // into normal agenda song references. The frontend can then place
+                    // them at their original position instead of appending them after
+                    // every other agenda item.
+                    for (const song of matchedFromAgenda) {
+                        const agendaItem = song.agendaItemIndex != null ? agenda.items[song.agendaItemIndex] : undefined
+                        if (!agendaItem) continue
+
+                        const arrangement = song.arrangements?.find((item) => item.isDefault) || song.arrangements?.[0]
+                        if (arrangement) song.selectedArrangementId = arrangement.id
+                        agendaItem.type = "song"
+                        agendaItem.title = song.name
+                        agendaItem.song = {
+                            songId: song.id,
+                            arrangementId: arrangement?.id ?? arrangement?.arrangementId ?? 0,
+                            title: song.name,
+                            arrangement: arrangement?.name || "",
+                            key: arrangement?.key ?? null,
+                            isDefault: arrangement?.isDefault ?? false
+                        }
+                    }
+                }
+            }
+            const services = await provider.getServices()
+            const serviceLeads = await provider.getServiceLeads(fullEvent)
+            const eventFiles = fullEvent.eventFiles || []
+
+            // Enrich songs with lyrics from the user's local song folder (if configured)
+            const localSongsFolder = config.localSongsFolder
+            if (localSongsFolder) await provider.attachLocalLyrics(songs, localSongsFolder)
+            // Fallback: parse lyrics from the arrangement's .sng file attached in ChurchTools
+            await provider.attachSngLyrics(songs)
+
+            // Attachments are NOT downloaded here. The preview must open quickly and the
+            // actual download happens only after the user confirms the import
+            // (CHURCHTOOLS_DOWNLOAD_FILES), honouring the chosen options/size limit.
+            provider.endSession()
+
+            // Get attachment options from config
+            const importAttachments = rawAttachmentOptions.importAttachments !== false
+            const convertPptxToSlides = rawAttachmentOptions.convertPptxToSlides !== false
+            const convertPdfToSlides = rawAttachmentOptions.convertPdfToSlides !== false
+            const importImagesAsSlides = rawAttachmentOptions.importImagesAsSlides !== false
+
+            // Create FreeShow project from ChurchTools data
+            const projectData = await createFreeShowProjectFromChurchTools({
+                event: fullEvent,
+                agenda,
+                songs,
+                services,
+                serviceLeads,
+                eventFiles,
+                attachmentOptions: {
+                    importAttachments,
+                    convertPptxToSlides,
+                    convertPdfToSlides,
+                    importImagesAsSlides,
+                    maxAttachmentSizeMB
+                }
+            })
+
+            // Return the data directly to the caller. Pushing it via IMPORT2 as well
+            // caused a race with the IPC reply: the reply closed the preview popup
+            // right after it had been opened, so no project was created.
+            return { success: true, message: "Import data loaded", errorCode: undefined, data: projectData }
+        } catch (error: unknown) {
+            console.error("CHURCHTOOLS_IMPORT_EVENT error:", error)
+            return { success: false, message: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
+        }
+    }
 }
 
 /// ///////
@@ -507,6 +959,11 @@ export function saveRecording(data: { blob: ArrayBuffer; name: string; path?: st
 // ERROR LOGGER
 const maxLogLength = 250
 export function logError(log: ErrorLog, key: "main" | "renderer" | "request" = "renderer") {
+    // Never persist tokens, Authorization headers, cookies or query-string secrets.
+    const fields = log as unknown as Record<string, unknown>
+    for (const field of Object.keys(fields)) {
+        if (typeof fields[field] === "string") fields[field] = redact(fields[field] as string)
+    }
     if (!isProd) log.dev = true
 
     const storedLog = getStore("ERROR_LOG")

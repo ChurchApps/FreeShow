@@ -8,6 +8,7 @@ import { setLocalFileModified } from "../cloud/syncManager"
 import { startBackup } from "../data/backup"
 import { defaultSettings, defaultSyncedSettings } from "../data/defaults"
 import { _store, safeStoreSet } from "../data/store"
+import { sanitizeChurchToolsSettingsForStorage } from "../contentProviders/churchtools/ChurchToolsCredentials"
 import { sendMain, sendToMain } from "../IPC/main"
 import { deleteFile, doesPathExist, getDataFolderPath, parseShow, readFile, sanitizeFileName, writeFile } from "../utils/files"
 import { checkIfMatching, clone, wait } from "../utils/helpers"
@@ -17,16 +18,25 @@ import { renameShows } from "../utils/shows"
 // Prevents sync writes from falsely flagging stores as newer.
 const TRACK_FILE_MODIFIED = ["EVENTS", "THEMES", "MEDIA"]
 
-let isSaving = false
-export async function save(data: SaveData) {
-    if (isSaving) return
-    isSaving = true
+let saveQueue: Promise<void> = Promise.resolve()
 
-    try {
-        await saveData(data)
-    } finally {
-        isSaving = false
-    }
+export function save(data: SaveData): Promise<void> {
+    // Never drop a save that arrives while another save is running. In particular,
+    // ChurchTools imports must persist their project update after an in-flight
+    // autosave has finished.
+    const currentSave = saveQueue.then(() => saveNow(data))
+    saveQueue = currentSave.catch((error) => {
+        console.error("Save failed:", error)
+    })
+    return currentSave
+}
+
+async function saveNow(data: SaveData): Promise<void> {
+    // Never write a ChurchTools PAT in plaintext: encrypt it (or preserve the
+    // already encrypted value when the renderer does not know the token).
+    if (data.SETTINGS) data.SETTINGS = sanitizeChurchToolsSettingsForStorage(data.SETTINGS as Record<string, any>) as typeof data.SETTINGS
+
+    await saveData(data)
 }
 
 async function saveData(data: SaveData) {

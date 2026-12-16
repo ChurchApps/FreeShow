@@ -12,6 +12,7 @@ import { asyncPool, doesPathExist, getDataFolderPath, getExtension, readFileAsyn
 import { detectFileType } from "./bibleDetecter"
 import { filePathHashCode } from "./thumbnails"
 import { decompressZip, decompressZipStream, isZip } from "./zip"
+import type { ChurchToolsImportProjectData } from "../contentProviders/churchtools/types"
 
 type FileData = { content: Buffer | string | object; path?: string; name?: string; extension?: string }
 
@@ -349,4 +350,18 @@ async function decodeProto(filePath: string, fileContent: Buffer | null = null) 
 async function checkSpecial(file: FileData) {
     if (file.extension === "pro" && Buffer.isBuffer(file.content)) return await decodeProto("", file.content)
     return
+}
+
+export async function createFreeShowProjectFromChurchTools(data: Omit<ChurchToolsImportProjectData, "type" | "timestamp">): Promise<ChurchToolsImportProjectData> {
+    return {
+        type: "churchtools_project",
+        event: data.event,
+        agenda: data.agenda,
+        songs: data.songs,
+        services: data.services,
+        serviceLeads: data.serviceLeads,
+        eventFiles: data.eventFiles,
+        attachmentOptions: data.attachmentOptions,
+        timestamp: Date.now()
+    }
 }

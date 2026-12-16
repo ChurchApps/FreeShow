@@ -11,7 +11,7 @@
     export let preview = false
     export let mirror = false
 
-    let data: { type: "youtube" | "vimeo"; id: string; name?: string } | null = null
+    let data: { type: "youtube" | "vimeo"; id: string; name?: string; startAt?: number; sourceUrl?: string } | null = null
     $: if (!$playerVideos[id]) getProjectData()
     function getProjectData() {
         const showMedia = _show($activeShow?.id || "").get("media")?.[id]
@@ -24,6 +24,17 @@
 
     export let videoData = { muted: true, paused: false, loop: false, duration: 0 }
     export let videoTime = 0
+
+    let lastVideoKey = ""
+    $: if (video) {
+        const playerData = video as typeof video & { startAt?: number }
+        const startAt = Math.max(0, Math.floor(Number(playerData.startAt) || 0))
+        const videoKey = `${video.type}:${video.id}:${startAt}`
+        if (videoKey !== lastVideoKey) {
+            lastVideoKey = videoKey
+            videoTime = startAt
+        }
+    }
 
     // TODO: looping player videos does not work!
 

@@ -13,6 +13,10 @@
     export let disabled = false
     export let center = false
     export let small = false
+    export let indeterminate = false
+    export let ariaLabel = ""
+    /** Render only the checkbox itself, without label text or row background. */
+    export let bare = false
 
     $: checkedValue = !!checked
 
@@ -33,7 +37,7 @@
     }
 </script>
 
-<div style={$$props.style || null} class="checkboxfield {center ? 'centered' : ''} {disabled ? 'disabled' : ''}" class:small data-title={translateText(title || label)} role="checkbox" aria-checked={checkedValue} tabindex={disabled ? undefined : 0} on:click={toggle} on:keydown={onKeyDown}>
+<div style={$$props.style || null} class="checkboxfield {center ? 'centered' : ''} {disabled ? 'disabled' : ''}" class:small class:bare class:indeterminate data-title={translateText(title || label)} role="checkbox" aria-checked={indeterminate ? "mixed" : checkedValue} aria-label={ariaLabel || undefined} tabindex={disabled ? undefined : 0} on:click={toggle} on:keydown={onKeyDown}>
     <div class="background" />
     <div class="hover" />
 
@@ -41,9 +45,15 @@
 
     <label for={id} class="checkbox-label">
         <div class="custom-checkbox" aria-hidden="true">
-            <svg class="checkmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M4.5 12.5l4 4L19 6.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            {#if indeterminate}
+                <svg class="checkmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+            {:else}
+                <svg class="checkmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M4.5 12.5l4 4L19 6.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            {/if}
         </div>
 
         {#if icon}
@@ -88,6 +98,25 @@
     }
     .checkboxfield.small {
         padding: 4px;
+    }
+    .checkboxfield.bare {
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        border-bottom: none;
+        background: transparent;
+        gap: 0;
+    }
+    .checkboxfield.bare .background,
+    .checkboxfield.bare .hover,
+    .checkboxfield.bare .underline,
+    .checkboxfield.bare .label-text {
+        display: none;
+    }
+    .checkboxfield.bare .checkbox-label {
+        flex: none;
+        gap: 0;
+        overflow: visible;
     }
 
     .background {
@@ -140,7 +169,8 @@
         height: 16px;
     }
 
-    .checkboxfield:has(.hidden-input:checked) .custom-checkbox {
+    .checkboxfield:has(.hidden-input:checked) .custom-checkbox,
+    .checkboxfield.indeterminate .custom-checkbox {
         background-color: var(--secondary);
         border-color: var(--secondary);
     }
@@ -155,7 +185,8 @@
         opacity: 0;
         transition: opacity 0.12s ease;
     }
-    .checkboxfield:has(.hidden-input:checked) .custom-checkbox .checkmark {
+    .checkboxfield:has(.hidden-input:checked) .custom-checkbox .checkmark,
+    .checkboxfield.indeterminate .custom-checkbox .checkmark {
         opacity: 1;
         transform: scale(1.1);
     }

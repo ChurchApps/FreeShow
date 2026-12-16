@@ -96,6 +96,7 @@ export const stageItems: AddItemGroup[] = [
                     { id: "web", icon: "web", label: "items.web" },
                     { id: "qr_code", icon: "qr_code", label: "items.qr_code" },
                     { id: "slide_tracker", icon: "percentage", label: "items.slide_tracker" },
+                    { id: "events", icon: "calendar", label: "items.events" },
                     { id: "metronome", icon: "metronome", label: "items.metronome" },
                     { id: "visualizer", icon: "visualizer", label: "items.visualizer" },
                     { id: "chat", icon: "message", label: "chat.chat" }

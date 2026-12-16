@@ -269,7 +269,7 @@ export function saveImage(data: { id?: string; path?: string; base64?: string; b
     saveToDisk(savePath, image, data.format || "png", data.id)
 }
 
-export async function pdfToImage({ filePath }: { filePath: string }) {
+export async function pdfToImage({ filePath, returnImagesOnly = false }: { filePath: string; returnImagesOnly?: boolean }): Promise<{ images: string[]; name: string } | undefined> {
     // normalize filePath to handle special characters robustly
     filePath = path.normalize(filePath)
     const rawPdfName = path.basename(filePath, path.extname(filePath))
@@ -300,7 +300,9 @@ export async function pdfToImage({ filePath }: { filePath: string }) {
 
         if (!Array.isArray(pdfImages) || !pdfImages.length) {
             sendPdfImportProgress({ progress: 0, total: 1, status: "error", message: "PDF import failed (timeout or unsupported file)." })
-            return
+            // The renderer's requestMain caller needs a truthy response even on failure,
+            // otherwise the IPC bridge cannot resolve its pending request.
+            return returnImagesOnly ? { images: [], name: pdfName } : undefined
         }
 
         const images: string[] = []
@@ -317,12 +319,18 @@ export async function pdfToImage({ filePath }: { filePath: string }) {
         }
 
         if (images.length) {
-            sendToMain(ToMain.IMAGES_TO_SHOW, { images, name: pdfName })
+            // ChurchTools embeds the rendered pages in its own project instead of
+            // creating a second, detached show in FreeShow's generic Converted folder.
+            if (!returnImagesOnly) sendToMain(ToMain.IMAGES_TO_SHOW, { images, name: pdfName })
             sendPdfImportProgress({ progress: 100, status: "complete" })
+            if (returnImagesOnly) return { images, name: pdfName }
         }
     } catch (error: any) {
         sendPdfImportProgress({ progress: 0, total: 1, status: "error", message: `PDF import failed: ${error?.message || "Unknown error"}` })
+        return returnImagesOnly ? { images: [], name: pdfName } : undefined
     }
+
+    return undefined
 
     // const loadingTask = getDocument(filePath)
     // const pdfDoc = await loadingTask.promise

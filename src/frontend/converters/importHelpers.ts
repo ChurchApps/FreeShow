@@ -275,6 +275,18 @@ export function fixShowIssues(show: Show) {
         return ids
     }, [])
 
+    // Slides referenced by a layout are always in use, even without a group.
+    // Image/PDF imports create flat slides that only hold a background and have
+    // no text, group or children - deleting them would empty the whole show.
+    const layoutSlideIds = new Set<string>()
+    Object.values(show.layouts || {}).forEach((layout) => {
+        ;(layout?.slides || []).forEach((layoutSlide) => {
+            if (!layoutSlide) return
+            if (layoutSlide.id) layoutSlideIds.add(layoutSlide.id)
+            Object.keys(layoutSlide.children || {}).forEach((childId) => layoutSlideIds.add(childId))
+        })
+    })
+
     Object.keys(show.slides).forEach((slideId: string) => {
         const slide = show.slides[slideId]
         if (typeof slide !== "object") {
@@ -284,7 +296,7 @@ export function fixShowIssues(show: Show) {
         }
 
         // remove if unused
-        if (!allUsedSlides.includes(slideId) && slide.group === null) {
+        if (!allUsedSlides.includes(slideId) && slide.group === null && !layoutSlideIds.has(slideId)) {
             delete show.slides[slideId]
             return
         }

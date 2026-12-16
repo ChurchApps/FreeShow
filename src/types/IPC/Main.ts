@@ -1,5 +1,6 @@
 import type { Display } from "electron"
 import type { ChatMessage, ChatResponse } from "../Chat"
+import type { ChurchToolsErrorCode } from "../../shared/churchtoolsErrors"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
@@ -7,6 +8,7 @@ import type { S3Config } from "../../electron/cloud/s3/S3Client"
 import type { S3PublicConfig } from "../../electron/cloud/S3SyncManager"
 import type { SyncProviderId } from "../../electron/cloud/syncManager"
 import type { ContentFile, ContentLibraryCategory, ContentProviderId, MediaLicense } from "../../electron/contentProviders/base/types"
+import type { ChurchToolsAttachmentOptions, ChurchToolsDownloadOptions, ChurchToolsDownloadedFile, ChurchToolsEvent, ChurchToolsEventFile, ChurchToolsImportProjectData } from "../../electron/contentProviders/churchtools/types"
 import type { PCOFolderTreeNode } from "../../electron/contentProviders/planningCenter/request"
 import type { _store } from "../../electron/data/store"
 import type { EncoderDetection } from "../../electron/streaming/encoderDetection"
@@ -79,6 +81,8 @@ export enum Main {
     DATA_PATH = "DATA_PATH",
     UPDATE_DATA_PATH = "UPDATE_DATA_PATH",
     LOG_ERROR = "LOG_ERROR",
+    GET_ERROR_LOG = "GET_ERROR_LOG",
+    CLEAR_ERROR_LOG = "CLEAR_ERROR_LOG",
     OPEN_LOG = "OPEN_LOG",
     OPEN_CACHE = "OPEN_CACHE",
     OPEN_APPDATA = "OPEN_APPDATA",
@@ -207,7 +211,15 @@ export enum Main {
     AI_GET_STATUS = "AI_GET_STATUS",
     AI_SETUP = "AI_SETUP",
     AI_SET_KEY = "AI_SET_KEY",
-    AI_LLM_COMPLETE = "AI_LLM_COMPLETE"
+    AI_LLM_COMPLETE = "AI_LLM_COMPLETE",
+    // ChurchTools
+    CHURCHTOOLS_TEST_CONNECTION = "CHURCHTOOLS_TEST_CONNECTION",
+    CHURCHTOOLS_SAVE_CREDENTIALS = "CHURCHTOOLS_SAVE_CREDENTIALS",
+    CHURCHTOOLS_GET_STATUS = "CHURCHTOOLS_GET_STATUS",
+    CHURCHTOOLS_GET_EVENTS = "CHURCHTOOLS_GET_EVENTS",
+    CHURCHTOOLS_DOWNLOAD_FILES = "CHURCHTOOLS_DOWNLOAD_FILES",
+    CHURCHTOOLS_IMPORT_EVENT = "CHURCHTOOLS_IMPORT_EVENT",
+    CHURCHTOOLS_CHECK_PERMISSIONS = "CHURCHTOOLS_CHECK_PERMISSIONS"
 }
 
 export interface MainSendPayloads {
@@ -227,6 +239,8 @@ export interface MainSendPayloads {
     [Main.LANGUAGE]: { lang: string; strings: Dictionary }
     [Main.UPDATE_DATA_PATH]: { newPath: string; oldPath: string }
     [Main.LOG_ERROR]: ErrorLog
+    [Main.GET_ERROR_LOG]: { logs: ErrorLog[] }
+    [Main.CLEAR_ERROR_LOG]: void
     [Main.OPEN_FOLDER_PATH]: string
     [Main.GET_STORE_VALUE]: { file: "config" | keyof typeof _store; key: string }
     [Main.SET_STORE_VALUE]: { file: "config" | keyof typeof _store; key: string; value: any }
@@ -237,7 +251,7 @@ export interface MainSendPayloads {
     [Main.DOES_MEDIA_EXIST]: { path: string; creationTime?: number; noCache?: boolean }
     [Main.GET_THUMBNAIL]: { input: string; size: number }
     [Main.SAVE_IMAGE]: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }
-    [Main.PDF_TO_IMAGE]: { filePath: string }
+    [Main.PDF_TO_IMAGE]: { filePath: string; returnImagesOnly?: boolean }
     [Main.READ_EXIF]: { id: string }
     [Main.MEDIA_CODEC]: { path: string }
     [Main.MEDIA_TRACKS]: { path: string }
@@ -279,7 +293,7 @@ export interface MainSendPayloads {
     [Main.MEDIA_FOLDER_COPY]: { paths: string[] }
     [Main.FILE_INFO]: string
     [Main.READ_FOLDER]: { path: string | string[]; depth?: number; generateThumbnails?: boolean; captureFolderContent?: boolean }
-    [Main.READ_FILE]: { path: string }
+    [Main.READ_FILE]: { path: string; decodeTextBuffer?: boolean }
     [Main.OPEN_FOLDER]: { channel: string; title?: string; path?: string }
     [Main.OPEN_FILE]: { id: string; channel: string; title?: string; filter: any; multiple: boolean; read?: boolean }
     // SYNC
@@ -331,6 +345,47 @@ export interface MainSendPayloads {
     [Main.AI_SETUP]: AiSetupOptions
     [Main.AI_SET_KEY]: { providerId: AIProviderId; key: string }
     [Main.AI_LLM_COMPLETE]: { providerId: AIProviderId; model: string; options: { systemPrompt?: string; prompt: string; jsonSchema?: any; temperature?: number; maxTokens?: number } }
+    // ChurchTools
+    [Main.CHURCHTOOLS_TEST_CONNECTION]: {
+        baseUrl: string
+        authMethod?: "oauth" | "pat"
+        clientId?: string
+        clientSecret?: string
+        pat?: string
+    }
+    [Main.CHURCHTOOLS_CHECK_PERMISSIONS]: {
+        baseUrl: string
+        authMethod?: "oauth" | "pat"
+        clientId?: string
+        clientSecret?: string
+        pat?: string
+    }
+    [Main.CHURCHTOOLS_SAVE_CREDENTIALS]: {
+        baseUrl?: string
+        pat?: string
+        /** Explicit confirmation to store the token unencrypted when safeStorage is unavailable. */
+        allowPlaintext?: boolean
+        /** Remove the stored address and token instead of saving new ones. */
+        clear?: boolean
+    }
+    [Main.CHURCHTOOLS_GET_STATUS]: undefined
+    [Main.CHURCHTOOLS_GET_EVENTS]: {
+        fromDate?: string
+        toDate?: string
+        /** Only return events that have an agenda (used by the import preview). */
+        agendaOnly?: boolean
+    }
+    [Main.CHURCHTOOLS_DOWNLOAD_FILES]: {
+        eventFiles: ChurchToolsEventFile[]
+        options?: ChurchToolsDownloadOptions
+    }
+    [Main.CHURCHTOOLS_IMPORT_EVENT]: {
+        eventId: number
+        config?: {
+            localSongsFolder?: string
+            attachmentOptions?: Partial<ChurchToolsAttachmentOptions> & { allowedAttachmentTypes?: string[] }
+        }
+    }
 }
 
 export interface MainReturnPayloads {
@@ -383,7 +438,7 @@ export interface MainReturnPayloads {
     [Main.GET_WINDOWS]: Promise<{ name: string; id: string }[]>
     [Main.DOES_MEDIA_EXIST]: Promise<{ path: string; exists: boolean; creationTime?: number }>
     [Main.GET_THUMBNAIL]: Promise<{ output: string; input: string; size: number }>
-    // [Main.PDF_TO_IMAGE]: Promise<string[]>
+    [Main.PDF_TO_IMAGE]: Promise<{ images: string[]; name: string } | undefined>
     [Main.READ_EXIF]: Promise<{ id: string; exif: ExifData | undefined }>
     [Main.MEDIA_CODEC]: Promise<MediaCodecInfo>
     [Main.MEDIA_TRACKS]: Promise<{ path: string; tracks: Subtitle[] }>
@@ -449,6 +504,16 @@ export interface MainReturnPayloads {
     [Main.AI_SETUP]: Promise<boolean>
     [Main.AI_SET_KEY]: Promise<boolean>
     [Main.AI_LLM_COMPLETE]: Promise<{ text: string; error?: string; code?: string; retryAfter?: number }>
+    // PROVIDERS
+    [Main.PROVIDER_STARTUP_LOAD]: Promise<boolean>
+    // ChurchTools
+    [Main.CHURCHTOOLS_TEST_CONNECTION]: Promise<{ success: boolean; message: string; errorCode?: ChurchToolsErrorCode }>
+    [Main.CHURCHTOOLS_SAVE_CREDENTIALS]: Promise<{ success: boolean; encrypted: boolean; error?: string }>
+    [Main.CHURCHTOOLS_GET_STATUS]: Promise<{ hasStoredPat: boolean; encryptionAvailable: boolean; baseUrl: string }>
+    [Main.CHURCHTOOLS_CHECK_PERMISSIONS]: Promise<{ success: boolean; missing: string[]; message?: string; errorCode?: ChurchToolsErrorCode }>
+    [Main.CHURCHTOOLS_GET_EVENTS]: Promise<{ success: true; events: ChurchToolsEvent[] } | { success: false; error: string; errorCode?: ChurchToolsErrorCode }>
+    [Main.CHURCHTOOLS_DOWNLOAD_FILES]: Promise<{ success: true; files: ChurchToolsDownloadedFile[] } | { success: false; error: string; errorCode?: ChurchToolsErrorCode }>
+    [Main.CHURCHTOOLS_IMPORT_EVENT]: Promise<{ success: boolean; message: string; data?: ChurchToolsImportProjectData; errorCode?: ChurchToolsErrorCode }>
 }
 
 ///////////

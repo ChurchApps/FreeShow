@@ -15,12 +15,12 @@ export function requestMainMultiple<T extends Main>(object: { [K in T]: (data: M
 }
 
 // @ts-ignore
-export async function requestMain<ID extends Main, R = Awaited<MainReturnPayloads[ID]>>(id: ID, value?: MainSendValue<ID>, callback?: (data: R | undefined) => void, waitingTimeout: number = 15000) {
+export async function requestMain<ID extends Main, R = Awaited<MainReturnPayloads[ID]>>(id: ID, value?: MainSendValue<ID>, callback?: (data: R | undefined) => void, waitingTimeout = 15000) {
     const listenerId = id + uid(5)
 
-    sendMain(id, value, listenerId)
-
-    // LISTENER
+    // Register the reply listener before sending the request. Fast main-process
+    // handlers could otherwise reply before the listener existed, causing a
+    // false timeout and lost IPC acknowledgements.
     let timeout: NodeJS.Timeout | null = null
     let settled = false
     const cleanup = () => {
@@ -50,6 +50,14 @@ export async function requestMain<ID extends Main, R = Awaited<MainReturnPayload
             },
             listenerId
         )
+
+        try {
+            sendMain(id, value, listenerId)
+        } catch (error) {
+            settled = true
+            cleanup()
+            throw error
+        }
     })
 
     if (callback) callback(returnData)

@@ -71,6 +71,10 @@ import NowPlaying from "../components/main/popups/NowPlaying.svelte"
 import OutputSelector from "../components/main/popups/OutputSelector.svelte"
 import OutputSetup from "../components/main/popups/OutputSetup.svelte"
 import PcoServicePicker from "../components/main/popups/PcoServicePicker.svelte"
+import ChurchToolsConnect from "../components/main/popups/ChurchToolsConnect.svelte"
+import ChurchToolsImportPreview from "../components/main/popups/ChurchToolsImportPreview.svelte"
+import ChurchToolsImportResult from "../components/main/popups/ChurchToolsImportResult.svelte"
+import ChurchToolsConfig from "../components/main/popups/ChurchToolsConfig.svelte"
 import RegexManager from "../components/main/popups/RegexManager.svelte"
 import Rename from "../components/main/popups/Rename.svelte"
 import ResetAll from "../components/main/popups/ResetAll.svelte"
@@ -189,6 +193,10 @@ export const popups: { [key in Popups]: ComponentType } = {
     cleaning_utility: CleaningUtility,
     pco_picker: PcoServicePicker,
     sync_folders: SyncFolders,
+    churchtools_import_preview: ChurchToolsImportPreview as ComponentType,
+    churchtools_import_result: ChurchToolsImportResult as ComponentType,
+    churchtools_connect: ChurchToolsConnect,
+    churchtools_config: ChurchToolsConfig,
     node_options: NodeOptions,
     ai_model_manager: AiModelManager,
     ai_chat: AiChat

@@ -2,7 +2,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { importFromClipboard } from "../../../converters/importHelpers"
     import { sendMain } from "../../../IPC/main"
-    import { activePopup, alertMessage, os, popupData } from "../../../stores"
+    import { activePopup, alertMessage, contentProviderData, os, popupData, providerConnections } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { presentationExtensions } from "../../../values/extensions"
     import Icon from "../../helpers/Icon.svelte"
@@ -52,7 +52,8 @@
         { name: "SoftProjector", extensions: ["sps"], id: "softprojector" },
         { name: "Songbeamer", extensions: ["sng"], id: "songbeamer" },
         { name: "Easyslides", extensions: ["xml"], id: "easyslides" },
-        { name: "VerseVIEW", extensions: ["xml"], id: "verseview" }
+        { name: "VerseVIEW", extensions: ["xml"], id: "verseview" },
+        { name: "ChurchTools", extensions: [], id: "churchtools", tutorial: translateText("churchtools.import_tutorial") }
     ]
 
     const media_formats = [
@@ -181,7 +182,7 @@
                         displayTutorial(format)
                     }}
                 >
-                    <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                    <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.{format.logo || 'webp'}" alt="{format.id}-logo" draggable={false} />
                     <p>{format.name}</p>
                 </MaterialButton>
             </InputRow>
@@ -202,7 +203,7 @@
                 }}
                 title={format.shortcut ? ` [${format.shortcut}]` : ""}
             >
-                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.{format.logo || 'webp'}" alt="{format.id}-logo" draggable={false} />
                 <p>{translateText(format.name)}</p>
             </MaterialButton>
         {/each}
@@ -279,7 +280,7 @@
                         displayTutorial(format)
                     }}
                 >
-                    <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                    <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.{format.logo || 'webp'}" alt="{format.id}-logo" draggable={false} />
                     <p>{format.name}</p>
                 </MaterialButton>
 
@@ -307,13 +308,29 @@
                 variant="outlined"
                 style="justify-content: start;width: calc((100% / 3) - (5px * 2 / 3));min-height: 50px;font-weight: normal;border: 1px solid var(--primary-lighter);"
                 on:click={() => {
+                    if (format.id === "churchtools") {
+                        if (!$providerConnections.churchtools) {
+                            // Without a saved address there is nothing to connect to yet.
+                            if (!$contentProviderData.churchtools?.baseUrl) {
+                                activePopup.set("churchtools_connect")
+                                return
+                            }
+                            providerConnections.update((c) => {
+                                c.churchtools = true
+                                return c
+                            })
+                        }
+                        // Open ChurchTools event selection popup
+                        activePopup.set("churchtools_import_preview")
+                        return
+                    }
                     let name = translateText(format.name)
                     sendMain(Main.IMPORT, { channel: format.id, format: { ...format, name } })
                     displayTutorial(format)
                 }}
                 title={format.shortcut ? ` [${format.shortcut}]` : ""}
             >
-                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.{format.logo || 'webp'}" alt="{format.id}-logo" draggable={false} />
                 <p>{translateText(format.name)}</p>
             </MaterialButton>
         {/each}
