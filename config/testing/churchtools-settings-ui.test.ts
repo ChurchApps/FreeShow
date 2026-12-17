@@ -52,8 +52,15 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
             cwd: ROOT,
             env: { ...process.env, NODE_ENV: "development", FS_MOCK_STORE_PATH: store.name }
         })
+        // Development mode docks DevTools, which shrinks the renderer viewport
+        // until the main panels overlap. The test exercises the app UI, not DevTools.
+        await app.evaluate(({ BrowserWindow }) => {
+            for (const window of BrowserWindow.getAllWindows()) window.webContents.closeDevTools()
+        })
         const page = await getMainWindow(app)
         await page.waitForLoadState("domcontentloaded").catch(() => {})
+        // Let the window relayout after DevTools was closed before measuring elements.
+        await page.waitForTimeout(500)
 
         const setupStart = page.locator(".popup button.start")
         if (await setupStart.count()) {

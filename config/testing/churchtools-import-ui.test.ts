@@ -64,7 +64,7 @@ test("ChurchTools import: event selection, preview and automatic project opening
     const store = tmp.dirSync({ unsafeCleanup: true })
     const data = tmp.dirSync({ unsafeCleanup: true })
     const chromium = tmp.dirSync({ unsafeCleanup: true })
-    fs.writeFileSync(path.join(store.name, "config.json"), JSON.stringify({ loaded: true, dataPath: data.name }))
+    fs.writeFileSync(path.join(store.name, "config.json"), JSON.stringify({ loaded: true, dataPath: data.name, bounds: { width: 1400, height: 900, x: 0, y: 0 } }))
     fs.writeFileSync(
         path.join(store.name, "settings.json"),
         JSON.stringify({
@@ -90,6 +90,11 @@ test("ChurchTools import: event selection, preview and automatic project opening
             args: [".", "--no-sandbox", `--user-data-dir=${chromium.name}`],
             cwd: ROOT,
             env: { ...process.env, NODE_ENV: "development", FS_MOCK_STORE_PATH: store.name }
+        })
+        // Development mode docks DevTools, which shrinks the renderer viewport
+        // until the main panels overlap. The test exercises the app UI, not DevTools.
+        await app.evaluate(({ BrowserWindow }) => {
+            for (const window of BrowserWindow.getAllWindows()) window.webContents.closeDevTools()
         })
         const appStorePaths = {
             projects: path.join(store.name, "projects.json"),
@@ -121,6 +126,15 @@ test("ChurchTools import: event selection, preview and automatic project opening
             await setupStart.click()
             const skip = page.locator("#guideButtons").getByText("Skip")
             if (await skip.count()) await skip.click()
+        }
+
+        // Dismiss remaining startup popups (update notice, release notes, ...) so
+        // they cannot intercept the first real click.
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const close = page.locator(".popup .popup-close:visible").first()
+            if (!(await close.count())) break
+            await close.click()
+            await page.waitForTimeout(250)
         }
 
         // Open a throwaway project/show so the normal Shows drawer and import action are available.
