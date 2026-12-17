@@ -1,4 +1,5 @@
 import { translateText } from "../../utils/language"
+import { getSystemLocale } from "./time"
 
 // check if array has any data
 export function arrayHasData<T>(array: T, data: any): boolean {
@@ -41,16 +42,14 @@ export function moveToPos<T>(array: T, oldPos: number, newPos: number) {
 // sort objects in array by name
 export function sortByName<T extends Record<string, any>>(arr: T[], key: keyof T = "name", numberSort = true) {
     if (!Array.isArray(arr)) return []
-    return arr
-        .filter((a) => typeof a[key] === "string")
-        .sort((a, b) => {
-            if (!numberSort) return a[key].localeCompare(b[key])
-            return a[key].localeCompare(b[key], undefined, { numeric: true, sensitivity: "base" })
-        })
+    const locale = getSystemLocale()
+    const options: Intl.CollatorOptions | undefined = numberSort ? { numeric: true, sensitivity: "base" } : undefined
+    return arr.filter((a) => typeof a[key] === "string").sort((a, b) => a[key].localeCompare(b[key], locale, options))
 }
 
 // sort objects in array alphabeticly
 export function sortObject<T extends Record<string, any>>(object: T[], key: keyof T) {
+    const locale = getSystemLocale()
     return object.sort((a, b) => {
         let textA: string = a[key] || ""
         let textB: string = b[key] || ""
@@ -60,7 +59,7 @@ export function sortObject<T extends Record<string, any>>(object: T[], key: keyo
         if (typeof textA !== "string") textA = ""
         if (typeof textB !== "string") textB = ""
 
-        return textA.localeCompare(textB)
+        return textA.localeCompare(textB, locale)
     })
 }
 
@@ -92,24 +91,27 @@ export function sortByNameAndNumber<T extends Record<string, any>>(array: T[], d
         return { empty: false, prefix, number, suffix, hasDigits }
     }
 
+    const locale = getSystemLocale()
+
     return array.sort((a, b) => {
         const aToken = parseToken(a.quickAccess?.number?.toString())
         const bToken = parseToken(b.quickAccess?.number?.toString())
 
         if (aToken.empty !== bToken.empty) return aToken.empty ? 1 : -1
 
-        if (aToken.prefix !== bToken.prefix) return aToken.prefix.localeCompare(bToken.prefix) * dir
+        if (aToken.prefix !== bToken.prefix) return aToken.prefix.localeCompare(bToken.prefix, locale) * dir
 
         if (aToken.number !== bToken.number) return (aToken.number - bToken.number) * dir
 
-        if (aToken.suffix !== bToken.suffix) return aToken.suffix.localeCompare(bToken.suffix) * dir
+        if (aToken.suffix !== bToken.suffix) return aToken.suffix.localeCompare(bToken.suffix, locale) * dir
 
-        return (a.name || "").localeCompare(b.name || "") * dir
+        return (a.name || "").localeCompare(b.name || "", locale) * dir
     })
 }
 
 // sort object by name and numbers any location (file names)
 export function sortFilenames<T extends Record<string, any>>(filenames: T[]) {
+    const locale = getSystemLocale()
     return filenames.sort(({ name: a }, { name: b }) => {
         // extract name, number, and extension
         const regex = /^(.*?)(\d+)?(\.\w+)?$/
@@ -119,7 +121,7 @@ export function sortFilenames<T extends Record<string, any>>(filenames: T[]) {
         const [__, nameB, numB, extB] = b.match(regex) || [b, b, null, null]
 
         // compare difference in the names
-        const nameComparison = nameA.localeCompare(nameB)
+        const nameComparison = nameA.localeCompare(nameB, locale)
         if (nameComparison !== 0) return nameComparison
 
         // compare any numbers
@@ -129,7 +131,7 @@ export function sortFilenames<T extends Record<string, any>>(filenames: T[]) {
         // compare extensions at last
         const extAValue = extA || ""
         const extBValue = extB || ""
-        return extAValue.localeCompare(extBValue)
+        return extAValue.localeCompare(extBValue, locale)
     })
 }
 

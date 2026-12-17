@@ -41,7 +41,7 @@ export function joinTimeBig(time: number, showHours = true, padding = true) {
 }
 
 // when "undefined", Chromium will use the OS Display Language, we want to prioritize the OS Regional Format
-function getSystemLocale(): string | undefined {
+export function getSystemLocale(): string | undefined {
     const locale = (get(os).locale || "").replace("_", "-")
     if (!locale) return undefined
     try {
