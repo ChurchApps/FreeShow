@@ -114,12 +114,13 @@ export function attachPersistentWebview(
         slot.actionUnsubscribe = actionUnsubscribe
 
         webview.addEventListener("dom-ready", () => {
+            const currentOptions = slot!.options || options
             slot!.isDomReady = true
-            applyWebviewStyle(webview, options.zoom, options.isOutput, currentSrc, true, slot!.isMuted)
+            applyWebviewStyle(webview, currentOptions.zoom, currentOptions.isOutput, slot!.isMuted)
             slot!.options?.onReady?.(webview, controller)
 
-            if (options.isOutput && options.outputId) {
-                send(OUTPUT, ["FOCUS"], { id: options.outputId })
+            if (currentOptions.isOutput && currentOptions.outputId) {
+                send(OUTPUT, ["FOCUS"], { id: currentOptions.outputId })
                 setTimeout(() => {
                     try {
                         webview.focus?.()
@@ -213,7 +214,7 @@ export function attachPersistentWebview(
     slot.currentParent = targetNode
     targetNode.appendChild(slot.webview)
     if (slot.isDomReady) {
-        applyWebviewStyle(slot.webview, options.zoom, options.isOutput, currentSrc, true, slot.isMuted)
+        applyWebviewStyle(slot.webview, options.zoom, options.isOutput, slot.isMuted)
     }
     // Always notify the mounting component of the webview and controller
     options.onReady?.(slot.webview, controller)
@@ -228,7 +229,7 @@ export function attachPersistentWebview(
                 detach()
                 inner = attachPersistentWebview(targetNode, newOptions)
             } else {
-                applyWebviewStyle(slot!.webview, newOptions.zoom, newOptions.isOutput, currentSrc, slot!.isDomReady, slot!.isMuted)
+                applyWebviewStyle(slot!.webview, newOptions.zoom, newOptions.isOutput, slot!.isMuted)
             }
         },
         destroy() {
@@ -256,7 +257,7 @@ export function attachPersistentWebview(
     }
 }
 
-function applyWebviewStyle(webview: any, zoom = 100, isOutput = false, src = "", isDomReady = false, isMuted = false) {
+function applyWebviewStyle(webview: any, zoom = 100, isOutput = false, isMuted = false) {
     if (!webview) return
     try {
         webview.setAudioMuted?.(!isOutput || isMuted)
@@ -268,29 +269,6 @@ function applyWebviewStyle(webview: any, zoom = 100, isOutput = false, src = "",
         if (iframe) {
             iframe.style.height = "100%"
             iframe.style.flex = "1 1 auto"
-        }
-
-        if (src.includes("embed") || !isDomReady) return
-
-        try {
-            webview
-                .executeJavaScript?.(
-                    `
-                if (document.documentElement) {
-                    document.documentElement.style.zoom = '${factor}';
-                    document.documentElement.style.width = '100%';
-                    document.documentElement.style.height = '100%';
-                }
-                if (document.body) {
-                    document.body.style.transformOrigin = '0 0';
-                    document.body.style.width = '100%';
-                    document.body.style.height = '100%';
-                }
-            `
-                )
-                ?.catch?.((err: any) => console.debug("Webview executeJavaScript failed:", err))
-        } catch (e) {
-            console.debug("Webview executeJavaScript error:", e)
         }
     } catch (err) {
         console.debug("Failed applying webview style:", err)
