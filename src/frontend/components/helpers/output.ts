@@ -64,7 +64,7 @@ import type { API_camera, API_screen, API_stage_output_layout } from "../actions
 import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
-import { clearBackground, clearSlide } from "../output/clear"
+import { clearBackground, clearSlide, clearTimers } from "../output/clear"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -156,6 +156,9 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
     const allOutputIds = resolvedBindings.length ? resolvedBindings : getActiveOutputs(get(outputs), true, false, true)
     const resolvedOutputId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outs = resolvedOutputId ? [resolvedOutputId] : allOutputIds
+
+    // clear any active next-slide timer when switching to a non-show slide (scripture, PDF, PowerPoint, etc.)
+    if (type === "slide" && data && !data.layout) clearTimers(resolvedOutputId, false)
 
     // track usage (& set attributionString)
     if (type === "slide" && data?.id) {
