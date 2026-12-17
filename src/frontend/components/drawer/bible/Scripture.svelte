@@ -5,7 +5,7 @@
     import type { VerseReference } from "json-bible/lib/reference"
     import { onMount } from "svelte"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
-    import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
+    import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, language, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { escapeRegExp, wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getNormalizedKey } from "../../../utils/shortcuts"
@@ -22,6 +22,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
+    import { containsHangul, isKoreanLanguage, normalizeKoreanReference } from "./koreanReference"
     import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, sanitizeVerseText, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
@@ -611,7 +612,16 @@
             return
         }
 
-        const multiReference = await parseMultiChapterReference(searchValue)
+        // Korean input (e.g. "요3:16", "고전 13:4-7", "창 1장 1절") => "<book name> 3:16"
+        const koreanActive = isKoreanLanguage($language)
+        const korean = koreanActive ? normalizeKoreanReference(searchValue, books) : null
+        // wait until a Korean book name is complete, the default autocomplete would otherwise
+        // replace the input while typing (e.g. "루" matches "룻기" when compared by jamo)
+        if (koreanActive && !korean && containsHangul(searchValue)) return
+        if (korean && korean.value !== searchValue) searchValue = korean.value
+        const query = korean?.query ?? searchValue
+
+        const multiReference = await parseMultiChapterReference(query)
 
         if (searchId !== currentSearchId) return
 
@@ -622,12 +632,12 @@
             return
         }
 
-        const result = currentBibleData?.bibleData?.bookSearch(searchValue)
+        const result = currentBibleData?.bibleData?.bookSearch(query)
         if (!result) return
 
         // json-bible returns empty verses when chapter is not loaded, this fixes search issues
         if (result.chapter && !result.verses?.length) {
-            const verseMatch = searchValue.match(/[:.,]\s*(\d+)(?:-(\d+))?[^a-zA-Z]*$/)
+            const verseMatch = query.match(/[:.,]\s*(\d+)(?:-(\d+))?[^a-zA-Z]*$/)
             if (verseMatch) {
                 const start = parseInt(verseMatch[1])
                 const end = verseMatch[2] ? parseInt(verseMatch[2]) : start
@@ -637,8 +647,9 @@
             }
         }
 
-        const autocompleteChanged = result.autocompleted && result.autocompleted !== searchValue
-        if (result.autocompleted) searchValue = result.autocompleted
+        // Korean input is already completed above
+        const autocompleteChanged = !korean && result.autocompleted && result.autocompleted !== searchValue
+        if (!korean && result.autocompleted) searchValue = result.autocompleted
 
         const bookChanged = result.book && result.book.toString() !== activeReference.book?.toString()
         const chapterChanged = result.chapter && (!activeReference.chapters.length || result.chapter.toString() !== activeReference.chapters[0]?.toString())

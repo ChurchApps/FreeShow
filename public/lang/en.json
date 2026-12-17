@@ -1621,7 +1621,8 @@
         "reference_at_bottom": "Move to bottom",
         "red_jesus": "Jesus words in red",
         "show_all": "Show all",
-        "search": "Search in the Bible"
+        "search": "Search in the Bible",
+        "reference_placeholder": "e.g. John 3:16"
     },
     "filter": {
         "blur": "Blur",

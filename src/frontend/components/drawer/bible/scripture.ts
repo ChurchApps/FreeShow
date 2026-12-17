@@ -12,7 +12,7 @@ import { defaultBibleBookNames } from "../../../converters/bebliaBible"
 import { createCategory } from "../../../converters/importHelpers"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
-import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
+import { activeProject, activeScripture, activeShow, drawerTabsData, language, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
 import { trackScriptureUsage } from "../../../utils/analytics"
 import { TemplateHelper } from "../../../utils/templates"
 import { getKey } from "../../../values/keys"
@@ -23,6 +23,7 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { isKoreanLanguage, normalizeKoreanReference } from "./koreanReference"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -2243,14 +2244,17 @@ export async function resolveScriptureReference(referenceText: string, scripture
         const bible = await loadJsonBible(activeScriptureId)
         if (!bible) return null
 
-        const bookResult = bible.bookSearch(referenceText)
+        // Korean input (e.g. "요3:16") => "<book name> 3:16"
+        const searchText = (isKoreanLanguage(get(language)) ? normalizeKoreanReference(referenceText, bible.data?.books)?.query : null) ?? referenceText
+
+        const bookResult = bible.bookSearch(searchText)
         if (!bookResult?.book) return null
 
         const book = bookResult.book
         const chapter = bookResult.chapter ? Number(bookResult.chapter) : 1
         let verses = bookResult.verses || []
         if (bookResult.chapter && !verses.length) {
-            const verseMatch = referenceText.match(/[:.,]\s*(\d+)(?:-(\d+))?[^a-zA-Z]*$/)
+            const verseMatch = searchText.match(/[:.,]\s*(\d+)(?:-(\d+))?[^a-zA-Z]*$/)
             if (verseMatch) {
                 const start = parseInt(verseMatch[1])
                 const end = verseMatch[2] ? parseInt(verseMatch[2]) : start

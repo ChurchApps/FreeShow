@@ -1594,7 +1594,8 @@
         "reference_at_bottom": "하단으로 이동",
         "red_jesus": "예수님 말씀 강조",
         "show_all": "모두 보기",
-        "search": "성경에서 검색"
+        "search": "성경에서 검색",
+        "reference_placeholder": "예: 요3:16, 창 1장 1절"
     },
     "filter": {
         "blur": "흐리게",
