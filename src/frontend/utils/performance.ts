@@ -41,23 +41,36 @@ export interface DemandingItem {
     impact: "high" | "medium"
 }
 
+const MAX_LOG_POINTS = 3600 // cap exported session log at 1 hour
+
 export const performanceHistory = writable<PerformanceMetrics[]>([])
 const fullPerformanceLog: PerformanceMetrics[] = []
-let pollingStarted = false
+let pollTimer: ReturnType<typeof setInterval> | null = null
+let inFlight = false
 
 function pollOnce() {
+    if (inFlight) return
+    inFlight = true
     requestMain(Main.GET_PERFORMANCE_METRICS, undefined, (data) => {
+        inFlight = false
         if (!data) return
+        if (fullPerformanceLog.length >= MAX_LOG_POINTS) fullPerformanceLog.shift()
         fullPerformanceLog.push(data)
         performanceHistory.update((h) => [...h.slice(-(TOTAL_MAX_POINTS - 1)), data])
     })
 }
 
+export function stopPerformancePolling() {
+    if (!pollTimer) return
+    clearInterval(pollTimer)
+    pollTimer = null
+}
+
 export function startPerformancePolling() {
-    if (pollingStarted) return
-    pollingStarted = true
+    if (pollTimer) return
     pollOnce()
-    setInterval(pollOnce, POLL_INTERVAL_MS)
+    pollTimer = setInterval(pollOnce, POLL_INTERVAL_MS)
+    window.addEventListener("beforeunload", stopPerformancePolling, { once: true })
 }
 
 export function exportPerformanceLog() {
