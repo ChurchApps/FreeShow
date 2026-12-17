@@ -282,11 +282,17 @@
 
     // NAMES - matching ScriptureContent.svelte
     let usedNames: string[] = []
-    function getShortName(name: string, i: number) {
+    function getShortName(name: string, i: number, abbreviation?: string) {
+        if (i === 0) usedNames = []
+        if (abbreviation && typeof abbreviation === "string" && abbreviation.trim()) {
+            const trimmed = abbreviation.trim()
+            usedNames.push(trimmed)
+            return trimmed
+        }
+        if (!name || typeof name !== "string") return ""
         let shortName = isNaN(parseInt(name[0])) ? name.slice(0, 3) : name.replace(" ", "").slice(0, 4)
 
         // use four characters if same short name ("Jud"ges="Jud"e)
-        if (i === 0) usedNames = []
         if (usedNames.includes(shortName) && shortName.length === 3) shortName = name.slice(0, 4)
         usedNames.push(shortName)
 
@@ -625,7 +631,7 @@
                     {@const color = getColorCode(books, i)}
                     {@const isActive = activeBook === i}
                     {@const isDisplayed = i === displayedBookIndex}
-                    {@const displayName = $scriptureViewList ? book.name : getShortName(book.name, i)}
+                    {@const displayName = $scriptureViewList ? book.name : getShortName(book.name, i, book.abbreviation)}
 
                     <span
                         {id}

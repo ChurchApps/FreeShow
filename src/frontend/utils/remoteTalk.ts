@@ -239,6 +239,7 @@ export const receiveREMOTE: any = {
         const books = jsonBible.data.books
         const mappedBooks = (books || []).map((b) => ({
             name: b.name,
+            abbreviation: b.abbreviation,
             number: b.number,
             keyName: b.id,
             chapters: []

@@ -37,7 +37,7 @@ function XMLtoObject(xml: string) {
     bible.BIBLEBOOK.forEach((book: any) => {
         if (!book) return
         const name = book["@bname"]
-        const abbreviation = book["@babbr"]
+        const abbreviation = (book["@bsname"] || book["@babbr"] || "").trim()
         const bookNumber = book["@bnumber"]
         const chapters: Chapter[] = []
 
@@ -72,7 +72,7 @@ function XMLtoObject(xml: string) {
             chapters.push({ number: chapterNumber, verses })
         })
 
-        const bookData = { name, abbreviation, number: bookNumber, chapters }
+        const bookData: Book = { name, number: bookNumber, chapters }
         if (abbreviation) bookData.abbreviation = abbreviation
         books.push(bookData)
     })
