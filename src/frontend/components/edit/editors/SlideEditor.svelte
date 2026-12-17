@@ -1,13 +1,14 @@
 <script lang="ts">
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
-    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles } from "../../../stores"
+    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles, theme, themes } from "../../../stores"
     import { transposeText } from "../../../utils/chordTranspose"
     import { DEFAULT_WIDTH } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { slideHasAction } from "../../actions/actions"
     import MediaLoader from "../../drawer/media/MediaLoader.svelte"
+    import { hexToRgb } from "../../helpers/color"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { history } from "../../helpers/history"
@@ -277,6 +278,21 @@
 
     $: checkered = (transparentOutput || $special.transparentSlides) && !background
 
+    // show border around slide if slide and UI background colors are similar
+    $: slideBackground = (transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"
+    $: primaryDarker = $themes[$theme]?.colors?.["primary-darker"] || ""
+    $: backgroundOutline = colorsAreClose(primaryDarker, slideBackground)
+    function colorsAreClose(a: string, b: string, threshold = 20) {
+        const normalizeHex = (color: string) => (color.toLowerCase() === "black" ? "#000000" : color)
+        a = normalizeHex(a)
+        b = normalizeHex(b)
+        if (!/^#(?:[a-f\d]{6})$/i.test(a) || !/^#(?:[a-f\d]{6})$/i.test(b)) return false
+
+        const rgbA = hexToRgb(a)
+        const rgbB = hexToRgb(b)
+        return Math.sqrt((rgbA.r - rgbB.r) ** 2 + (rgbA.g - rgbB.g) ** 2 + (rgbA.b - rgbB.b) ** 2) <= threshold
+    }
+
     // NOTES
 
     let bottomHeight = 40
@@ -337,7 +353,7 @@
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
             <DropArea id="edit" file>
-                <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
+                <Zoomed background={slideBackground} {checkered} border={checkered || backgroundOutline} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
                     {#if !altKeyPressed && background}
                         <div class="background" style="zoom: {1 / ratio};opacity: 0.5;{slideFilter};height: 100%;width: 100%;">
