@@ -313,7 +313,7 @@
     </InputRow>
 {:else if $providerConnections.planningcenter}
     <!-- Planning Center connected -->
-    <Title label="Content Provider: Planning Center" icon="list" />
+    <Title label="settings.content_provider: Planning Center" icon="list" />
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("planningcenter")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
@@ -338,13 +338,13 @@
         </InputRow>
     {/if}
 
-    <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.planningcenter?.songOrigin || ""} on:change={(e) => updateProvider("planningcenter", "songOrigin", e.detail)} />
+    <MaterialDropdown label="settings.song_origin" options={providerOriginOptions} value={$contentProviderData.planningcenter?.songOrigin || ""} on:change={(e) => updateProvider("planningcenter", "songOrigin", e.detail)} />
     {#if Object.keys($projectTemplates).length}
         <MaterialDropdown label="actions.project_template" options={projectTemplateOptions} value={$contentProviderData.planningcenter?.projectTemplate || ""} on:change={(e) => updateProvider("planningcenter", "projectTemplate", e.detail)} />
     {/if}
 {:else if $providerConnections.churchApps && !cloudOnly.churchApps}
     <!-- ChurchApps connected -->
-    <Title label="Content Provider: ChurchApps" icon="list" />
+    <Title label="settings.content_provider: ChurchApps" icon="list" />
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
@@ -366,7 +366,7 @@
     {/if}
 {:else if $providerConnections.amazinglife}
     <!-- APlay connected -->
-    <Title label="Content Provider: APlay" icon="list" />
+    <Title label="settings.content_provider: APlay" icon="list" />
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("amazinglife")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
@@ -379,7 +379,7 @@
     </InputRow>
 {:else if $providerConnections.onstage}
     <!-- OnStage connected -->
-    <Title label="Content Provider: OnStage" icon="list" />
+    <Title label="settings.content_provider: OnStage" icon="list" />
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("onstage")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
