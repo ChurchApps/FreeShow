@@ -50,15 +50,16 @@ export async function getThumbnail(data: { input: string; size: number }) {
     const inputStats = await getFileStatsAsync(data.input)
     if (!inputStats) return { ...data, output: "" }
 
-    const mediaId = `${data.input}-${data.size}`
+    const size = data.size || 500
+    const mediaId = `${data.input}-${size}`
     if (currentlyGenerating.has(mediaId)) {
         await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
 
-        return finish(getThumbnailPath(data.input, data.size))
+        return finish(getThumbnailPath(data.input, size))
     }
     currentlyGenerating.add(mediaId)
 
-    const outputPath = getThumbnailPath(data.input, data.size || 500)
+    const outputPath = getThumbnailPath(data.input, size)
     const outputStats = await getFileStatsAsync(outputPath)
     if (outputStats) {
         if (inputStats.mtimeMs > outputStats.mtimeMs) {
@@ -69,7 +70,7 @@ export async function getThumbnail(data: { input: string; size: number }) {
         }
     }
 
-    createThumbnail(data.input, data.size || 500)
+    createThumbnail(data.input, size)
 
     await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
 
@@ -254,7 +255,6 @@ export function saveImage(data: { id?: string; path?: string; base64?: string; b
         if (data.openFolder) openInSystem(folderPath, true)
     } else {
         mediaBeingCaptured = Math.max(0, mediaBeingCaptured - 1)
-        if (mediaBeingCaptured === 0) currentlyGenerating.clear()
     }
 
     if ((!dataURL && !buffer) || !savePath) {
