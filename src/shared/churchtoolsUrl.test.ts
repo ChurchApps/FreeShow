@@ -44,6 +44,11 @@ describe("normalizeChurchToolsUrl", () => {
         expect(normalizeChurchToolsUrl("mailto:admin@example.org")).toEqual({ ok: false, error: "unsupported_scheme" })
         expect(normalizeChurchToolsUrl("  ")).toEqual({ ok: false, error: "empty" })
         expect(normalizeChurchToolsUrl("not a url")).toEqual({ ok: false, error: "invalid" })
+        // Chromium's URL parser percent-encodes spaces in the host instead of
+        // throwing, unlike Node. Both runtimes must reject such hostnames.
+        expect(normalizeChurchToolsUrl("https://not a url")).toEqual({ ok: false, error: "invalid" })
+        expect(normalizeChurchToolsUrl("foo%20bar")).toEqual({ ok: false, error: "invalid" })
+        expect(normalizeChurchToolsUrl("https://exa_mple.org")).toEqual({ ok: false, error: "invalid" })
     })
 })
 

@@ -32,7 +32,7 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
     const store = tmp.dirSync({ unsafeCleanup: true })
     const data = tmp.dirSync({ unsafeCleanup: true })
     const chromium = tmp.dirSync({ unsafeCleanup: true })
-    fs.writeFileSync(path.join(store.name, "config.json"), JSON.stringify({ loaded: true, dataPath: data.name }))
+    fs.writeFileSync(path.join(store.name, "config.json"), JSON.stringify({ loaded: true, dataPath: data.name, bounds: { width: 1400, height: 900, x: 0, y: 0 } }))
     fs.writeFileSync(
         path.join(store.name, "settings.json"),
         JSON.stringify({
@@ -52,12 +52,12 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
             cwd: ROOT,
             env: { ...process.env, NODE_ENV: "development", FS_MOCK_STORE_PATH: store.name }
         })
+        const page = await getMainWindow(app)
         // Development mode docks DevTools, which shrinks the renderer viewport
         // until the main panels overlap. The test exercises the app UI, not DevTools.
         await app.evaluate(({ BrowserWindow }) => {
             for (const window of BrowserWindow.getAllWindows()) window.webContents.closeDevTools()
         })
-        const page = await getMainWindow(app)
         await page.waitForLoadState("domcontentloaded").catch(() => {})
         // Let the window relayout after DevTools was closed before measuring elements.
         await page.waitForTimeout(500)
@@ -97,6 +97,69 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
             fs.mkdirSync(path.join(ROOT, "test-output", "churchtools"), { recursive: true })
             await page.screenshot({ path: path.join(ROOT, "test-output", "churchtools", "connect-popup.png"), fullPage: false })
 
+            // Adversarial checks: the popup must survive unusual input, repeated
+            // clicks and being closed while a request is still running.
+            const connectInPopup = page
+                .locator(".popup")
+                .getByRole("button", { name: /^Connect/ })
+                .first()
+            const urlInput = inputs.nth(0)
+            const patInput = inputs.nth(1)
+            const popupOverlaps = () =>
+                page.locator(".popup.churchtools-connect").evaluate((root) => {
+                    const blocks = [...root.querySelectorAll(".connect-header, .connect-description, .textfield, .churchtools-url-preview, .churchtools-url-warning, .pat-help, .connect-actions")]
+                    const rects = blocks.filter((el) => el.getBoundingClientRect().height > 0).map((el) => el.getBoundingClientRect())
+                    const overlaps: string[] = []
+                    for (let i = 0; i < rects.length; i++) {
+                        for (let j = i + 1; j < rects.length; j++) {
+                            const a = rects[i]
+                            const b = rects[j]
+                            if (a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom) continue
+                            if (b.left <= a.left && b.top <= a.top && b.right >= a.right && b.bottom >= a.bottom) continue
+                            const overlapWidth = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+                            const overlapHeight = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+                            if (overlapWidth > 1 && overlapHeight > 1) overlaps.push(`${i}x${j}:${Math.round(overlapWidth)}x${Math.round(overlapHeight)}`)
+                        }
+                    }
+                    return overlaps
+                })
+
+            await urlInput.fill("https://" + "a".repeat(240) + ".church.tools")
+            await page.waitForTimeout(200)
+            expect(await popupOverlaps()).toEqual([])
+            // Explanations and the long URL must wrap instead of being clipped
+            // by the global one-line ellipsis paragraph style.
+            const truncatedParagraphs = await page.locator(".popup.churchtools-connect p").evaluateAll((paragraphs) => paragraphs.filter((paragraph) => paragraph.scrollWidth > paragraph.clientWidth + 1).map((paragraph) => (paragraph.textContent || "").trim().slice(0, 60)))
+            expect(truncatedParagraphs).toEqual([])
+
+            await urlInput.fill("not a url")
+            await expect(page.locator(".popup.churchtools-connect .churchtools-url-warning")).toBeVisible()
+            await urlInput.fill("")
+            await expect(connectInPopup).toBeDisabled()
+            await urlInput.fill(mock.baseUrl)
+
+            mock.setResponse("/api/info", { delayMs: 3000, status: 401, body: { error: "unauthorized" } })
+            const infoRequestsBefore = mock.requests.filter((request) => request.path.startsWith("/api/info")).length
+            // Two clicks in the same task, before Svelte can disable the button.
+            await connectInPopup.evaluate((button) => {
+                ;(button as HTMLButtonElement).click()
+                ;(button as HTMLButtonElement).click()
+            })
+            await page.waitForTimeout(3500)
+            const infoRequestsAfter = mock.requests.filter((request) => request.path.startsWith("/api/info")).length
+            expect(infoRequestsAfter - infoRequestsBefore, "a slow connection test must not be started twice").toBeLessThanOrEqual(1)
+
+            mock.setResponse("/api/info", { delayMs: 900, status: 401, body: { error: "unauthorized" } })
+            await connectInPopup.click()
+            await page.locator(".popup-close:visible").first().click()
+            await page.waitForTimeout(1200)
+            await expect(page.locator(".popup")).toHaveCount(0)
+            await connectButton.click()
+            await expect(page.locator(".popup.churchtools-connect")).toBeVisible()
+            await page.locator(".popup input").nth(0).fill(mock.baseUrl)
+            await page.locator(".popup input").nth(1).fill(mock.token)
+            mock.setResponse("/api/info", null)
+
             for (const scenario of [
                 { status: 401, expected: /rejected the token|invalid or expired/i },
                 { status: 403, expected: /permissions/i },
@@ -134,6 +197,11 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
         expect(Math.abs(churchToolsBounds!.height - onStageBounds!.height)).toBeLessThanOrEqual(1)
         await churchToolsSettingsButton.click()
         await expect(page.locator(".settings-section .status-badge.connected")).toContainText(new URL(mock.baseUrl).host)
+        // Wait for the popup opening animation before measuring element sizes.
+        await page.waitForTimeout(600)
+        // Explanatory paragraphs must wrap instead of being clipped by the global ellipsis style.
+        const truncatedConfigParagraphs = await page.locator(".popup p").evaluateAll((paragraphs) => paragraphs.filter((paragraph) => paragraph.scrollWidth > paragraph.clientWidth + 1).map((paragraph) => (paragraph.textContent || "").trim().slice(0, 70)))
+        expect(truncatedConfigParagraphs).toEqual([])
 
         // The action buttons must sit in a grid without overlapping or clipping.
         const actionGrid = page.locator(".settings-section .action-grid")
@@ -175,6 +243,21 @@ test("ChurchTools settings popup: first connection and connected settings", asyn
         await sections.nth(2).click()
         await page.locator(".settings-section .collapsible").nth(2).scrollIntoViewIfNeeded()
         await page.screenshot({ path: path.join(ROOT, "test-output", "churchtools", "settings-error-log.png"), fullPage: false })
+
+        // Small window: the popup must scroll vertically and must not overflow horizontally.
+        await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(700, 520))
+        await page.waitForTimeout(600)
+        const smallWindow = await page.evaluate(() => {
+            const scroll = document.querySelector(".popup .scroll") as HTMLElement | null
+            if (!scroll) return { error: "missing" }
+            return { overflowX: scroll.scrollWidth - scroll.clientWidth, scrollable: scroll.scrollHeight > scroll.clientHeight, viewport: innerWidth }
+        })
+        expect(smallWindow.error).toBeUndefined()
+        expect(smallWindow.overflowX).toBeLessThanOrEqual(1)
+        expect(smallWindow.scrollable).toBe(true)
+        const truncatedSmallParagraphs = await page.locator(".popup p").evaluateAll((paragraphs) => paragraphs.filter((paragraph) => paragraph.scrollWidth > paragraph.clientWidth + 1).map((paragraph) => (paragraph.textContent || "").trim().slice(0, 70)))
+        expect(truncatedSmallParagraphs).toEqual([])
+        await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1400, 900))
     } finally {
         if (app) await app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => {})
         if (mock) await mock.close()

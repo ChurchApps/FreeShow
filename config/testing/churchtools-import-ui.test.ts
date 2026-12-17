@@ -91,16 +91,17 @@ test("ChurchTools import: event selection, preview and automatic project opening
             cwd: ROOT,
             env: { ...process.env, NODE_ENV: "development", FS_MOCK_STORE_PATH: store.name }
         })
-        // Development mode docks DevTools, which shrinks the renderer viewport
-        // until the main panels overlap. The test exercises the app UI, not DevTools.
-        await app.evaluate(({ BrowserWindow }) => {
-            for (const window of BrowserWindow.getAllWindows()) window.webContents.closeDevTools()
-        })
         const appStorePaths = {
             projects: path.join(store.name, "projects.json"),
             settings: path.join(store.name, "settings.json")
         }
         const page = await getMainWindow(app)
+        // Development mode docks DevTools, which shrinks the renderer viewport
+        // until the main panels overlap. The test exercises the app UI, not DevTools.
+        await app.evaluate(({ BrowserWindow }) => {
+            for (const window of BrowserWindow.getAllWindows()) window.webContents.closeDevTools()
+        })
+        await page.waitForTimeout(500)
         const consoleErrors: string[] = []
         const dialogs: string[] = []
         let resolveDialog: ((message: string) => void) | undefined
