@@ -138,6 +138,19 @@ export function generateLightRandomColor() {
     return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 
+// COLOR MATCHING
+
+export function colorsAreClose(a: string, b: string, threshold = 20) {
+    const normalizeHex = (color: string) => (color.toLowerCase() === "black" ? "#000000" : color)
+    a = normalizeHex(a)
+    b = normalizeHex(b)
+    if (!/^#(?:[a-f\d]{6})$/i.test(a) || !/^#(?:[a-f\d]{6})$/i.test(b)) return false
+
+    const rgbA = hexToRgb(a)
+    const rgbB = hexToRgb(b)
+    return Math.sqrt((rgbA.r - rgbB.r) ** 2 + (rgbA.g - rgbB.g) ** 2 + (rgbA.b - rgbB.b) ** 2) <= threshold
+}
+
 // GRADIENT
 
 export function splitGradientValue(gradientStr: string) {
