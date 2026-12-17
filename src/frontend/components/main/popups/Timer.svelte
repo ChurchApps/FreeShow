@@ -328,7 +328,7 @@
         </div>
 
         {#if showMore}
-            <MaterialNumberInput label="timer.day_offset" value={effectiveDayOffset} min={0} max={365} defaultValue={0} style="margin-bottom: 15px;" on:change={updateDayOffset} />
+            <MaterialNumberInput label="timer.day_offset{effectiveDayOffset ? ' (settings.auto)' : ''}" value={effectiveDayOffset} min={0} max={365} defaultValue={0} style="margin-bottom: 15px;" on:change={updateDayOffset} />
         {/if}
     {:else if timer.type === "event"}
         <div class="timerbox" style="width: 100%;margin: 20px 0;overflow: visible;">
