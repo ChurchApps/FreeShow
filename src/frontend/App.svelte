@@ -19,7 +19,7 @@
     import TooltipManager from "./components/main/TooltipManager.svelte"
     import QuickSearch from "./components/quicksearch/QuickSearch.svelte"
     import Center from "./components/system/Center.svelte"
-    import { activeProfile, activeTimers, closeAd, currentWindow, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
+    import { activeProfile, activeProject, activeTimers, closeAd, currentWindow, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
     import { focusArea, logerror, mainClick, toggleRemoteStream } from "./utils/common"
     import { keydown } from "./utils/shortcuts"
     import { startup } from "./utils/startup"
@@ -32,7 +32,7 @@
 
     // countdown timer tick
     $: if ($activeTimers.length) startTimer()
-    $: if (Object.keys($timers).length) checkTimers()
+    $: if (Object.keys($timers).length || $activeProject) checkTimers()
 
     // check for show event
     $: if (Object.keys($events).length) startEventTimer()

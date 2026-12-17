@@ -279,6 +279,7 @@
                         {#each splittedItemsList.items as show, i}
                             {@const index = show.index ?? 0}
                             {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
+                            {@const timeEndedAction = show.data?.settings?.timeEndedAction}
                             {@const providerLink = isProviderProject && isProjectItemLinked(currentProject, show, $providerItemLinks)}
                             {@const isFirst = i === 0}
                             {@const isLast = i === splittedItemsList.items.length - 1}
@@ -310,7 +311,15 @@
                                                     <span style="opacity: 0.7;">{show.data.time}</span>
                                                     <!-- && sectionTime < 3600 -->
                                                     {#if sectionTime > 0 && closestTime === sectionTime}
-                                                        <span style="color: var(--secondary);">{joinTimeBig(sectionTime)}</span>
+                                                        <span style="color: var(--secondary);position: relative;display: inline-flex;gap: 5px;">
+                                                            {joinTimeBig(sectionTime)}
+
+                                                            {#if timeEndedAction && $actions[timeEndedAction]}
+                                                                <span data-title={$actions[timeEndedAction].name}>
+                                                                    <Icon id={getActionIcon(timeEndedAction)} size={0.8} white />
+                                                                </span>
+                                                            {/if}
+                                                        </span>
                                                     {/if}
                                                 </span>
                                             {/if}
@@ -328,7 +337,7 @@
                                             {/if}
 
                                             {#if triggerAction && $actions[triggerAction]}
-                                                <span style="display: flex;position: absolute;inset-inline-end: 7px;" data-title={$actions[triggerAction].name}>
+                                                <span style="display: flex;position: absolute;inset-inline-end: 7px;z-index: 1;" data-title={$actions[triggerAction].name}>
                                                     <Icon id={getActionIcon(triggerAction)} size={0.8} white />
                                                 </span>
                                             {/if}

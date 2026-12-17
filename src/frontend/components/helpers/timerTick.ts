@@ -1,14 +1,14 @@
 import { get } from "svelte/store"
 import type { Event } from "../../../types/Calendar"
 import { STAGE } from "../../../types/Channels"
-import { activeTimers, dictionary, events, nextActionEventPaused, nextActionEventStart, timers } from "../../stores"
+import { activeProject, activeTimers, dictionary, events, nextActionEventPaused, nextActionEventStart, projects, timers } from "../../stores"
 import { isMainWindow, newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { send } from "../../utils/request"
 import { actionData } from "../actions/actionData"
-import { customActionActivation, runAction } from "../actions/actions"
+import { customActionActivation, runAction, runActionId } from "../actions/actions"
 import { sortByClosestMatch } from "../actions/apiHelper"
-import { getCurrentTimerValue, getTimerDynamicValue, playPauseGlobal } from "../drawer/timers/timers"
+import { getCurrentTimerValue, getTimerDynamicValue, getTimeUntilClock, playPauseGlobal } from "../drawer/timers/timers"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { initPcoLiveSync } from "../../utils/pcoLiveSync"
 import { clone, keysToID, sortByTime } from "./array"
@@ -236,10 +236,11 @@ export function checkTimers() {
 
     initPcoLiveSync(get(timers))
 
+    const now = new Date()
     Object.entries(get(timers)).forEach(([id, timer]) => {
         if (timer.type === "counter" || timer.type === "pco_live") return
 
-        const time = getCurrentTimerValue({ ...timer, overflow: true }, {}, new Date())
+        const time = getCurrentTimerValue({ ...timer, overflow: true }, {}, now)
 
         if (time < 0 && time >= -1) {
             checkNextAfterMedia(id, "timer")
@@ -247,8 +248,26 @@ export function checkTimers() {
         }
     })
 
+    checkSectionTimers(now)
+
     timerCheckTimeout = setTimeout(() => {
         timerCheckTimeout = null
         checkTimers()
     }, 1000)
+}
+
+function checkSectionTimers(now: Date) {
+    if (!isMainWindow()) return
+
+    const project = get(projects)[get(activeProject) || ""]
+    if (!project?.shows?.length) return
+
+    project.shows.forEach((item) => {
+        if (item.type !== "section" || !item.data?.time || !item.data?.settings?.timeEndedAction) return
+
+        const time = getTimeUntilClock(item.data.time, now)
+        if (time < 0 && time >= -1) {
+            runActionId(item.data.settings.timeEndedAction, "section")
+        }
+    })
 }
