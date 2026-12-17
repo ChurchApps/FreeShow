@@ -201,7 +201,7 @@
     }
 
     .connect-description {
-        margin: -8px 0 4px;
+        margin: 0 0 4px;
         font-size: 0.86em;
         line-height: 1.45;
         color: var(--secondary-text);
