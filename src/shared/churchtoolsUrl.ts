@@ -118,6 +118,12 @@ export function normalizeChurchToolsUrl(input: string): ChurchToolsUrlResult {
     if (url.username || url.password) return { ok: false, error: "credentials_in_url" }
     if (!url.hostname) return { ok: false, error: "invalid" }
 
+    // URL() percent-encodes spaces and accepts other characters that can never
+    // be a DNS hostname ("not a url" -> "not%20a%20url"). Reject them instead of
+    // building a plausible-looking but unreachable address. IPv6 literals are
+    // wrapped in brackets and contain colons, so they are checked separately.
+    if (!url.hostname.startsWith("[") && !/^[a-z0-9.-]+$/i.test(url.hostname)) return { ok: false, error: "invalid" }
+
     // A PAT is sent in the Authorization header. Never allow it over public
     // plain HTTP; warn-only validation would still disclose credentials in transit.
     if (url.protocol === "http:" && !isPrivateHost(url.hostname)) return { ok: false, error: "insecure_http" }

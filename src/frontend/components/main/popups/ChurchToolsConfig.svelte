@@ -13,7 +13,7 @@
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePage, activePopup, activeShow, contentProviderData, providerConnections, projectTemplates, saved } from "../../../stores"
     import { translateText } from "../../../utils/language"
-    import { translateChurchToolsMessage } from "../../../utils/churchtoolsMessages"
+    import { translateChurchToolsErrorDetail, translateChurchToolsMessage } from "../../../utils/churchtoolsMessages"
     import { isPrivateChurchToolsHost, normalizeChurchToolsToken, normalizeChurchToolsUrl } from "../../../../shared/churchtoolsUrl"
     import { CHURCHTOOLS_DEFAULT_MAX_ATTACHMENT_SIZE_MB, normalizeChurchToolsMaxAttachmentSizeMB } from "../../../../shared/churchtoolsAttachments"
     import { contentProviderSync } from "../../../utils/startup"
@@ -249,6 +249,7 @@
      * Supports both OAuth and PAT authentication
      */
     async function testConnection(): Promise<void> {
+        if (testing) return
         if (!baseUrl) {
             testResult = {
                 success: false,
@@ -293,7 +294,7 @@
         } catch (error) {
             testResult = {
                 success: false,
-                message: translateChurchToolsMessage(`${translateText("churchtools.error")}: ${error}`)
+                message: translateChurchToolsErrorDetail(error) || translateText("churchtools.error")
             }
         } finally {
             testing = false
@@ -312,6 +313,7 @@
      * Verifies the supplied credentials and persists the PAT only after success.
      */
     async function connectChurchTools(): Promise<void> {
+        if (connecting) return
         if (!baseUrl) {
             testResult = { success: false, message: translateText("churchtools.enter_base_url") }
             return
@@ -370,7 +372,7 @@
                 })
             }
         } catch (error) {
-            testResult = { success: false, message: translateText("churchtools.error") + ": " + (error instanceof Error ? error.message : String(error)) }
+            testResult = { success: false, message: translateChurchToolsErrorDetail(error) || translateText("churchtools.error") }
         } finally {
             connecting = false
         }
@@ -409,6 +411,7 @@
      * and reports any missing permissions required for importing.
      */
     async function checkPermissions(): Promise<void> {
+        if (permissionChecking) return
         const baseUrlToUse = baseUrl || currentConfig.baseUrl
         if (!baseUrlToUse) {
             permissionResult = { success: false, missing: [], message: translateText("churchtools.enter_base_url") }
@@ -424,7 +427,7 @@
             const result = await requestMain(Main.CHURCHTOOLS_CHECK_PERMISSIONS, payload)
             permissionResult = result ? { ...result, message: translateChurchToolsMessage(result.message || "", result.errorCode) } : { success: false, missing: [], message: translateText("churchtools.no_response") }
         } catch (error) {
-            permissionResult = { success: false, missing: [], message: `${translateText("churchtools.error")}: ${error}` }
+            permissionResult = { success: false, missing: [], message: translateChurchToolsErrorDetail(error) || translateText("churchtools.error") }
         } finally {
             permissionChecking = false
         }

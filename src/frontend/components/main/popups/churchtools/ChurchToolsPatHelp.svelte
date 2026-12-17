@@ -47,6 +47,14 @@
         background: var(--primary-lightest);
     }
 
+    .pat-help p {
+        /* Global paragraph styles force one-line ellipsis; help text must wrap. */
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+    }
+
     .pat-help-title {
         margin: 0;
         font-weight: bold;

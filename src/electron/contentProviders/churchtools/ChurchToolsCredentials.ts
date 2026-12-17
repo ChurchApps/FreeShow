@@ -183,13 +183,14 @@ export function getChurchToolsCredentialStatus(): ChurchToolsCredentialStatus {
  * the settings), the already stored encrypted value is preserved.
  */
 export function sanitizeChurchToolsSettingsForStorage(settings: StoredSettings, existing: StoredChurchToolsConfig = getStoredChurchToolsConfig()): SanitizedSettings {
-    const next = structuredClone(settings)
-    const contentProviderData = next.contentProviderData
-    if (!isRecord(contentProviderData)) return next
+    // Avoid cloning the whole SETTINGS payload on every save for users who do
+    // not use ChurchTools at all.
+    const contentProviderData = settings.contentProviderData
+    if (!isRecord(contentProviderData) || !isRecord(contentProviderData.churchtools)) return settings
 
-    const rawChurchTools = contentProviderData.churchtools
-    if (!isRecord(rawChurchTools)) return next
-    const churchtools = parseStoredChurchToolsConfig(rawChurchTools)
+    const next = structuredClone(settings)
+    const nextContentProviderData = next.contentProviderData!
+    const churchtools = parseStoredChurchToolsConfig(nextContentProviderData.churchtools)
 
     const plaintext = typeof churchtools.pat === "string" ? churchtools.pat.trim() : ""
     const encrypted = typeof churchtools.patEncrypted === "string" ? churchtools.patEncrypted : ""
@@ -215,7 +216,7 @@ export function sanitizeChurchToolsSettingsForStorage(settings: StoredSettings, 
         else if (existing.pat) churchtools.pat = existing.pat
     }
 
-    contentProviderData.churchtools = churchtools
+    nextContentProviderData.churchtools = churchtools
     return next
 }
 

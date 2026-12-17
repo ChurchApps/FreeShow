@@ -460,7 +460,9 @@ export const mainResponses: MainResponses = {
             const stored = getChurchToolsCredentials()
             const providerConfig = getChurchToolsIpcConfig(data, stored)
             const result = await provider.testConnectionDetailed(providerConfig)
-            return { success: result.success, message: result.message }
+            // Keep the stable error code so the renderer can translate the
+            // message instead of falling back to a generic connection error.
+            return { success: result.success, message: result.message, errorCode: result.errorCode }
         } catch (error: unknown) {
             return { success: false, message: getChurchToolsIpcErrorMessage(error), errorCode: getChurchToolsErrorCode(error) }
         }

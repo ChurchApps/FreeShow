@@ -323,6 +323,7 @@
     }
 
     async function quickImport(event: ChurchToolsEvent): Promise<void> {
+        if (loadingEvent) return
         loadingEvent = true
         actionError = null
         try {
@@ -357,6 +358,7 @@
     }
 
     async function selectEvent(event: ChurchToolsEvent): Promise<void> {
+        if (loadingEvent) return
         loadingEvent = true
         // A previous event's error must not stay visible for the new one.
         actionError = null

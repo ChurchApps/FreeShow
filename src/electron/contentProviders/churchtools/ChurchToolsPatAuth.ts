@@ -21,6 +21,7 @@ export interface ChurchToolsConnectionResult {
 }
 
 import { buildChurchToolsApiUrl, normalizeChurchToolsToken, normalizeChurchToolsUrl } from "../../../shared/churchtoolsUrl"
+import { redact } from "../../../shared/redact"
 
 /** Backwards-compatible wrapper; all URL policy lives in the shared helper. */
 export function normalizeChurchToolsBaseUrl(input: string | undefined): string {
@@ -232,7 +233,8 @@ export class ChurchToolsPatAuth {
         }
 
         if (!response.ok) {
-            throw new Error(`ChurchTools API error: ${response.status} ${bodyText}`)
+            // Server bodies can echo request details; never surface credentials.
+            throw new Error(`ChurchTools API error: ${response.status} ${redact(bodyText)}`)
         }
 
         const contentType = response.headers.get("content-type")

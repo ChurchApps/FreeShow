@@ -8,6 +8,7 @@ import type { ChurchToolsProvider } from "./ChurchToolsProvider"
 import { decodeTextBuffer } from "../../utils/textEncoding"
 import { buildChurchToolsApiUrl, isPrivateChurchToolsHost } from "../../../shared/churchtoolsUrl"
 import { CHURCHTOOLS_ALLOWED_ATTACHMENT_EXTENSIONS, getChurchToolsMaxAttachmentBytes } from "../../../shared/churchtoolsAttachments"
+import { redact } from "../../../shared/redact"
 import { ChurchToolsLyrics } from "./lyrics"
 
 /**
@@ -202,7 +203,8 @@ export class ChurchToolsImport {
         }
 
         if (!response.ok) {
-            throw new Error(`ChurchTools API error: ${response.status} ${bodyText.slice(0, 500)}`)
+            // Server bodies can echo request details; never surface credentials.
+            throw new Error(`ChurchTools API error: ${response.status} ${redact(bodyText.slice(0, 500))}`)
         }
 
         let result: unknown
@@ -275,7 +277,7 @@ export class ChurchToolsImport {
         try {
             await this.ensureDownloadSession(signal)
         } catch (error) {
-            console.warn("ChurchTools: Could not initialize a file-download session; retrying with the PAT header:", error)
+            console.warn("ChurchTools: Could not initialize a file-download session; retrying with the PAT header:", redact(error instanceof Error ? error.message : String(error)))
         }
     }
 

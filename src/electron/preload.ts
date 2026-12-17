@@ -13,16 +13,33 @@ import { installStreamLinks } from "./streamLink"
 // wait to log messages until after intial load is done
 let appLoaded = false
 const LOG_MESSAGES: boolean = process.env.NODE_ENV !== "production"
-const filteredChannelsData: string[] = ["PLAYING_VIDEO_STATE", "VISUALIZER_DATA", "STREAM", "BUFFER", "GET_THUMBNAIL", "ACTIVE_TIMERS", "RECEIVE_STREAM", "CHECK_RAM_USAGE", "TIMECODE_VALUE", "TIMECODE_AUDIO_DATA", "SPOTIFY_GET_STATE", "AI_AUDIO_DATA", "AI_TRANSCRIPT", "STREAM_TICK", "STREAM_LAYER"]
+// Messages listed here are not printed to the console in development. Keep
+// credential-bearing ChurchTools channels out of the log.
+const filteredChannelsData: string[] = ["PLAYING_VIDEO_STATE", "VISUALIZER_DATA", "STREAM", "BUFFER", "GET_THUMBNAIL", "ACTIVE_TIMERS", "RECEIVE_STREAM", "CHECK_RAM_USAGE", "TIMECODE_VALUE", "TIMECODE_AUDIO_DATA", "SPOTIFY_GET_STATE", "AI_AUDIO_DATA", "AI_TRANSCRIPT", "STREAM_TICK", "STREAM_LAYER", "PROVIDER_STARTUP_LOAD", "PROVIDER_LOAD_SERVICES", "CHURCHTOOLS_SAVE_CREDENTIALS", "CHURCHTOOLS_TEST_CONNECTION", "CHURCHTOOLS_CHECK_PERMISSIONS"]
 const filteredChannels: ValidChannels[] = ["AUDIO"]
 
 const storedReceivers: {
     [key: string]: (e: IpcRendererEvent, args: any) => void
 } = {}
 
+// Development IPC logging must never print credentials (ChurchTools PAT, OAuth
+// tokens, cookies, ...). Only the log copy is redacted; the real message is
+// forwarded unchanged.
+const sensitiveLogKeys = /^(pat|patEncrypted|token|access_token|refresh_token|password|client_secret|authorization|cookie|set-cookie)$/i
+function redactLoggedData(value: any, depth = 0): any {
+    if (depth > 6 || value === null || typeof value !== "object") return value
+    if (Array.isArray(value)) return value.map((entry) => redactLoggedData(entry, depth + 1))
+
+    const copy: Record<string, any> = {}
+    for (const [key, entry] of Object.entries(value)) {
+        copy[key] = sensitiveLogKeys.test(key) ? "[redacted]" : redactLoggedData(entry, depth + 1)
+    }
+    return copy
+}
+
 contextBridge.exposeInMainWorld("api", {
     send: (channel: ValidChannels, data: any, id?: string) => {
-        if (LOG_MESSAGES && appLoaded && !filteredChannels.includes(channel) && !filteredChannelsData.includes(data?.channel)) console.info("TO ELECTRON [" + channel + "]: ", data)
+        if (LOG_MESSAGES && appLoaded && !filteredChannels.includes(channel) && !filteredChannelsData.includes(data?.channel)) console.info("TO ELECTRON [" + channel + "]: ", redactLoggedData(data))
         // if (useTimeout.includes(channel) && data.channel === lastChannel && data.id) return
 
         ipcRenderer.send(channel, data, id)
@@ -33,7 +50,7 @@ contextBridge.exposeInMainWorld("api", {
     receive: (channel: ValidChannels, func: any, id?: string) => {
         const receiver = (_e: IpcRendererEvent, args: any, listenedId?: string) => {
             if (!appLoaded && channel === "MAIN" && args?.channel === "SHOWS") setTimeout(() => (appLoaded = true), 5000)
-            if (LOG_MESSAGES && appLoaded && !filteredChannels.includes(channel) && !filteredChannelsData.includes(args?.channel)) console.info("TO CLIENT [" + channel + "]: ", args)
+            if (LOG_MESSAGES && appLoaded && !filteredChannels.includes(channel) && !filteredChannelsData.includes(args?.channel)) console.info("TO CLIENT [" + channel + "]: ", redactLoggedData(args))
 
             func(args, listenedId)
         }

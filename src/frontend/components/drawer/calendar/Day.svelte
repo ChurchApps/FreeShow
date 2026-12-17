@@ -52,7 +52,15 @@
         pendingEvent = null
     }
 
-    function handleEventClick(calendarEvent: { id?: string }): void {
+    function handleEventClick(calendarEvent: Parameters<typeof getChurchToolsEventId>[0] & { id?: string }): void {
+        // Regular events keep their immediate single-click behavior. Only
+        // ChurchTools entries need the delay to distinguish click from dblclick.
+        if (!getChurchToolsEventId(calendarEvent)) {
+            eventEdit.set(calendarEvent.id || null)
+            activePopup.set("edit_event")
+            return
+        }
+
         // Second click on the same entry: a dblclick handler will decide what happens.
         if (eventClickTimer && pendingEvent === calendarEvent) {
             clearEventClickTimer()
@@ -72,13 +80,8 @@
     function openChurchToolsEvent(calendarEvent: Parameters<typeof getChurchToolsEventId>[0] & { id?: string }): void {
         clearEventClickTimer()
         const churchToolsEventId = getChurchToolsEventId(calendarEvent)
-        if (churchToolsEventId) {
-            openChurchToolsEventPreview(churchToolsEventId)
-            return
-        }
-        // Double-clicked a regular event: keep the usual editor behavior.
-        eventEdit.set(calendarEvent.id || null)
-        activePopup.set("edit_event")
+        // Regular events already opened the editor on the first click.
+        if (churchToolsEventId) openChurchToolsEventPreview(churchToolsEventId)
     }
 
     onDestroy(clearEventClickTimer)

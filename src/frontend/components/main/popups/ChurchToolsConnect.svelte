@@ -2,9 +2,10 @@
     import { onMount } from "svelte"
     import { activePopup, contentProviderData, providerConnections, saved } from "../../../stores"
     import { translateText } from "../../../utils/language"
-    import { translateChurchToolsMessage } from "../../../utils/churchtoolsMessages"
+    import { translateChurchToolsErrorDetail, translateChurchToolsMessage } from "../../../utils/churchtoolsMessages"
     import { isPrivateChurchToolsHost, normalizeChurchToolsToken, normalizeChurchToolsUrl } from "../../../../shared/churchtoolsUrl"
-    import { requestMain, sendMain } from "../../../IPC/main"
+    import { requestMain } from "../../../IPC/main"
+    import { queueChurchToolsSync } from "../../../utils/churchtoolsSync"
     import { Main } from "../../../../types/IPC/Main"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -56,11 +57,19 @@
             c.churchtools = true
             return c
         })
-        sendMain(Main.PROVIDER_STARTUP_LOAD, {
-            providerId: "churchtools",
-            scope: "events",
-            data: { config: { baseUrl: url } }
-        })
+        // Queued with calendar syncs so both never initialize the provider at once.
+        void queueChurchToolsSync(() =>
+            requestMain(
+                Main.PROVIDER_STARTUP_LOAD,
+                {
+                    providerId: "churchtools",
+                    scope: "events",
+                    data: { config: { baseUrl: url } }
+                },
+                undefined,
+                120000
+            )
+        ).catch((error) => console.warn("ChurchTools provider connect failed:", error))
         activePopup.set(null)
         return true
     }
@@ -79,6 +88,8 @@
     }
 
     async function testConnection(): Promise<void> {
+        // A double click can fire again before Svelte disables the button.
+        if (testing) return
         testing = true
         testResult = null
 
@@ -118,10 +129,10 @@
                 // the main process (encrypted) only after it succeeded.
                 await persistCredentials(normalizedUrl.url, normalizedPat, false)
             }
-        } catch (e) {
+        } catch (error) {
             testResult = {
                 success: false,
-                message: translateChurchToolsMessage(`${translateText("churchtools.error")}: ${e}`)
+                message: translateChurchToolsErrorDetail(error) || translateText("churchtools.error")
             }
         } finally {
             testing = false
@@ -205,6 +216,11 @@
         font-size: 0.86em;
         line-height: 1.45;
         color: var(--secondary-text);
+        /* Global paragraph styles force one-line ellipsis; explanations must wrap. */
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
     }
 
     .connect-actions {
@@ -227,6 +243,9 @@
         color: var(--secondary-text);
         font-size: 0.82em;
         line-height: 1.35;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
         overflow-wrap: anywhere;
     }
     .churchtools-url-warning {
