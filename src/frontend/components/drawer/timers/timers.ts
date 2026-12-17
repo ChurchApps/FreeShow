@@ -120,7 +120,7 @@ export function getCurrentTimerValue(timer: Timer, ref: any, today: Date, update
             currentTime = timer.type === "pco_live" ? 0 : timer.startDynamic !== undefined ? (getTimerDynamicValue(timer.startDynamic) ?? 0) : timer.start || 0
         }
     } else if (timer.type === "clock") {
-        currentTime = getTimeUntilClock(timer.time!, today)
+        currentTime = getTimeUntilClock(timer.time!, today, null, getEffectiveDayOffset(timer, today))
     } else if (timer.type === "event") {
         let currentEvent = get(events)[timer.event || ""] || {}
         // if repeating event & has passed more than an hour ago
@@ -173,8 +173,20 @@ function getClosestUpcommingEvent(eventGroup: string) {
     return get(events)[closestId]
 }
 
-export function getTimeUntilClock(time: string, today: Date = new Date(), _updater: any = null) {
+export function getEffectiveDayOffset(timer: Timer, today: Date = new Date()): number {
+    const offset = Number(timer.dayOffset || 0)
+    if (offset <= 0 || !timer.dayOffsetDate) return Math.max(0, offset)
+
+    const [y, m, d] = timer.dayOffsetDate.split("-").map(Number)
+    if (!y || !m || !d) return offset
+
+    const daysPassed = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(y, m - 1, d).getTime()) / 86400000)
+    return Math.max(0, offset - Math.max(0, daysPassed))
+}
+
+export function getTimeUntilClock(time: string, today: Date = new Date(), _updater: any = null, dayOffset: number = 0) {
     const todayTime = new Date([today.getMonth() + 1, today.getDate(), today.getFullYear(), time].join(" "))
+    if (dayOffset > 0) todayTime.setDate(todayTime.getDate() + dayOffset)
     return (todayTime.getTime() - today.getTime()) / 1000
 }
 

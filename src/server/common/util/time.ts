@@ -111,6 +111,17 @@ export function dateToString(date: string | number | Date, short: boolean = fals
 
 // TIMER
 
+function getEffectiveDayOffset(timer: Timer, today: Date): number {
+    const offset = Number(timer.dayOffset || 0)
+    if (offset <= 0 || !timer.dayOffsetDate) return Math.max(0, offset)
+
+    const [y, m, d] = timer.dayOffsetDate.split("-").map(Number)
+    if (!y || !m || !d) return offset
+
+    const daysPassed = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(y, m - 1, d).getTime()) / 86400000)
+    return Math.max(0, offset - Math.max(0, daysPassed))
+}
+
 export function getCurrentTimerValue(timer: Timer, ref: any, today: Date, updater = get(activeTimers)) {
     let currentTime: number = 0
 
@@ -119,6 +130,8 @@ export function getCurrentTimerValue(timer: Timer, ref: any, today: Date, update
         if (typeof currentTime !== "number") currentTime = timer.type === "pco_live" ? 0 : timer.start!
     } else if (timer.type === "clock") {
         let todayTime = new Date([today.getMonth() + 1, today.getDate(), today.getFullYear(), timer.time].join(" "))
+        const dayOffset = getEffectiveDayOffset(timer, today)
+        if (dayOffset > 0) todayTime.setDate(todayTime.getDate() + dayOffset)
         currentTime = (todayTime.getTime() - today.getTime()) / 1000
     } else if (timer.type === "event") {
         let eventTime = new Date(get(events)[timer.event!]?.from)?.getTime() || 0

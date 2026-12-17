@@ -1270,6 +1270,7 @@
         "flash": "Flash",
         "preview": "Preview",
         "clock": "Clock",
+        "day_offset": "Day offset",
         "event": "Event",
         "no_events": "There are no upcomming events",
         "edit": "Edit",

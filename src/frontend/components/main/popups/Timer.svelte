@@ -5,7 +5,7 @@
     import { contentProviderData, events, providerConnections, timers, drawerTabsData } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getDateString } from "../../drawer/calendar/calendar"
-    import { getTimer, getTimerDynamicValue } from "../../drawer/timers/timers"
+    import { getEffectiveDayOffset, getTimeUntilClock, getTimer, getTimerDynamicValue } from "../../drawer/timers/timers"
     import T from "../../helpers/T.svelte"
     import { deselect, getSelected } from "../../helpers/select"
     import { secondsToTime } from "../../helpers/time"
@@ -54,14 +54,18 @@
 
     // clock
     let timeCountdown = 0
-    let todayTime = new Date([today.getMonth() + 1, today.getDate(), today.getFullYear(), timer.time].join(" "))
     $: if (!timer.time) timer.time = "12:00"
-    $: if (timer.time) {
-        todayTime = new Date([today.getMonth() + 1, today.getDate(), today.getFullYear(), timer.time].join(" "))
-        timeCountdown = todayTime.getTime() > today.getTime() ? (todayTime.getTime() - today.getTime()) / 1000 : 0
-    }
+    $: effectiveDayOffset = getEffectiveDayOffset(timer, today)
+    $: if (timer.time) timeCountdown = Math.max(0, getTimeUntilClock(timer.time, today, null, effectiveDayOffset))
 
     $: timeCountdownTime = secondsToTime(timeCountdown)
+
+    function updateDayOffset(e: any) {
+        const value = Math.max(0, Number(e.detail) || 0)
+        timer.dayOffset = value
+        const d = new Date()
+        timer.dayOffsetDate = value > 0 ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : ""
+    }
 
     // event
     let eventList: any[] = []
@@ -159,8 +163,13 @@
         if (timer.id) newTimer.id = timer.id
         if (timer.tags) newTimer.tags = timer.tags
         if (timer.type === "event") newTimer.event = timer.event
-        else if (timer.type === "clock") newTimer.time = timer.time || "12:00"
-        else if (timer.type === "pco_live") {
+        else if (timer.type === "clock") {
+            newTimer.time = timer.time || "12:00"
+            if (timer.dayOffset) {
+                newTimer.dayOffset = Number(timer.dayOffset)
+                if (timer.dayOffsetDate) newTimer.dayOffsetDate = timer.dayOffsetDate
+            }
+        } else if (timer.type === "pco_live") {
             newTimer.pco = { serviceTypeId: timer.pco?.serviceTypeId || "", planId: timer.pco?.planId || "", countdownType: timer.pco?.countdownType || "end_on_time" }
         } else {
             newTimer.start = timer.start === undefined ? 300 : Number(timer.start)
@@ -298,11 +307,13 @@
             </div>
         </div>
     {:else if timer.type === "clock"}
-        <div class="timerbox" style="width: 100%;margin: 20px 0;">
+        <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
+
+        <div class="timerbox" style="width: 100%;margin: 20px 0 {showMore ? '10px' : '20px'} 0;">
             <p class="part">
                 <T id="timer.clock" />
 
-                {#if Number(timeCountdownTime.m) > 0 || Number(timeCountdownTime.s) > 0}
+                {#if timeCountdown > 0}
                     <span style="font-weight: normal;opacity: 0.6;font-size: 0.9em;">
                         {#if Number(timeCountdownTime.d)}{timeCountdownTime.d},
                         {/if}{#if Number(timeCountdownTime.h)}{timeCountdownTime.h}:{/if}{timeCountdownTime.m}:{timeCountdownTime.s}
@@ -315,6 +326,10 @@
                 <input type="time" step="2" value={timer.time} on:change={updateTime} />
             </div>
         </div>
+
+        {#if showMore}
+            <MaterialNumberInput label="timer.day_offset" value={effectiveDayOffset} min={0} max={365} defaultValue={0} style="margin-bottom: 15px;" on:change={updateDayOffset} />
+        {/if}
     {:else if timer.type === "event"}
         <div class="timerbox" style="width: 100%;margin: 20px 0;overflow: visible;">
             <p style="border: none;min-height: unset;border-radius: 8px;" class="part">

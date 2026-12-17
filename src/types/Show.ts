@@ -220,6 +220,8 @@ export interface Timer {
     endDynamic?: string
     event?: string
     time?: string
+    dayOffset?: number
+    dayOffsetDate?: string
 
     // PCO Live
     pco?: {
