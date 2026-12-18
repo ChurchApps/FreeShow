@@ -651,7 +651,9 @@ export function splitItemInTwo(slideRef: LayoutRef, itemIndex: number | number[]
         })
 
         newSlide.items[idx].lines = secondLines
+        delete newSlide.items[idx].autoFontSize
         slides[slideRef.id].items[idx].lines = firstLines
+        delete slides[slideRef.id].items[idx].autoFontSize
     }
 
     delete newSlide.id
@@ -827,6 +829,7 @@ export function mergeSlides(indexes: { index: number }[]) {
         return newLines.map((lines, i) => {
             const item: Item = previousTextboxes[i] || { type: "text", style: "" }
             item.lines = lines
+            delete item.autoFontSize
             return item
         })
     }
@@ -923,6 +926,7 @@ export function mergeTextboxes(customSlideIndex = -1) {
     // create new textbox
     const newTextbox: Item = clone(selectedItems[0])
     newTextbox.lines = newLines
+    delete newTextbox.autoFontSize
 
     // set new item & remove old ones
     slide.items[selected.shift()!] = newTextbox
