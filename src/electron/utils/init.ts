@@ -41,10 +41,8 @@ export function mainWindowInitialize() {
 }
 
 export function openDevTools(window: BrowserWindow) {
-    console.info('Opening DevTools... ("[ERROR:CONSOLE] Request Autofill" can be ignored)')
+    console.info("Opening DevTools...")
     window.webContents.openDevTools()
-    // ERROR:CONSOLE(1)] "Request Autofill.enable failed. - can be ignored:
-    // https://github.com/electron/electron/issues/41614
 }
 
 export function isWithinDisplayBounds(pos: { x: number; y: number }) {
