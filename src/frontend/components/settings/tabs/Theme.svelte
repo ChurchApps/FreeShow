@@ -79,7 +79,7 @@
 
 <div class="colors">
     {#each colors as color}
-        <MaterialColorInput label={"theme." + color} value={$themes[$theme]?.colors?.[color] || ""} on:change={(e) => updateTheme(e.detail, color)} />
+        <MaterialColorInput label={"theme." + color} value={$themes[$theme]?.colors?.[color] || ""} on:input={(e) => updateTheme(e.detail, color)} />
     {/each}
 </div>
 
