@@ -13,16 +13,26 @@ import { loadShows } from "../helpers/setShow"
 
 export type TimelineType = "slide" | "show" | "project"
 export class TimelineActions {
+    private static instances = new Map<TimelineType, TimelineActions>()
+    private static copiedActions: TimelineAction[] = []
+
+    static getInstance(type: TimelineType) {
+        return TimelineActions.instances.get(type) || null
+    }
+
     private type: TimelineType
     private ref: { id: string; layoutId?: string; slideId?: string } | null = null
     private actions: TimelineAction[] = []
     private unsubscriber: Unsubscriber | null = null
     private callback: (s: TimelineAction[], data?: { shouldLoop: boolean }) => void
+    private selectedActionIds: string[] = []
+    private selectionCallback: ((ids: string[]) => void) | null = null
     shouldLoop = false
 
     constructor(type: TimelineType, actionUpdateCallback: (s: TimelineAction[], data?: { shouldLoop: boolean }) => void) {
         this.type = type
         this.callback = actionUpdateCallback
+        TimelineActions.instances.set(type, this)
 
         if (type === "show") {
             this.unsubscriber = activeShow.subscribe((a) => {
@@ -105,6 +115,21 @@ export class TimelineActions {
         if (this.unsubscriber) this.unsubscriber()
         this.saveState()
         this.closed = true
+        if (TimelineActions.instances.get(this.type) === this) TimelineActions.instances.delete(this.type)
+    }
+
+    onSelection(callback: (ids: string[]) => void) {
+        this.selectionCallback = callback
+        callback(this.selectedActionIds)
+    }
+
+    setSelectedActionIds(ids: string[]) {
+        this.selectedActionIds = [...ids]
+    }
+
+    private updateSelection(ids: string[]) {
+        this.selectedActionIds = ids
+        this.selectionCallback?.(ids)
     }
 
     private hasChanged = false
@@ -228,6 +253,54 @@ export class TimelineActions {
 
         this.actions[actionIndex] = { ...this.actions[actionIndex], ...newData }
         this.setChanged()
+    }
+
+    setVideoOutput(actionId: string, outputId: string) {
+        const action = this.getAction(actionId)
+        if (!action || action.type !== "video") return
+        const data = { ...action.data }
+        if (outputId) data.outputId = outputId
+        else delete data.outputId
+        this.updateAction(actionId, { data })
+    }
+
+    copySelectedActions() {
+        TimelineActions.copiedActions = this.selectedActionIds.map((id) => this.getAction(id)).filter(Boolean).map((a) => clone(a!))
+        return TimelineActions.copiedActions.length
+    }
+
+    pasteActions(anchorTime = 0) {
+        const supportedTypes = Object.keys(timelineSections[this.type] || {})
+        const copiedActions = TimelineActions.copiedActions.filter((action) => supportedTypes.includes(action.type))
+        if (!copiedActions.length) return []
+
+        const startTime = Math.min(...copiedActions.map((a) => a.time))
+        const newActions = copiedActions.map((action) => ({
+            ...clone(action),
+            id: uid(6),
+            time: Math.max(0, anchorTime + action.time - startTime)
+        }))
+
+        this.actions.push(...newActions)
+        this.setChanged()
+        const ids = newActions.map((a) => a.id)
+        this.updateSelection(ids)
+        return ids
+    }
+
+    selectSameActions(actionId?: string) {
+        const reference = this.getAction(actionId || this.selectedActionIds[0])
+        if (!reference) return []
+
+        const ids = this.actions
+            .filter((action) => {
+                if (action.type !== reference.type) return false
+                const hasMatchingId = ["id", "path"].some((key) => reference.data?.[key] && action.data?.[key] === reference.data[key])
+                return hasMatchingId || (!!reference.name && action.name === reference.name)
+            })
+            .map((action) => action.id)
+        this.updateSelection(ids)
+        return ids
     }
 
     duplicateActions(actionIds: string[]) {

@@ -405,6 +405,13 @@ const loadActions = {
         setContextData("outputList", contextOutputList?.length > 0)
 
         return contextOutputList
+    },
+    timeline_outputs: () => {
+        const outputList = sortByName(keysToID(get(outputs)).filter((a) => !a.stageOutput))
+        return [
+            { id: "", label: "context.all_active_outputs" },
+            ...outputList.map((output) => ({ id: output.id, label: output.name, translate: false }))
+        ]
     }
 }
 

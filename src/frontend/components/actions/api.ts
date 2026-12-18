@@ -339,10 +339,10 @@ export const API_ACTIONS = {
     name_stop_timer: (data: API_strval) => stopTimerByName(data.value),
 
     // TIMELINE (SHOW)
-    start_timeline: () => startTimeline("show"),
-    stop_timeline: () => stopTimeline("show"),
-    pause_timeline: () => pauseTimeline("show"),
-    set_timeline_time: (data: API_seek) => setTimelineTime("show", data.seconds * 1000),
+    start_timeline: (data: API_id_optional = {}) => startTimeline("show", data.id),
+    stop_timeline: (data: API_id_optional = {}) => stopTimeline("show", data.id),
+    pause_timeline: (data: API_id_optional = {}) => pauseTimeline("show", data.id),
+    set_timeline_time: (data: API_seek) => setTimelineTime("show", data.seconds * 1000, data.id),
 
     // FUNCTIONS
     change_variable: (data: API_variable) => changeVariable(data), // BC

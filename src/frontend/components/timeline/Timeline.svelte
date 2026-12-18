@@ -4,7 +4,7 @@
     import { uid } from "uid"
     import type { TimelineAction } from "../../../types/Show"
     import { createWaveform } from "../../audio/audioWaveform"
-    import { activeEdit, activePopup, activeShow, activeTriggerFunction, dictionary, resized, selected, showsCache, special, timecode, timeline as timelineStore } from "../../stores"
+    import { activeEdit, activePopup, activeShow, activeTriggerFunction, dictionary, outputs, resized, selected, showsCache, special, timecode, timeline as timelineStore } from "../../stores"
     import { DEFAULT_WIDTH } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { actionData } from "../actions/actionData"
@@ -14,7 +14,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { ShowTimeline } from "./ShowTimeline"
     import TimelineEasing from "./TimelineEasing.svelte"
-    import { formatTime, getActionsAtPosition, getProjectShowDurations, getTickInterval, getTimelineSections, parseTime, TIMELINE_SECTION_GAP, TIMELINE_SECTION_HEIGHT, TIMELINE_SECTION_TOP, timelineSections, timelineZoom } from "./timeline"
+    import { formatTime, getActionsAtPosition, getProjectShowDurations, getTickInterval, getTimelineActionTrackId, getTimelineSections, parseTime, TIMELINE_SECTION_GAP, TIMELINE_SECTION_HEIGHT, TIMELINE_SECTION_TOP, timelineSections, timelineZoom } from "./timeline"
     import { TimelineActions, type TimelineType } from "./TimelineActions"
     import { getActiveTimelinePlayback, TimelinePlayback } from "./TimelinePlayback"
 
@@ -34,11 +34,16 @@
     $: totalTrackHeight = TIMELINE_SECTION_TOP + maxTrackIndex * (SECTION_HEIGHT + SECTION_GAP) - SECTION_GAP + TIMELINE_SECTION_TOP
 
     function getTrackData(index: number, _updater: any) {
-        return sections[tabIds[index]] || { name: "Unknown", icon: "unknown" }
+        const trackId = tabIds[index]
+        if (trackId?.startsWith("video:")) {
+            const outputId = trackId.slice("video:".length)
+            return { name: `${translateText("items.video")} — ${$outputs[outputId]?.name || outputId}`, icon: "video", hasData: true, translate: false }
+        }
+        return sections[trackId] || { name: "Unknown", icon: "unknown", hasData: false, translate: true }
     }
     function getActionTrack(action: TimelineAction): number {
         if (type === "slide") return groupedActions.findIndex((group) => group[0].data?.type === action.data?.type && group[0].data?.key === action.data?.key)
-        return tabIds.indexOf(action.type)
+        return tabIds.indexOf(getTimelineActionTrackId(action))
     }
     function getActionBaseY(action: TimelineAction): number {
         return TIMELINE_SECTION_TOP + getActionTrack(action) * (SECTION_HEIGHT + SECTION_GAP)
@@ -153,6 +158,9 @@
     let selectionStart = { x: 0, y: 0 }
 
     let usedHeaderWidth = 120
+
+    timeline.onSelection((ids) => (selectedActionIds = ids))
+    $: timeline.setSelectedActionIds(selectedActionIds)
 
     $: timeString = formatTime(currentTime, type, $timelineStore)
     $: tickInterval = getTickInterval(zoomLevel)
@@ -598,6 +606,26 @@
         const target = e.target as HTMLElement
         if (["INPUT", "TEXTAREA"].includes(target.tagName) || target.isContentEditable) return
 
+        const isTimelineTarget = !!target.closest?.(".timeline")
+        if (isTimelineTarget && (e.ctrlKey || e.metaKey) && !e.altKey) {
+            const key = e.key.toLowerCase()
+            if (key === "a") {
+                e.preventDefault()
+                selectAll()
+                return
+            }
+            if (key === "c" && selectedActionIds.length) {
+                e.preventDefault()
+                timeline.copySelectedActions()
+                return
+            }
+            if (key === "v") {
+                e.preventDefault()
+                timeline.pasteActions(currentTime)
+                return
+            }
+        }
+
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault()
             return
@@ -732,13 +760,13 @@
                         {@const duration = action.duration || (type === "project" && action.type === "show" ? projectShowDurations[action.data.id || ""] : 0) || 0}
 
                         {#if duration}
-                            <div class="action-clip context #timeline_node" class:selected={selectedActionIds.includes(action.id)} style="left: {(action.time / 1000) * zoomLevel}px; width: {duration * zoomLevel}px; top: 50%;transform: translateY(-50%);height: 100%;opacity: 0.3;" data-title={action.name}>
+                            <div class="action-clip context #timeline_node" class:selected={selectedActionIds.includes(action.id)} data-action-id={action.id} data-action-type={action.type} data-output-id={action.data?.outputId || ""} data-timeline-type={type} style="left: {(action.time / 1000) * zoomLevel}px; width: {duration * zoomLevel}px; top: 50%;transform: translateY(-50%);height: 100%;opacity: 0.3;" data-title={action.name}>
                                 <div class="action-clip-content">
                                     <div class="clip-label">{action.name}</div>
                                 </div>
                             </div>
                         {:else}
-                            <div class="action-marker {action.type} context #timeline_node" class:selected={selectedActionIds.includes(action.id)} style="left: {(action.time / 1000) * zoomLevel}px; top: 50%;transform: translate(-50%, -50%);" data-title={translateText(action.name)}>
+                            <div class="action-marker {action.type} context #timeline_node" class:selected={selectedActionIds.includes(action.id)} data-action-id={action.id} data-action-type={action.type} data-output-id={action.data?.outputId || ""} data-timeline-type={type} style="left: {(action.time / 1000) * zoomLevel}px; top: 50%;transform: translate(-50%, -50%);" data-title={translateText(action.name)}>
                                 <div class="action-head">
                                     {#if action.type === "action"}
                                         <Icon id={action.data.triggers?.length === 1 ? actionData[action.data.triggers[0]]?.icon : "actions"} size={0.9} white />
@@ -819,7 +847,7 @@
                             {@const track = getTrackData(i, actions)}
                             <div class="track-header" style="top: {TIMELINE_SECTION_TOP + i * (SECTION_HEIGHT + SECTION_GAP)}px;height: {SECTION_HEIGHT}px;width: 100%;{track.hasData ? '' : 'opacity: 0.3;'}">
                                 <Icon id={track.icon} white />
-                                <span class="track-name">{translateText(track.name)}</span>
+                                <span class="track-name">{track.translate === false ? track.name : translateText(track.name)}</span>
                             </div>
                         {/each}
                     {/if}
@@ -856,7 +884,7 @@
                         {@const baseY = getActionBaseY(action)}
 
                         {#if duration}
-                            <div class="action-clip context #timeline_node" class:selected={selectedActionIds.includes(action.id)} style="left: {(action.time / 1000) * zoomLevel}px; width: {duration * zoomLevel}px; top: {baseY}px;height: {SECTION_HEIGHT + 4}px;" data-title="{formatTime(action.time, type, $timelineStore)}-{formatTime(duration * 1000, type, $timelineStore)}: {action.name}" on:mousedown|stopPropagation={(e) => startActionDrag(e, action.id)}>
+                            <div class="action-clip context #timeline_node" class:selected={selectedActionIds.includes(action.id)} data-action-id={action.id} data-action-type={action.type} data-output-id={action.data?.outputId || ""} data-timeline-type={type} style="left: {(action.time / 1000) * zoomLevel}px; width: {duration * zoomLevel}px; top: {baseY}px;height: {SECTION_HEIGHT + 4}px;" data-title="{formatTime(action.time, type, $timelineStore)}-{formatTime(duration * 1000, type, $timelineStore)}: {action.name}" on:mousedown|stopPropagation={(e) => startActionDrag(e, action.id)}>
                                 <div class="action-clip-content">
                                     {#if action.type === "audio" || action.type === "video"}
                                         <div class="waveform-container" use:useWaveform={action.data.path || ""}></div>
@@ -869,6 +897,10 @@
                                 class="action-marker {action.type} context #timeline_node"
                                 class:selected={selectedActionIds.includes(action.id)}
                                 class:faded={type === "slide" && action.type === "style" && !(action.data?.indexes ?? [0])?.some((a) => selectedItemIndexes.includes(a))}
+                                data-action-id={action.id}
+                                data-action-type={action.type}
+                                data-output-id={action.data?.outputId || ""}
+                                data-timeline-type={type}
                                 style="left: {(action.time / 1000) * zoomLevel}px; top: {baseY + 10}px;"
                                 data-title="{formatTime(action.time, type, $timelineStore)}: {action.name}"
                                 on:mousedown|stopPropagation={(e) => startActionDrag(e, action.id)}

@@ -89,6 +89,10 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     toggle_clock: { label: "context.toggle_clock", icon: "clock" },
     // OUTPUTS
     force_output: { label: "context.force_outputs", icon: "outputs" },
+    timeline_copy: { label: "actions.copy", icon: "copy", iconColor: "#97c7ff", shortcuts: ["Ctrl+C"] },
+    timeline_paste: { label: "actions.paste", icon: "paste", iconColor: "#97c7ff", shortcuts: ["Ctrl+V"] },
+    timeline_select_same: { label: "context.selectSame", icon: "select" },
+    timeline_video_output: { label: "actions.specific_outputs", icon: "outputs", items: ["LOAD_timeline_outputs"] },
     align_with_screen: { label: "context.align_with_screen", icon: "resize" },
     choose_screen: { label: "popup.choose_screen", icon: "screen" },
     toggle_output: { label: "context.toggle_output", icon: "outputs" },
@@ -428,7 +432,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     table_context: ["delete_row", "delete_col"],
 
     // TIMELINE
-    timeline_node: ["delete"],
+    timeline_node: ["timeline_copy", "timeline_paste", "timeline_select_same", "timeline_video_output", "SEPARATOR", "delete"],
 
     // CALENDAR
     event: ["GROUP_edit", "duplicate", "delete", "delete_all"],

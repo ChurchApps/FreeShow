@@ -347,6 +347,7 @@ export interface TimelineAction {
     data: {
         id?: string // slide/action/show
         path?: string // audio
+        outputId?: string // timeline video output (empty = all active outputs)
         index?: number // slide
         line?: number // slide line
         layoutId?: string // show

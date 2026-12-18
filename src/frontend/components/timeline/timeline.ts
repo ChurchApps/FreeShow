@@ -29,9 +29,20 @@ export const TIMELINE_SECTION_HEIGHT = 55
 export const TIMELINE_SECTION_GAP = 12
 
 export function getTimelineSections(sections: Record<string, TimelineSection>, actions: TimelineAction[]) {
+    // Video clips can target different outputs. Give each output its own lane so
+    // simultaneous clips remain visible and editable instead of stacking on top
+    // of one another in the shared video track.
+    Object.keys(sections)
+        .filter((id) => id.startsWith("video:"))
+        .forEach((id) => delete sections[id])
+    const videoOutputIds = [...new Set(actions.filter((a) => a.type === "video" && a.data?.outputId).map((a) => a.data.outputId!))]
+    videoOutputIds.forEach((outputId) => {
+        sections[`video:${outputId}`] = { name: `items.video|${outputId}`, icon: "video", hasData: false }
+    })
+
     const tabIds = Object.keys(sections)
     tabIds.forEach((tabId) => {
-        sections[tabId].hasData = actions.some((a) => a.type === tabId)
+        sections[tabId].hasData = actions.some((a) => getTimelineActionTrackId(a) === tabId)
     })
 
     return tabIds.sort((a, b) => {
@@ -40,6 +51,10 @@ export function getTimelineSections(sections: Record<string, TimelineSection>, a
         if (hasActionsA === hasActionsB) return 0
         return hasActionsA > hasActionsB ? -1 : 1
     })
+}
+
+export function getTimelineActionTrackId(action: TimelineAction) {
+    return action.type === "video" && action.data?.outputId ? `video:${action.data.outputId}` : action.type
 }
 
 // TIME
@@ -149,7 +164,7 @@ export function getActionsAtPosition(e: MouseEvent, trackWrapper: HTMLElement, a
     function getActionBaseY(action: TimelineAction): number {
         let index = -1
         if (typeof actionOrder[0] === "string") {
-            index = (actionOrder as string[]).indexOf(action.type)
+            index = (actionOrder as string[]).indexOf(getTimelineActionTrackId(action))
         } else {
             index = (actionOrder as TimelineAction[][]).findIndex((group) => group[0].data?.type === action.data?.type && group[0].data?.key === action.data?.key)
         }

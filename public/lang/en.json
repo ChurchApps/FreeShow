@@ -1036,6 +1036,8 @@
         "createNew": "Create new",
         "create_slideshow": "Create slideshow",
         "selectAll": "Select all",
+        "selectSame": "Select all with same ID/name",
+        "all_active_outputs": "All active outputs",
         "force_outputs": "Force outputs",
         "align_with_screen": "Align with screen",
         "toggle_output": "Toggle output",

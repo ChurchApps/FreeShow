@@ -9,7 +9,7 @@ import { triggerFunction } from "../../utils/common"
 import { runAction } from "../actions/actions"
 import { clone } from "../helpers/array"
 import { locateMediaFile } from "../helpers/media"
-import { getAllActiveOutputIds, getFirstActiveOutput, setOutput } from "../helpers/output"
+import { getAllActiveOutputIds, getFirstActiveOutput, resolveOutputId, setOutput } from "../helpers/output"
 import { loadShows } from "../helpers/setShow"
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
@@ -35,7 +35,23 @@ export function getActiveTimelinePlayback(type: TimelineType | null = null) {
 // }
 
 // API ACTIONS
-export async function startTimeline(type: TimelineType) {
+export async function startTimeline(type: TimelineType, showId?: string) {
+    // A Show ID targets that show's active layout timeline even if a different
+    // show is currently open in the UI.
+    if (type === "show" && showId && showId !== get(activeShow)?.id) {
+        await loadShows([showId])
+        const show = get(showsCache)[showId]
+        const layoutId = show?.settings?.activeLayout || ""
+        const layout = show?.layouts?.[layoutId]
+        if (!layout) return
+
+        const player = new TimelinePlayback("show", { id: showId, layoutId })
+        player.setActions(layout.timeline?.actions || [])
+        player.setLoopState(!!layout.timeline?.loop)
+        player.play()
+        return
+    }
+
     // open timeline if not already opened (temporary fix until the timeline can played without needing to be opened)
     special.update((a) => ({ ...a, timelineActive: true }))
     // wait until opened and mounted before starting
@@ -46,19 +62,19 @@ export async function startTimeline(type: TimelineType) {
 
     triggerFunction(`start_${type}_timeline`)
 }
-export function pauseTimeline(type: TimelineType) {
+export function pauseTimeline(type: TimelineType, showId?: string) {
     const timeline = getActiveTimelinePlayback(type)
-    if (!timeline) return
+    if (!timeline || (showId && timeline.getShowId() !== showId)) return
     timeline.pause()
 }
-export function stopTimeline(type: TimelineType) {
+export function stopTimeline(type: TimelineType, showId?: string) {
     const timeline = getActiveTimelinePlayback(type)
-    if (!timeline) return
+    if (!timeline || (showId && timeline.getShowId() !== showId)) return
     timeline.stop()
 }
-export function setTimelineTime(type: TimelineType, timeMs: number) {
+export function setTimelineTime(type: TimelineType, timeMs: number, showId?: string) {
     const timeline = getActiveTimelinePlayback(type)
-    if (!timeline) return
+    if (!timeline || (showId && timeline.getShowId() !== showId)) return
     timeline.setTime(timeMs)
 }
 
@@ -71,14 +87,20 @@ export class TimelinePlayback {
     type: TimelineType
     private ref: { id: string; layoutId?: string; slideId?: string }
 
+    getShowId() {
+        return this.type === "show" ? this.ref.id : ""
+    }
+
     getId() {
         return JSON.stringify(this.ref)
     }
 
-    constructor(type: TimelineType) {
+    constructor(type: TimelineType, ref?: { id: string; layoutId?: string; slideId?: string }) {
         this.type = type
 
-        if (type === "show") {
+        if (ref) {
+            this.ref = ref
+        } else if (type === "show") {
             this.ref = { id: get(activeShow)?.id || "", layoutId: _show().get("settings.activeLayout") }
         } else if (type === "project") {
             this.ref = { id: get(activeShow)?.id || "" }
@@ -417,41 +439,33 @@ export class TimelinePlayback {
 
     private checkVideo(action: TimelineAction) {
         const path = action.data?.path
-        if (!path || this.hasPlayed.includes(path)) return
-        this.hasPlayed.push(path)
+        if (!path) return
 
         const videoStart = action.time
         const videoEnd = action.time + (action.duration || 0) * 1000
         const shouldPlay = this.getTimeWithOffset(this.currentTime) >= videoStart && this.getTimeWithOffset(this.currentTime) < videoEnd
+        const outputIds = this.getVideoOutputIds(action)
 
-        if (!shouldPlay) {
-            const activeOutputIds = getAllActiveOutputIds()
-            let clearedAny = false
-            activeOutputIds.forEach((outputId) => {
-                const currentBackground = get(outputs)[outputId]?.out?.background
-                if (currentBackground?.path === path) {
-                    clearBackground(outputId)
-                    clearedAny = true
-                }
-            })
-            if (clearedAny) {
-                const idx = this.playingVideoPaths.indexOf(path)
-                if (idx > -1) this.playingVideoPaths.splice(idx, 1)
-            }
-            return
-        }
+        outputIds.forEach((outputId) => {
+            const key = `${path}_${outputId}`
+            if (this.hasPlayed.includes(key)) return
+            this.hasPlayed.push(key)
 
-        const activeOutputIds = getAllActiveOutputIds()
-        const hasBeenPlaying = this.playingVideoPaths.includes(path)
-
-        activeOutputIds.forEach((outputId) => {
             const currentBackground = get(outputs)[outputId]?.out?.background
+            const hasBeenPlaying = this.playingVideoPaths.includes(key)
+
+            if (!shouldPlay) {
+                if (currentBackground?.path === path) clearBackground(outputId)
+                const idx = this.playingVideoPaths.indexOf(key)
+                if (idx > -1) this.playingVideoPaths.splice(idx, 1)
+                return
+            }
+
             if (currentBackground?.path !== path) {
                 if (hasBeenPlaying) return // was playing but cleared manually
                 setOutput("background", { name: action.name, path, type: "video" }, false, outputId)
             }
 
-            const key = `${path}_${outputId}`
             const videoData = get(playingVideoState)[key]
             if (!videoData || (videoData.type && videoData.type !== "background")) return
 
@@ -463,9 +477,18 @@ export class TimelinePlayback {
             const diff = Math.abs(videoData.currentTime - seekPos)
             const tolerance = this.isPlaying ? 0.5 : 0.05 // seconds
             if (diff > tolerance) VideoPlayer.seekTo(path, outputId, seekPos)
-        })
 
-        if (!hasBeenPlaying) this.playingVideoPaths.push(path)
+            if (!hasBeenPlaying) this.playingVideoPaths.push(key)
+        })
+    }
+
+    private getVideoOutputIds(action: TimelineAction) {
+        const targetOutputId = action.data?.outputId
+        if (targetOutputId) {
+            const outputId = resolveOutputId(targetOutputId)
+            return outputId ? [outputId] : []
+        }
+        return getAllActiveOutputIds()
     }
 
     // check if any audio/video is playing and pause it
@@ -481,7 +504,7 @@ export class TimelinePlayback {
             if (action.type === "video") {
                 const a = action.data
                 if (a && a.path) {
-                    const activeOutputIds = getAllActiveOutputIds()
+                    const activeOutputIds = this.getVideoOutputIds(action)
                     activeOutputIds.forEach((outputId) => {
                         const currentBackground = get(outputs)[outputId]?.out?.background
                         if (a.path && currentBackground?.path === a.path) {
@@ -513,7 +536,7 @@ export class TimelinePlayback {
             if (action.type === "video") {
                 const a = action.data
                 if (a && a.path) {
-                    const activeOutputIds = getAllActiveOutputIds()
+                    const activeOutputIds = this.getVideoOutputIds(action)
                     activeOutputIds.forEach((outputId) => {
                         const currentBackground = get(outputs)[outputId]?.out?.background
                         if (currentBackground?.path === a.path) {

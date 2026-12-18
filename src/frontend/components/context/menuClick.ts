@@ -118,6 +118,7 @@ import { changeSingleOutputStyle, sendMidi } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { TimelineActions, type TimelineType } from "../timeline/TimelineActions"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import type { ContextMenuItem } from "./contextMenus"
@@ -139,6 +140,11 @@ export function menuClick(id: string, enabled = true, menu: ContextMenuItem | nu
     console.info("MENU CLICK: " + id, obj)
 
     clickActions[id](obj)
+}
+
+function getTimelineActions(obj: ObjData) {
+    const type = (obj.contextElem?.dataset.timelineType || "show") as TimelineType
+    return TimelineActions.getInstance(type)
 }
 
 const clickActions = {
@@ -414,6 +420,18 @@ const clickActions = {
         }
 
         console.error("COULD NOT DELETE", obj)
+    },
+    timeline_copy: (obj: ObjData) => getTimelineActions(obj)?.copySelectedActions(),
+    timeline_paste: (obj: ObjData) => {
+        const timeline = getTimelineActions(obj)
+        if (!timeline) return
+        const actionId = obj.contextElem?.dataset.actionId || ""
+        timeline.pasteActions(timeline.getAction(actionId)?.time || 0)
+    },
+    timeline_select_same: (obj: ObjData) => getTimelineActions(obj)?.selectSameActions(obj.contextElem?.dataset.actionId),
+    timeline_outputs: (obj: ObjData) => {
+        const actionId = obj.contextElem?.dataset.actionId || ""
+        if (actionId) getTimelineActions(obj)?.setVideoOutput(actionId, obj.menu?.id || "")
     },
     delete_remove: (obj: ObjData) => clickActions.delete(obj),
     delete_all: (obj: ObjData) => {
