@@ -738,7 +738,7 @@
                                 </div>
                             </div>
                         {:else}
-                            <div class="action-marker {action.type} context #timeline_node" class:selected={selectedActionIds.includes(action.id)} style="left: {(action.time / 1000) * zoomLevel}px; top: 50%;transform: translate(-50%, -50%);" data-title={translateText(action.name)}>
+                            <div class="action-marker {action.type} context #timeline_node" class:selected={selectedActionIds.includes(action.id)} style="left: {(action.time / 1000) * zoomLevel}px; top: 50%;transform: translate(-50%, -50%);" data-title={translateText(action.name, $dictionary)}>
                                 <div class="action-head">
                                     {#if action.type === "action"}
                                         <Icon id={action.data.triggers?.length === 1 ? actionData[action.data.triggers[0]]?.icon : "actions"} size={0.9} white />
@@ -806,7 +806,7 @@
                         {#each groupedActions as actions, i}
                             <div class="track-header" style="top: {TIMELINE_SECTION_TOP + i * (SECTION_HEIGHT + SECTION_GAP)}px;height: {SECTION_HEIGHT}px;width: 100%;">
                                 <Icon id={actions[0]?.data?.type === "text" ? "text" : "item"} white />
-                                <span class="track-name">{translateText(actions[0]?.name)}</span>
+                                <span class="track-name">{translateText(actions[0]?.name, $dictionary)}</span>
 
                                 <!-- easing -->
                                 <MaterialButton title="timeline.toggle_curve_editor" style="padding: 8px;margin-left: 30px;position: absolute;right: 5px;background-color: var(--primary-darker);" isActive={easingActive === i} on:click={() => (easingActive = easingActive === null || easingActive !== i ? i : null)}>
@@ -819,7 +819,7 @@
                             {@const track = getTrackData(i, actions)}
                             <div class="track-header" style="top: {TIMELINE_SECTION_TOP + i * (SECTION_HEIGHT + SECTION_GAP)}px;height: {SECTION_HEIGHT}px;width: 100%;{track.hasData ? '' : 'opacity: 0.3;'}">
                                 <Icon id={track.icon} white />
-                                <span class="track-name">{translateText(track.name)}</span>
+                                <span class="track-name">{translateText(track.name, $dictionary)}</span>
                             </div>
                         {/each}
                     {/if}
@@ -888,7 +888,7 @@
                                             {action.data.value}
                                         {/if}
                                     {:else}
-                                        {translateText(action.name)}
+                                        {translateText(action.name, $dictionary)}
                                     {/if}
                                 </div>
                             </div>

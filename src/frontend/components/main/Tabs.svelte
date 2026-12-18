@@ -55,7 +55,7 @@
                 {#if labels}
                     {#key tab.name}
                         <span>
-                            {translateText(tab.name)}
+                            {translateText(tab.name, $dictionary)}
 
                             {#if tab.data !== undefined}
                                 <span style="margin-left: 4px;opacity: 0.5;font-size: 0.75em;">{tab.data}</span>
@@ -73,7 +73,7 @@
                 active = Object.keys(tabs)[firstOverflowIndex]
                 setTimeout(() => (overflowHidden = false))
             }}
-            title={translateText("tooltip.options").replace(".", "")}
+            title={translateText("tooltip.options", $dictionary).replace(".", "")}
             style="flex: 0;padding: 0 1em;"
         >
             <Icon id="arrow_right" style="opacity: 0.8;" size={1.2} white />
