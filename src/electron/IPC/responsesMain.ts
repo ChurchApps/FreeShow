@@ -29,7 +29,7 @@ import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { OutputHelper } from "../output/OutputHelper"
-import { pptToPdf } from "../output/ppt/pptToPdf"
+import { cancelPptImport, pptToImages } from "../output/ppt/pptToImages"
 import { setWebsiteCapture } from "../output/websiteCapture"
 import { detectEncoders, setRtmpEncoderSetting } from "../streaming/encoderDetection"
 import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
@@ -151,7 +151,8 @@ export const mainResponses: MainResponses = {
     [Main.ACCESS_MICROPHONE_PERMISSION]: () => getPermission("microphone"),
     [Main.ACCESS_SCREEN_PERMISSION]: () => getPermission("screen"),
     // PPT
-    [Main.PPT_TO_PDF]: () => pptToPdf(),
+    [Main.PPT_TO_PDF]: (data) => pptToImages(data),
+    [Main.PPT_IMPORT_CANCEL]: (data) => cancelPptImport(data),
     [Main.SLIDESHOW_GET_APPS]: () => lazy.presentation().getPresentationApplications(),
     [Main.START_SLIDESHOW]: (data) => lazy.presentation().startSlideshow(data),
     [Main.PRESENTATION_CONTROL]: (data) => lazy.presentation().presentationControl(data),

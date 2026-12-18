@@ -36,6 +36,7 @@ import { convertMediaShout } from "../converters/mediashout"
 import { convertOpenLP } from "../converters/openlp"
 import { convertOpenSong } from "../converters/opensong"
 import { convertPowerpoint } from "../converters/powerpoint/powerpointImporter"
+import { convertPowerpointImages } from "../converters/powerpoint/powerpointImages"
 import { addToProject, importProject, updateRecentlyAddedFiles } from "../converters/project"
 import { convertProPresenter } from "../converters/propresenter"
 import { convertQuelea } from "../converters/quelea"
@@ -58,6 +59,7 @@ import {
     contentProviderData,
     currentOutputSettings,
     dataPath,
+    dismissedPdfImports,
     driveKeys,
     events,
     folders,
@@ -286,14 +288,31 @@ export const mainResponses: MainResponses = {
         })
     },
     [ToMain.PDF_IMPORT_PROGRESS]: (data) => {
+        const ended = data.status !== "importing"
+        // (an import that starts again with the same file is shown again)
+        if (data.status === "importing" && data.progress === 0) dismissedPdfImports.delete(data.filePath)
+        // removed from the progress panel by the user: nothing is shown until the import ends
+        if (dismissedPdfImports.has(data.filePath)) {
+            if (ended) dismissedPdfImports.delete(data.filePath)
+            return
+        }
+
         pdfImports.update((imports) => {
             const updated = new Map(imports)
+
+            // cancelled: the entry is just removed
+            if (data.status === "cancelled") {
+                updated.delete(data.filePath)
+                return updated
+            }
+
             updated.set(data.filePath, {
                 name: data.name,
                 progress: data.progress,
                 total: data.total,
                 status: data.status,
-                message: data.message
+                message: data.message,
+                kind: data.kind
             })
 
             if (data.status === "complete" || data.status === "error") {
@@ -674,6 +693,7 @@ export const mainResponses: MainResponses = {
             chordpro: () => convertChordPro(data),
             csv: () => convertCSV(data),
             powerpoint: () => convertPowerpoint(data),
+            powerpoint_images: () => convertPowerpointImages(data as any),
             word: () => convertTexts(data),
             // Other programs
             propresenter: () => convertProPresenter(data as { content: any; name: string; extension: string }[]),
