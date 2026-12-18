@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Main } from "../../../../types/IPC/Main"
     import { importFromClipboard } from "../../../converters/importHelpers"
+    import { getOutputTargets } from "../../../converters/powerpoint/outputTargets"
     import { sendMain } from "../../../IPC/main"
     import { activePopup, alertMessage, os, popupData } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -63,7 +64,7 @@
 
     const powerpoint_options = [
         { name: "info.slides", description: "Imperfect formatting.", icon: "txt", click: pptText },
-        { name: "PDF", description: `Requires LibreOffice${$os.platform === "linux" ? "" : " or PowerPoint"} installed.`, icon: "pdf", click: convertToPdf },
+        { name: "PDF", description: `Exact look, with notes, click steps and video. Requires ${$os.platform === "linux" ? "LibreOffice" : "PowerPoint or LibreOffice"} installed.`, icon: "pdf", click: convertToPdf },
         { name: "PDF (Online)", description: "Requires network connection, and manual steps.", icon: "pdf", click: onlineConvert },
         { name: "Controller (Deprecated)", description: "Requires PowerPoint/Keynote installed. Useful for live streams, but buggy.", icon: "powerkey", click: pptController }
     ]
@@ -73,7 +74,9 @@
         activePopup.set(null)
     }
     function convertToPdf() {
-        sendMain(Main.PPT_TO_PDF)
+        // the slide images are rendered in the size and aspect ratio of the outputs
+        sendMain(Main.PPT_TO_PDF, { targets: getOutputTargets() })
+        activePopup.set(null)
     }
     function onlineConvert() {
         sendMain(Main.URL, "https://www.ilovepdf.com/powerpoint_to_pdf")
