@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Main } from "../../../../types/IPC/Main"
     import { importFromClipboard } from "../../../converters/importHelpers"
+    import { getOutputTargets } from "../../../converters/powerpoint/outputTargets"
     import { sendMain } from "../../../IPC/main"
     import { activePopup, alertMessage, os, popupData } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -62,7 +63,8 @@
     ]
 
     const powerpoint_options = [
-        { name: "info.slides", description: "Imperfect formatting.", icon: "txt", click: pptText },
+        { name: "info.slides", description: "Text only, as editable slides (e.g. for songs). Imperfect formatting.", icon: "txt", click: pptText },
+        { name: "formats.powerpoint_images", description: "formats.powerpoint_images_tip", icon: "powerpoint", click: convertToImages },
         { name: "PDF", description: `Requires LibreOffice${$os.platform === "linux" ? "" : " or PowerPoint"} installed.`, icon: "pdf", click: convertToPdf },
         { name: "PDF (Online)", description: "Requires network connection, and manual steps.", icon: "pdf", click: onlineConvert },
         { name: "Controller (Deprecated)", description: "Requires PowerPoint/Keynote installed. Useful for live streams, but buggy.", icon: "powerkey", click: pptController }
@@ -74,6 +76,10 @@
     }
     function convertToPdf() {
         sendMain(Main.PPT_TO_PDF)
+    }
+    function convertToImages() {
+        sendMain(Main.PPT_TO_IMAGES, { targets: getOutputTargets() })
+        activePopup.set(null)
     }
     function onlineConvert() {
         sendMain(Main.URL, "https://www.ilovepdf.com/powerpoint_to_pdf")
@@ -119,9 +125,9 @@
     <div style="display: flex;flex-direction: column;gap: 5px;">
         {#each powerpoint_options as option}
             <MaterialButton variant="outlined" style="justify-content: start;flex: 1;min-height: 50px;font-weight: normal;" on:click={() => option.click()}>
-                <img style="height: 60px;width: 70px;" src="./import-logos/{option.icon}.webp" alt="{option.name}-logo" draggable={false} />
+                <img style="height: 60px;width: 70px;flex-shrink: 0;" src="./import-logos/{option.icon}.webp" alt="{option.name}-logo" draggable={false} />
 
-                <div style="display: flex;flex-direction: column;align-items: start;gap: 5px;">
+                <div style="display: flex;flex-direction: column;align-items: start;gap: 5px;min-width: 0;white-space: normal;text-align: start;">
                     <p style="font-size: 1.1em;">{translateText(option.name)}</p>
                     <span style="opacity: 0.5;">{translateText(option.description)}</span>
                 </div>

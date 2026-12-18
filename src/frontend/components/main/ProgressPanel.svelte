@@ -2,7 +2,9 @@
     import { fade, slide } from "svelte/transition"
     import Icon from "../helpers/Icon.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import { mediaDownloads, pdfImports } from "../../stores"
+    import { Main } from "../../../types/IPC/Main"
+    import { sendMain } from "../../IPC/main"
+    import { dismissedPdfImports, mediaDownloads, pdfImports } from "../../stores"
     import { translateText } from "../../utils/language"
     import T from "../helpers/T.svelte"
 
@@ -45,6 +47,18 @@
 
     function dismiss() {
         dismissed = true
+    }
+
+    // removes an import from the list (also when it is stuck); a PowerPoint (presentation) import is cancelled as well
+    function removeImport(filePath: string, kind?: string) {
+        if (kind === "ppt-images") sendMain(Main.PPT_IMPORT_CANCEL, { filePath })
+
+        dismissedPdfImports.add(filePath)
+        pdfImports.update((current) => {
+            const updated = new Map(current)
+            updated.delete(filePath)
+            return updated
+        })
     }
 
     function getPercent(progress: number, total: number) {
@@ -102,6 +116,9 @@
                     <div class="pdf-top-row">
                         <div class="file-name" title={data.name}>{data.name}</div>
                         <span class="status {data.status === 'error' ? 'error' : data.status === 'complete' ? 'ok' : ''}">{getStatusLabel(data.status, data.progress, data.total, filePath)}</span>
+                        {#if data.status === "importing"}
+                            <MaterialButton style="padding: 3px;" icon="close" iconSize={0.9} title={data.kind === "ppt-images" ? "popup.cancel" : "actions.close"} on:click={() => removeImport(filePath, data.kind)} white />
+                        {/if}
                     </div>
 
                     {#if data.status === "importing"}

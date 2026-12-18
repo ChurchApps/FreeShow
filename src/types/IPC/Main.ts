@@ -117,6 +117,8 @@ export enum Main {
     ACCESS_MICROPHONE_PERMISSION = "ACCESS_MICROPHONE_PERMISSION",
     ACCESS_SCREEN_PERMISSION = "ACCESS_SCREEN_PERMISSION",
     PPT_TO_PDF = "PPT_TO_PDF",
+    PPT_TO_IMAGES = "PPT_TO_IMAGES",
+    PPT_IMPORT_CANCEL = "PPT_IMPORT_CANCEL",
     SLIDESHOW_GET_APPS = "SLIDESHOW_GET_APPS",
     START_SLIDESHOW = "START_SLIDESHOW",
     PRESENTATION_CONTROL = "PRESENTATION_CONTROL",
@@ -238,6 +240,8 @@ export interface MainSendPayloads {
     [Main.GET_THUMBNAIL]: { input: string; size: number }
     [Main.SAVE_IMAGE]: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }
     [Main.PDF_TO_IMAGE]: { filePath: string }
+    [Main.PPT_IMPORT_CANCEL]: { filePath: string }
+    [Main.PPT_TO_IMAGES]: { targets?: { outputIds: string[]; canvas: { width: number; height: number }; maxPixelSize: { width: number; height: number } }[]; engine?: "libreoffice" | "powerpoint" }
     [Main.READ_EXIF]: { id: string }
     [Main.MEDIA_CODEC]: { path: string }
     [Main.MEDIA_TRACKS]: { path: string }

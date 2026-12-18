@@ -47,6 +47,7 @@ import { sendToMain } from "./main"
 
 const lazy = {
     presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
+    pptImport: () => require("../output/ppt/pptToImages") as typeof import("../output/ppt/pptToImages"),
     servers: () => require("../servers") as typeof import("../servers"),
     midi: () => require("../utils/midi") as typeof import("../utils/midi"),
     hid: () => require("../utils/hid") as typeof import("../utils/hid"),
@@ -152,6 +153,8 @@ export const mainResponses: MainResponses = {
     [Main.ACCESS_SCREEN_PERMISSION]: () => getPermission("screen"),
     // PPT
     [Main.PPT_TO_PDF]: () => pptToPdf(),
+    [Main.PPT_TO_IMAGES]: (data) => lazy.pptImport().pptToImages(data),
+    [Main.PPT_IMPORT_CANCEL]: (data) => lazy.pptImport().cancelPptImport(data),
     [Main.SLIDESHOW_GET_APPS]: () => lazy.presentation().getPresentationApplications(),
     [Main.START_SLIDESHOW]: (data) => lazy.presentation().startSlideshow(data),
     [Main.PRESENTATION_CONTROL]: (data) => lazy.presentation().presentationControl(data),
