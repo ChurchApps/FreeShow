@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
+    import { get } from "svelte/store"
     import { fade } from "svelte/transition"
     import { uid } from "uid"
     import type { TimelineAction } from "../../../types/Show"
@@ -37,7 +38,7 @@
         const trackId = tabIds[index]
         if (trackId?.startsWith("video:")) {
             const outputId = trackId.slice("video:".length)
-            return { name: `${translateText("items.video")} — ${$outputs[outputId]?.name || outputId}`, icon: "video", hasData: true, translate: false }
+            return { name: `${translateText("items.video")} — ${get(outputs)[outputId]?.name || outputId}`, icon: "video", hasData: true, translate: false }
         }
         return sections[trackId] || { name: "Unknown", icon: "unknown", hasData: false, translate: true }
     }
@@ -71,7 +72,10 @@
         tabIds = getTimelineSections(sections, a)
 
         // group based on type
-        if (type !== "slide") return
+        if (type !== "slide") {
+            maxTrackIndex = tabIds.length
+            return
+        }
 
         const newGroups = new Map<string, TimelineAction[]>()
         a.forEach((action) => {
@@ -688,14 +692,41 @@
     // Waveform
     function useWaveform(node: HTMLElement, path: string) {
         const settings = { height: 2.2, samples: 256, type: "line" as const, fill: true, fillOpacity: 0.3 }
-        if (path) createWaveform(node, path, settings)
+        let observer: IntersectionObserver | null = null
+
+        function loadWaveform() {
+            if (!path) return
+            if (typeof IntersectionObserver === "undefined") {
+                createWaveform(node, path, settings)
+                return
+            }
+
+            observer = new IntersectionObserver(
+                (entries) => {
+                    if (!entries.some((entry) => entry.isIntersecting)) return
+                    observer?.disconnect()
+                    observer = null
+                    createWaveform(node, path, settings)
+                },
+                { root: trackWrapper || null, rootMargin: "250px" }
+            )
+            observer.observe(node)
+        }
+
+        loadWaveform()
 
         return {
             update(newPath: string) {
                 if (newPath !== path) {
                     path = newPath
-                    if (path) createWaveform(node, path, settings)
+                    observer?.disconnect()
+                    observer = null
+                    node.innerHTML = ""
+                    loadWaveform()
                 }
+            },
+            destroy() {
+                observer?.disconnect()
             }
         }
     }
@@ -886,7 +917,7 @@
                         {#if duration}
                             <div class="action-clip context #timeline_node" class:selected={selectedActionIds.includes(action.id)} data-action-id={action.id} data-action-type={action.type} data-output-id={action.data?.outputId || ""} data-timeline-type={type} style="left: {(action.time / 1000) * zoomLevel}px; width: {duration * zoomLevel}px; top: {baseY}px;height: {SECTION_HEIGHT + 4}px;" data-title="{formatTime(action.time, type, $timelineStore)}-{formatTime(duration * 1000, type, $timelineStore)}: {action.name}" on:mousedown|stopPropagation={(e) => startActionDrag(e, action.id)}>
                                 <div class="action-clip-content">
-                                    {#if action.type === "audio" || action.type === "video"}
+                                    {#if action.type === "audio"}
                                         <div class="waveform-container" use:useWaveform={action.data.path || ""}></div>
                                     {/if}
                                     <div class="clip-label">{action.name}</div>

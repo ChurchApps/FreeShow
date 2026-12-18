@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Package FreeShow for macOS",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"release:local",
+				"--",
+				"--mac"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}
