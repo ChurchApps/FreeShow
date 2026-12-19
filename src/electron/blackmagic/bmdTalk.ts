@@ -15,6 +15,7 @@ import { wait } from "../utils/helpers"
 import { BlackmagicManager } from "./BlackmagicManager"
 import { BlackmagicReceiver } from "./BlackmagicReceiver"
 import { BlackmagicBridge as BlackmagicSender } from "./BlackmagicBridge"
+import type { BmdKeyOptions } from "./BlackmagicSender"
 
 /**
  * Handle incoming Blackmagic IPC messages
@@ -108,7 +109,14 @@ export async function initializeSender(data: Output, window: BrowserWindow, id: 
         return
     }
 
-    if (data.blackmagic) await BlackmagicSender.initialize(id, deviceIndex, bmdData.displayMode, bmdData.pixelFormat, bmdData.alphaKey, 2, bmdData.sdr !== false ? "rec709" : "passthrough")
+    // unset key type and alpha type keep the previous behaviour (external key if supported, straight alpha);
+    // premultiplied is for an external switcher's keyer only, the card's internal keyer gets straight alpha
+    const internalKey = bmdData.keyType === "internal"
+    const keyOptions: BmdKeyOptions = {
+        external: bmdData.keyType ? !internalKey : undefined,
+        premultiplied: !internalKey && bmdData.alphaType === "premultiplied"
+    }
+    if (data.blackmagic) await BlackmagicSender.initialize(id, deviceIndex, bmdData.displayMode, bmdData.pixelFormat, bmdData.alphaKey, 2, bmdData.sdr !== false ? "rec709" : "passthrough", keyOptions)
     else BlackmagicSender.stop(id)
 
     // get & set custom frame rate
