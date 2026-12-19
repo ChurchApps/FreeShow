@@ -281,14 +281,18 @@
         setTimeout(() => {
             if (key === "deviceId") {
                 let device = blackmagicDevices.find((a) => a.id === value)
-                alphaSupported = isAlphaSupported()
                 if (!device) return
 
                 let displayModes = device.data?.displayModes || []
                 updateBlackmagicData(displayModes, "displayModes")
                 if (displayModes.length) {
-                    // try setting to "preferred" modes, or set to first available
-                    updateBlackmagicData(displayModes.find((a) => a.name === "1080i59.94" || a.name === "1080p29.97")?.name || displayModes[0]?.name, "displayMode")
+                    // prefer a mode other Blackmagic outputs already use (ports of one card usually run at the same rate),
+                    // then "preferred" modes, or set to first available
+                    const usedModes = Object.entries($outputs)
+                        .filter(([outputId, o]: any) => outputId !== id && o.blackmagic && o.blackmagicData?.displayMode)
+                        .map(([_id, o]: any) => o.blackmagicData.displayMode)
+                    const preferredMode = displayModes.find((a) => usedModes.includes(a.name)) || displayModes.find((a) => a.name === "1080i59.94" || a.name === "1080p29.97") || displayModes[0]
+                    updateBlackmagicData(preferredMode?.name, "displayMode")
                 }
             } else if (key === "displayMode") {
                 let device = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
@@ -341,7 +345,6 @@
                     supportsExternalKeying: a.supportsExternalKeying || false
                 }
             }))
-            alphaSupported = isAlphaSupported()
             // auto-select first available device (not in use)
             const currentDeviceId = currentOutput?.blackmagicData?.deviceId
             const hasValidDevice = typeof currentDeviceId === "string" && blackmagicDevices.some((d) => String(d.id) === currentDeviceId)
@@ -354,13 +357,9 @@
     }
     receive(BLACKMAGIC, receiveBMD, listenerId)
 
-    // Check if alpha keying is supported by the device
-    let alphaSupported = false
-    function isAlphaSupported(): boolean {
-        const device = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
-        if (!device) return false
-        return device.data?.supportsInternalKeying || device.data?.supportsExternalKeying || false
-    }
+    // Check if alpha keying is supported by the device (reactive, so it also updates when switching outputs)
+    $: currentBlackmagicDevice = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
+    $: alphaSupported = !!(currentBlackmagicDevice?.data?.supportsInternalKeying || currentBlackmagicDevice?.data?.supportsExternalKeying)
 
     $: isCropped = currentOutput?.cropping && (currentOutput.cropping.left || 0) + (currentOutput.cropping.right || 0) + (currentOutput.cropping.top || 0) + (currentOutput.cropping.bottom || 0) > 0
     $: outputLabel = (currentOutput?.blackmagicData?.displayMode || `${currentOutput?.bounds?.width || 1920}x${currentOutput?.bounds?.height || 1080}`) + (isCropped ? ` - settings.cropped` : "")
