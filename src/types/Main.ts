@@ -245,6 +245,8 @@ export interface Subtitle {
     embedded?: boolean // extracted from the video
 }
 
+export type StarterBackgrounds = { path: string; files: string[]; complete: boolean }
+
 export interface MainFilePaths {
     // documents: string
     pictures: string
@@ -253,10 +255,11 @@ export interface MainFilePaths {
 }
 
 export type LyricSearchResult = {
-    source: "Genius" | "Hymnary" | "Letras" | "Ultimate Guitar"
+    source: "Genius" | "Hymnary" | "Letras" | "Ultimate Guitar" | "Izanmei" | "Hymnal.net" | "Stream of Praise" | "Joshua Band" | "Lamb Music" | "Son Music" | "CantonHymn"
     key: string
     artist: string
     title: string
+    info?: string // album, language, hymnal number, ...
     originalQuery?: string
 }
 

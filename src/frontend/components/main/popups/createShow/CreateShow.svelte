@@ -1,10 +1,15 @@
 <script lang="ts">
     import { uid } from "uid"
+    import type { ChineseConversion } from "../../../../../electron/utils/chineseConvert"
+    import { Main } from "../../../../../types/IPC/Main"
     import { ShowObj } from "../../../../classes/Show"
-    import { convertText, getQuickExample, trimNameFromString } from "../../../../converters/txt"
-    import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, quickTextCache, shows, special, splitLines } from "../../../../stores"
+    import { findKnownCCLI, getMetaValue, getSongSelectUrl, hasCCLIBlock, hasSongMetadata, parseCCLINumber, setMetaValue } from "../../../../converters/titleSlide"
+    import { convertText, getQuickExample, trimNameFromString, type NewShowLook } from "../../../../converters/txt"
+    import { mediaExtensions } from "../../../../values/extensions"
+    import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, popupData, quickTextCache, shows, special, splitLines, templates } from "../../../../stores"
     import { newToast } from "../../../../utils/common"
     import { translateText } from "../../../../utils/language"
+    import { requestMain, sendMain } from "../../../../IPC/main"
     import { getNormalizedKey } from "../../../../utils/shortcuts"
     import { customIconsColors } from "../../../../values/customIcons"
     import { clone, sortObject } from "../../../helpers/array"
@@ -13,12 +18,16 @@
     import T from "../../../helpers/T.svelte"
     import List from "../../../input/List.svelte"
     import MaterialButton from "../../../inputs/MaterialButton.svelte"
+    import InputRow from "../../../input/InputRow.svelte"
+    import MaterialFilePicker from "../../../inputs/MaterialFilePicker.svelte"
+    import MaterialPopupButton from "../../../inputs/MaterialPopupButton.svelte"
     import MaterialDropdown from "../../../inputs/MaterialDropdown.svelte"
     import MaterialMultiChoice from "../../../inputs/MaterialMultiChoice.svelte"
     import MaterialNumberInput from "../../../inputs/MaterialNumberInput.svelte"
     import MaterialTextarea from "../../../inputs/MaterialTextarea.svelte"
     import MaterialTextInput from "../../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../../inputs/MaterialToggleSwitch.svelte"
+    import BackgroundStrip from "./BackgroundStrip.svelte"
     import WebSearch from "./WebSearch.svelte"
 
     const changeValue = (e: any, key = "text") => {
@@ -27,13 +36,15 @@
         // store text if popup is closed
         quickTextCache.set({ name: values.name, text: values.text })
     }
-    let storedCache = $quickTextCache.text.length > 20 || $quickTextCache.fromSearch
+    // returning from another popup
+    const draft = $quickTextCache.draft
+    let storedCache = $quickTextCache.text.length > 20 || $quickTextCache.fromSearch || draft
     let values = {
         text: storedCache ? $quickTextCache.text : "",
         name: storedCache ? $quickTextCache.name : "",
-        origin: ""
+        origin: draft?.origin || ""
     }
-    if ($quickTextCache.fromSearch) quickTextCache.set({ name: values.name, text: values.text })
+    if ($quickTextCache.fromSearch || draft) quickTextCache.set({ name: values.name, text: values.text })
 
     // CATEGORY
 
@@ -63,6 +74,8 @@
     // otherwise set to first category
     else if (cats.length > 1) selectedCategory = cats[1]
 
+    if (draft && cats.find((a) => a.id === draft.categoryId)) selectedCategory = cats.find((a) => a.id === draft.categoryId)
+
     // OPTIONS
 
     const createOptions = [
@@ -89,7 +102,7 @@
         return a
     })
 
-    let selectedOption = ""
+    let selectedOption = draft ? "text" : ""
     function selectOption(id: string) {
         if (id === "empty") {
             // values.text = ""
@@ -106,9 +119,35 @@
         }
     }
 
+    // CHINESE CONVERSION
+
+    const chineseOptions: { value: ChineseConversion; label: string }[] = [
+        { value: "", label: translateText("create_show.chinese_keep") },
+        { value: "simplified", label: translateText("create_show.chinese_simplified") },
+        { value: "traditional", label: translateText("create_show.chinese_traditional") },
+        { value: "traditional_hk", label: translateText("create_show.chinese_traditional_hk") }
+    ]
+
+    const hasChinese = (text: string) => /[\u3400-\u9fff\uf900-\ufaff]/.test(text || "")
+
+    async function convertChinese(text: string, conversion: ChineseConversion = $special.chineseConversion || "") {
+        if (!conversion || !hasChinese(text)) return text
+        return (await requestMain(Main.CONVERT_CHINESE, { text, conversion })) ?? text
+    }
+
+    async function setChineseConversion(conversion: ChineseConversion) {
+        special.set({ ...$special, chineseConversion: conversion })
+        if (!conversion) return
+
+        // preview the converted text
+        values.text = await convertChinese(values.text, conversion)
+        values.name = await convertChinese(values.name, conversion)
+        quickTextCache.set({ name: values.name, text: values.text })
+    }
+
     // WEB SEARCH
 
-    function updateLyrics(e: any) {
+    async function updateLyrics(e: any) {
         let data = e.detail || {}
         if (!data.lyrics) {
             selectedOption = ""
@@ -128,16 +167,71 @@
         if (metadata.length) values.text = `${metadata.join("\n")}\n\n${values.text}`
 
         if (data.source) values.origin = data.source.toLowerCase()
+
+        if ($special.chineseConversion) {
+            values.text = await convertChinese(values.text)
+            values.name = await convertChinese(values.name)
+        }
+
+        // the song might have been used before
+        const knownCCLI = getKnownCCLI()
+        if (knownCCLI && !currentCCLI(values.text)) values.text = setMetaValue(values.text, "CCLI", knownCCLI)
+
         selectedOption = "text"
+    }
+
+    // LOOK (remembered for the next shows)
+
+    $: look = ($special.newShowLook || {}) as NewShowLook
+    function setLook(key: keyof NewShowLook, value: any) {
+        special.update((a) => ({ ...a, newShowLook: { ...(a.newShowLook || {}), [key]: value } }))
+    }
+
+    // the category template is always used if set
+    $: categoryTemplate = $templates[$categories[selectedCategory?.id]?.template || ""] ? $categories[selectedCategory.id].template || "" : ""
+    $: templateId = categoryTemplate || ($templates[look.template || ""] ? look.template || "" : "")
+    $: categoryBackground = $templates[categoryTemplate]?.settings?.backgroundPath || ""
+
+    // enabled by default when it's a song with metadata
+    $: titleSlide = look.titleSlide ?? hasSongMetadata(values.text)
+
+    function selectTemplate() {
+        quickTextCache.set({ name: values.name, text: values.text, draft: { origin: values.origin, categoryId: selectedCategory?.id || "", showMore } })
+        popupData.set({ active: templateId, allowEmpty: true, revert: "show", trigger: (id: string) => setLook("template", id || "") })
+        activePopup.set("select_template")
+    }
+
+    const currentCCLI = (text: string) => getMetaValue(text, "CCLI") || (hasCCLIBlock(text) ? parseCCLINumber(text) : "")
+    const getSongTitle = () => getMetaValue(values.text, "Title") || values.name
+    const getKnownCCLI = () => findKnownCCLI(getSongTitle(), Object.values($shows))
+    $: knownCCLI = values && $shows ? getKnownCCLI() : ""
+
+    let ccliInput = ""
+    $: ccliInput = getMetaValue(values.text, "CCLI")
+    function setCCLI(value: string) {
+        values.text = setMetaValue(values.text, "CCLI", parseCCLINumber(value))
+        ccliInput = getMetaValue(values.text, "CCLI")
+        quickTextCache.set({ name: values.name, text: values.text })
+    }
+
+    function openSongSelect() {
+        sendMain(Main.URL, getSongSelectUrl(getSongTitle()))
     }
 
     // CREATE
 
-    let showMore = false
+    let showMore = !!draft?.showMore
 
-    function textToShow() {
+    async function textToShow() {
         let text = values.text
+        let name = values.name
         if (typeof text !== "string") text = ""
+
+        // also convert text that was pasted/typed after the option was set
+        if ($special.chineseConversion) {
+            text = await convertChinese(text)
+            name = await convertChinese(name)
+        }
 
         let sections = text.split("\n\n").filter((a) => a.length)
 
@@ -146,10 +240,10 @@
         let category = selectedCategory?.id?.length ? selectedCategory.id : null
 
         if (sections.length) {
-            convertText({ name: values.name, category, text, origin: values.origin })
+            convertText({ name, category, text, origin: values.origin, look: { ...look, background: categoryBackground || look.background, titleSlide } })
         } else {
             let show = new ShowObj(false, category)
-            show.name = checkName(values.name)
+            show.name = checkName(name)
             const selectedIndex = $activeShow?.index === undefined ? undefined : $activeShow.index + 1
             history({ id: "UPDATE", newData: { data: show, remember: { project: $activeProject, index: selectedIndex } }, location: { page: "show", id: "show" } })
         }
@@ -222,18 +316,39 @@
 {/if}
 
 {#if selectedOption === "text"}
-    <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white>
-        {#if Number($splitLines)}<span class="state">{$splitLines}</span>{/if}
-    </MaterialButton>
+    <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
 
     <MaterialTextarea label="create_show.quick_lyrics" placeholder={getQuickExample()} value={values.text} autofocus={!values.text} rows={showMore ? 6 : Math.max(6, Math.min(12, values.text.split("\n").length))} on:input={(e) => changeValue(e)} />
     <!-- WIP buttons for paste / format(remove chords, remove empty lines), etc. -->
+
+    <List top={5}>
+        <InputRow>
+            <MaterialPopupButton label="info.template" value={templateId} name={$templates[templateId]?.name || ""} popupId="select_template" icon="templates" openEvent={selectTemplate} disabled={!!categoryTemplate} on:change={() => setLook("template", "")} allowEmpty />
+            <MaterialFilePicker label="edit.background_media" value={categoryBackground || look.background} filter={{ name: "Media files", extensions: mediaExtensions }} disabled={!!categoryBackground} on:change={(e) => setLook("background", e.detail)} allowEmpty={!categoryBackground} />
+        </InputRow>
+        {#if !categoryBackground}
+            <BackgroundStrip value={look.background} on:change={(e) => setLook("background", e.detail)} />
+        {/if}
+        <MaterialNumberInput label="create_show.split_lines" value={$splitLines} max={100} on:change={(e) => splitLines.set(e.detail)} hideWhenZero />
+        <MaterialToggleSwitch label="create_show.title_slide" title="create_show.title_slide_tip" checked={titleSlide} on:change={(e) => setLook("titleSlide", e.detail)} />
+        {#if titleSlide}
+            <InputRow>
+                {#if !hasCCLIBlock(values.text)}
+                    <MaterialTextInput label="meta.CCLI" value={ccliInput} autofill={ccliInput ? "" : knownCCLI} on:change={(e) => setCCLI(e.detail)} />
+                    <MaterialButton style="flex-shrink: 0;min-width: 140px;" icon="search" title="create_show.find_ccli_tip" on:click={openSongSelect} disabled={!values.name && !getMetaValue(values.text, "Title")}>SongSelect</MaterialButton>
+                {/if}
+                <MaterialTextInput label="create_show.ccli_license" value={look.license || ""} on:change={(e) => setLook("license", e.detail)} />
+            </InputRow>
+        {/if}
+    </List>
 
     {#if showMore}
         <List top={5}>
             <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
             <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
-            <MaterialNumberInput label="create_show.split_lines" value={$splitLines} max={100} on:change={(e) => splitLines.set(e.detail)} hideWhenZero />
+            {#if $special.chineseConversion || hasChinese(values.text)}
+                <MaterialDropdown label="create_show.chinese_conversion" value={$special.chineseConversion || ""} defaultValue="" options={chineseOptions} on:change={(e) => setChineseConversion(e.detail)} />
+            {/if}
         </List>
     {/if}
 

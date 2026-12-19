@@ -4,6 +4,7 @@ import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { breakLongLines, removeItemValues } from "../../show/slides"
 import { activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
+import { TITLE_TEMPLATE_ID } from "../../converters/titleSlide"
 import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
 import { getItemText } from "../edit/scripts/textStyle"
@@ -679,6 +680,12 @@ function handleTemplate(obj, data, initializing) {
         if (!maxLines) return currentSlides
         const newSlides: { [key: string]: Slide } = {}
         Object.entries(currentSlides).forEach(([id, slide]) => {
+            // don't split the title from the credits
+            if (slide.settings?.template === TITLE_TEMPLATE_ID) {
+                newSlides[id] = slide
+                return
+            }
+
             let childrenIds: string[] = []
             const totalLines = getItemWithMostLines(slide)
             const splitLines = Math.max(totalLines, 1)
@@ -793,9 +800,17 @@ function handleTemplate(obj, data, initializing) {
             show.slides[id] = updateSlideFromTemplate(show.slides[id], slideTemplate, isFirst, changeOverflowItems, firstTemplateForUpdate)
 
             const slideRefs = ref.filter((a) => a.id === id)
-            const oldTemplate = get(templates)[previousTemplateId || ""] || {}
+            let oldTemplate = get(templates)[previousTemplateId || ""] || ({} as Template)
+            let layoutTemplate = slideTemplate
+
+            // the title slide has its own text style, but should have the same background as the rest of the show
+            if (slide.settings?.template === TITLE_TEMPLATE_ID) {
+                if (data.data?.createItems) layoutTemplate = { ...slideTemplate, settings: { ...slideTemplate.settings, backgroundPath: slideTemplate.settings?.backgroundPath || template?.settings?.backgroundPath } }
+                else oldTemplate = {} as Template // don't remove it when only updating the style
+            }
+
             slideRefs.forEach((slideRef) => {
-                const newLayoutData = updateLayoutsFromTemplate(show.layouts, show.media, slideTemplate, oldTemplate, data.remember.layout, slideRef, templateMode, changeOverflowItems)
+                const newLayoutData = updateLayoutsFromTemplate(show.layouts, show.media, layoutTemplate, oldTemplate, data.remember.layout, slideRef, templateMode, changeOverflowItems)
                 show.layouts = newLayoutData.layouts
                 show.media = newLayoutData.media
             })

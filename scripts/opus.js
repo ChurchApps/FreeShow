@@ -15,12 +15,14 @@ function ensureOpusBuild() {
     const electronMajorVersion = electronVersion.split(".")[0] + "." + electronVersion.split(".")[1]
     const targetPrefix = `electron-v${electronMajorVersion}-`
 
-    const folders = readdirSync(prebuildDir).filter((f) => f.includes("napi"))
+    // electron-rebuild can leave an empty "node-" folder
+    const folders = readdirSync(prebuildDir).filter((f) => f.includes("napi") && existsSync(join(prebuildDir, f, "opus.node")))
     const nodeFolders = folders.filter((f) => f.startsWith("node-"))
-    const sourceFolders = nodeFolders.length ? nodeFolders : folders.filter((f) => !f.startsWith(targetPrefix))
+    // electron-rebuild doesn't replace the libc version: "electron-vX-napi-v3-win32-x64-unknown-{libc_version}"
+    const sourceFolders = nodeFolders.length ? nodeFolders : folders.filter((f) => !f.startsWith(targetPrefix) || f.includes("{libc_version}"))
 
     for (const sourceFolder of sourceFolders) {
-        const newName = `${targetPrefix}${sourceFolder.slice(sourceFolder.indexOf("napi"))}`
+        const newName = `${targetPrefix}${sourceFolder.slice(sourceFolder.indexOf("napi")).replace("{libc_version}", "unknown")}`
         if (folders.includes(newName)) continue
 
         try {

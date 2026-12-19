@@ -5,14 +5,16 @@ import { ShowObj } from "../classes/Show"
 import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
 import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
+import { getFileName, removeExtension } from "../components/helpers/media"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
 import { checkName, getCustomMetadata, getLabelId } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { linesToTextboxes } from "../components/show/formatTextEditor"
 import { VIRTUAL_BREAK_CHAR } from "../show/slides"
-import { activePopup, activeProject, activeShow, alertMessage, dictionary, drawerTabsData, formatNewShow, groups, special, splitLines } from "../stores"
+import { activePopup, activeProject, activeShow, alertMessage, categories, dictionary, drawerTabsData, formatNewShow, groups, showsCache, special, splitLines, templates } from "../stores"
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
+import { createTitleSlide, getCredits, TITLE_TEMPLATE_ID } from "./titleSlide"
 import { findPatterns } from "./txtAutoSections"
 
 export function getQuickExample() {
@@ -46,9 +48,12 @@ export function convertTexts(files: { content: string; name?: string; extension?
     }, 50)
 }
 
+/** look of a new show, "template" & "background" are optional */
+export type NewShowLook = { template?: string; background?: string; titleSlide?: boolean; license?: string }
+
 // convert a plain text input into a show
 // , onlySlides: boolean = false, { existingSlides } = { existingSlides: {} }
-export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true }: any) {
+export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, look = null }: any) {
     // remove empty spaces (as groups [] should be used for empty slides)
     // in "Text edit" spaces can be used to create empty "child" slides
     text = text.replaceAll("\r", "").replaceAll("\n \n", "\n\n")
@@ -173,6 +178,8 @@ export function convertText({ id = "", name = "", origin = "", category = null, 
         }
     }
 
+    if (look) applyLook(show, layoutID, look)
+
     if (plainNotes) show.layouts[layoutID].notes = plainNotes
 
     const showId = id || uid()
@@ -185,7 +192,66 @@ export function convertText({ id = "", name = "", origin = "", category = null, 
     const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
     history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: showId }, location: { page: "show", id: "show" } })
 
+    if (look) applyFullTemplate(showId, layoutID, look)
+
     return { id: showId, show }
+}
+
+function getLookTemplate(show: Show, look: NewShowLook) {
+    // the category template is always used if set
+    const categoryTemplate = get(categories)[show.category || ""]?.template || ""
+    if (get(templates)[categoryTemplate]) return categoryTemplate
+    return get(templates)[look.template || ""] ? look.template! : show.settings.template || ""
+}
+
+function applyLook(show: Show, layoutId: string, look: NewShowLook) {
+    show.settings.template = getLookTemplate(show, look)
+    const settings = get(templates)[show.settings.template]?.settings || {}
+
+    // the template might add its own first slide
+    const hasFirstSlide = settings.createFirstSlide && get(templates)[settings.firstSlideTemplate || ""]
+    if (look.titleSlide && !hasFirstSlide) {
+        const title = show.meta.title || show.name
+        const sample = Object.values(show.slides).map(getSlideText).join("")
+        const labels = { words: translateText("create_show.words"), music: translateText("create_show.music"), both: translateText("create_show.words_music") }
+        const credits = getCredits({ ...show.meta, title }, { license: look.license, labels, sample })
+
+        const id = uid()
+        show.slides[id] = createTitleSlide(title, credits, get(templates)[TITLE_TEMPLATE_ID] ? TITLE_TEMPLATE_ID : "")
+        show.layouts[layoutId].slides.unshift({ id })
+    }
+
+    setBackground(show, layoutId, look.background || settings.backgroundPath || "")
+}
+
+/** a background stays active on the following slides, so it's only needed on the first one */
+function setBackground(show: Show, layoutId: string, path: string) {
+    const slides = show.layouts[layoutId].slides
+    if (!path || !slides.length) return
+
+    const id = Object.keys(show.media).find((mediaId) => show.media[mediaId].path === path) || uid()
+    show.media[id] = { path, name: removeExtension(getFileName(path)), loop: true, muted: true }
+    slides.forEach((slide, i) => {
+        if (i === 0) slide.background = id
+        else delete slide.background
+    })
+}
+
+/** add everything from a chosen template (decorations etc.), just like when clicking on it */
+function applyFullTemplate(showId: string, layoutId: string, look: NewShowLook) {
+    const show = get(showsCache)[showId]
+    if (!show || !look.template || show.settings.template !== look.template || get(activeShow)?.id !== showId) return
+    // will be applied when the show opens
+    if (get(categories)[show.category || ""]?.template === look.template) return
+
+    history({ id: "TEMPLATE", save: false, newData: { id: look.template, data: { createItems: true } }, location: { page: "none", override: "show#" + showId } })
+
+    // the template might have added its own background
+    if (!look.background) return
+    showsCache.update((a) => {
+        if (a[showId]) setBackground(a[showId], layoutId, look.background!)
+        return a
+    })
 }
 
 export function isMetadataKey(line: string, delimiter: ":" | "=") {

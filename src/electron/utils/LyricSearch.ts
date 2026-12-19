@@ -1,6 +1,10 @@
 import { fetchRequest } from "./requests"
-import { net } from "electron"
+import { app, net } from "electron"
+import path from "path"
 import type { LyricSearchResult } from "../../types/Main"
+import { convertChinese } from "./chineseConvert"
+import { hasCJK, lyricsToText, parseHymnalSearch, parseHymnalSong, parseIzanmeiSearch, parseIzanmeiSong } from "./chineseLyrics"
+import { ChineseSongIndex } from "./chineseSongIndex"
 
 const lyricsSearchCache: Map<string, LyricSearchResult[]> = new Map()
 export class LyricSearch {
@@ -8,10 +12,15 @@ export class LyricSearch {
         const cacheKey = artist + title
         if (lyricsSearchCache.has(cacheKey)) return lyricsSearchCache.get(cacheKey)!
 
-        const results = await Promise.all([LyricSearch.searchGenius(artist, title), LyricSearch.searchUltimateGuitar(artist, title), LyricSearch.searchLetras(title), LyricSearch.searchHymnary(title)])
-        const joinedResults: LyricSearchResult[] = results.flat()
+        // Chinese sources (only useful for Chinese titles)
+        const chineseSearch = hasCJK(artist + title) ? LyricSearch.searchChinese(artist, title) : null
 
-        lyricsSearchCache.set(cacheKey, joinedResults)
+        const results = await Promise.all([LyricSearch.searchGenius(artist, title), LyricSearch.searchUltimateGuitar(artist, title), LyricSearch.searchLetras(title), LyricSearch.searchHymnary(title)])
+        const chinese = await chineseSearch
+        const joinedResults: LyricSearchResult[] = [...(chinese?.results || []), ...results.flat()]
+
+        // search again next time if the song indexes were still loading
+        if (chinese?.complete !== false) lyricsSearchCache.set(cacheKey, joinedResults)
         return joinedResults
     }
 
@@ -20,7 +29,123 @@ export class LyricSearch {
         else if (song.source === "Hymnary") return LyricSearch.getHymnary(song)
         else if (song.source === "Letras") return LyricSearch.getLetras(song)
         else if (song.source === "Ultimate Guitar") return LyricSearch.getUltimateGuitar(song)
+        else if (song.source === "Izanmei") return LyricSearch.getIzanmei(song)
+        else if (song.source === "Hymnal.net") return LyricSearch.getHymnalNet(song)
+        else if (ChineseSongIndex.hasSource(song.source)) return LyricSearch.getSongIndex().get(song)
         return Promise.resolve("")
+    }
+
+    // CHINESE SOURCES: the publishers' own lyrics are listed first
+    private static searchChinese = async (artist: string, title: string) => {
+        const [index, izanmei, hymnalNet] = await Promise.all([LyricSearch.searchSongIndex(artist, title), LyricSearch.searchIzanmei(artist, title), LyricSearch.searchHymnalNet(title)])
+        return {
+            results: [...index.official, ...izanmei, ...index.community, ...hymnalNet],
+            complete: index.complete
+        }
+    }
+
+    // PUBLISHERS (Stream of Praise, Joshua Band, Lamb Music, Son Music) & CANTONHYMN
+    private static songIndex: ChineseSongIndex | null = null
+    private static getSongIndex() {
+        if (!LyricSearch.songIndex) LyricSearch.songIndex = new ChineseSongIndex(path.join(app.getPath("userData"), "lyrics-index"), LyricSearch.chineseFetch)
+        return LyricSearch.songIndex
+    }
+
+    private static searchSongIndex = async (artist: string, title: string) => {
+        try {
+            return await LyricSearch.getSongIndex().search(title, artist)
+        } catch (err) {
+            console.error("Song index search error:", err)
+            return { official: [], community: [], complete: false }
+        }
+    }
+
+    // IZANMEI (爱赞美, formerly zanmeishi.com) - Chinese worship songs (Simplified)
+    private static izanmeiLyrics = new Map<string, string>()
+
+    private static searchIzanmei = async (artist: string, title: string) => {
+        try {
+            const query = await convertChinese(title.trim(), "simplified")
+            const html = await LyricSearch.ugFetch(`https://www.izanmei.cc/search/song/${encodeURIComponent(query)}`)
+            let songs = parseIzanmeiSearch(html)
+            if (artist) songs = songs.sort((a, b) => Number(b.artist.includes(artist)) - Number(a.artist.includes(artist)))
+
+            // many results are instrumental, so load the top songs now and only show the ones that have lyrics
+            // (a few at a time, because too many requests at once are rejected)
+            const found: typeof songs = []
+            for (let i = 0; i < 12 && i < songs.length && found.length < 4; i += 4) {
+                const candidates = songs.slice(i, i + 4)
+                const lyrics = await Promise.all(candidates.map((song) => LyricSearch.loadIzanmeiLyrics(song.key, song.title)))
+                found.push(...candidates.filter((_song, j) => lyrics[j]))
+            }
+
+            return found.slice(0, 4).map(
+                (song) =>
+                    ({
+                        source: "Izanmei",
+                        key: song.key,
+                        artist: song.artist,
+                        title: song.title,
+                        originalQuery: query
+                    }) as LyricSearchResult
+            )
+        } catch (err) {
+            console.error("Izanmei search error:", err)
+            return []
+        }
+    }
+
+    private static loadIzanmeiLyrics = async (id: string, title: string) => {
+        if (LyricSearch.izanmeiLyrics.has(id)) return LyricSearch.izanmeiLyrics.get(id)!
+        try {
+            const html = await LyricSearch.ugFetch(`https://www.izanmei.cc/song/${id}.html`)
+            const raw = parseIzanmeiSong(html)
+            const text = raw ? lyricsToText(raw, title) : ""
+            LyricSearch.izanmeiLyrics.set(id, text)
+            return text
+        } catch (err) {
+            console.error(err)
+            return ""
+        }
+    }
+
+    private static getIzanmei = async (song: LyricSearchResult) => {
+        return LyricSearch.loadIzanmeiLyrics(song.key, song.title)
+    }
+
+    // HYMNAL.NET - Chinese hymns (Simplified)
+    private static searchHymnalNet = async (title: string) => {
+        try {
+            const query = await convertChinese(title.trim(), "simplified")
+            const html = await LyricSearch.ugFetch(`https://www.hymnal.net/en/search/all/all/${encodeURIComponent(query)}`)
+            return parseHymnalSearch(html)
+                .slice(0, 3)
+                .map(
+                    (song) =>
+                        ({
+                            source: "Hymnal.net",
+                            key: song.key,
+                            artist: "",
+                            info: song.info,
+                            title: song.title,
+                            originalQuery: query
+                        }) as LyricSearchResult
+                )
+        } catch (err) {
+            console.error("Hymnal.net search error:", err)
+            return []
+        }
+    }
+
+    private static getHymnalNet = async (song: LyricSearchResult) => {
+        try {
+            if (!/^\/cn\/hymn\/[a-z]+\/[0-9a-z]+$/i.test(song.key)) return ""
+            const html = await LyricSearch.ugFetch(`https://www.hymnal.net${song.key}`)
+            return parseHymnalSong(html)
+        } catch (err) {
+            console.error(err)
+            return ""
+        }
     }
 
     // GENIUS
@@ -224,8 +349,11 @@ export class LyricSearch {
         }
     }
 
-    private static ugFetch = async (url: string) => {
-        const response = await net.fetch(url, { headers: LyricSearch.ugHeaders, signal: AbortSignal.timeout(15_000) })
+    // without this some websites redirect to a translated version, based on the system language
+    private static chineseFetch = (url: string) => LyricSearch.ugFetch(url, { "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.5" })
+
+    private static ugFetch = async (url: string, extraHeaders: Record<string, string> = {}) => {
+        const response = await net.fetch(url, { headers: { ...LyricSearch.ugHeaders, ...extraHeaders }, signal: AbortSignal.timeout(15_000) })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.text()
     }

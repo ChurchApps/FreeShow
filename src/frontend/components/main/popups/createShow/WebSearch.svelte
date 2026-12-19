@@ -152,8 +152,8 @@
                         >
                             <td class="title">{song.title}</td>
                             <td class="flex-table" style={blocked ? "text-decoration: line-through;" : ""}>
-                                {song.artist}
-                                {#if song.artist && song.source !== "Hymnary"}
+                                <span title={[song.artist, song.info].filter(Boolean).join(" · ")}>{[song.artist, song.info].filter(Boolean).join(" · ")}</span>
+                                {#if song.artist && song.source !== "Hymnary" && song.source !== "Hymnal.net"}
                                     <Button title={translateText(blocked ? "actions.undo" : "create_show.block")} style="padding: 2px;" on:click={() => blockArtist(song.artist)}>
                                         <Icon style="opacity: 0.4;" id={blocked ? "undo" : "block"} white />
                                     </Button>

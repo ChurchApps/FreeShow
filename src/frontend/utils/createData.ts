@@ -4,6 +4,7 @@ import type { MainFilePaths } from "../../types/Main"
 import type { Overlay, Template } from "../../types/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { setShow } from "../components/helpers/setShow"
+import { getTitleTemplateItems, TITLE_TEMPLATE_ID } from "../converters/titleSlide"
 import { activePopup, audioFolders, deletedDefaults, effects, folders, language, mediaFolders, outputs, overlays, projects, scriptures, serverData, shows, templates, variables } from "../stores"
 import { stageShows, templateCategories } from "./../stores"
 import { translateText } from "./language"
@@ -575,6 +576,14 @@ function getDefaultTemplates() {
                 lines: [{ align: "", text: [{ value: translateText("tools.metadata"), style: "font-size: 30px;color: rgb(255 255 255 / 0.8);text-shadow: 2px 2px 4px rgb(0 0 0 / 80%);" }] }]
             }
         ]
+    }
+    // title slide (also used for new songs)
+    a[TITLE_TEMPLATE_ID] = {
+        isDefault: true,
+        name: translateText("create_show.title_slide"),
+        color: null,
+        category: "song",
+        items: getTitleTemplateItems(translateText("meta.title"), translateText("create_show.credits"))
     }
     // presentation
     a.header = {

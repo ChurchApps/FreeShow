@@ -26,6 +26,7 @@ import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
 import { save } from "../data/save"
+import { getStarterBackgrounds } from "../data/starterBackgrounds"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { OutputHelper } from "../output/OutputHelper"
@@ -40,6 +41,7 @@ import { listGraphicsDevices } from "../utils/gpu"
 import { getPerformanceMetrics } from "../utils/performance"
 import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
+import { convertChinese } from "../utils/chineseConvert"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
 import { correctSpelling } from "../utils/spellcheck"
 import checkForUpdates from "../utils/updater"
@@ -180,6 +182,8 @@ export const mainResponses: MainResponses = {
     // LYRICS
     [Main.GET_LYRICS]: (data) => getLyrics(data),
     [Main.SEARCH_LYRICS]: (data) => searchLyrics(data),
+    [Main.CONVERT_CHINESE]: ({ text, conversion }) => convertChinese(text, conversion),
+    [Main.STARTER_BACKGROUNDS]: (data) => getStarterBackgrounds(data),
     // FILES
     [Main.RESTORE]: (data) => restoreFiles(data),
     [Main.RECORDER]: (data) => saveRecording(data),

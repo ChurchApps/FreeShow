@@ -9,6 +9,7 @@ import { requestMain, requestMainMultiple, sendMain, sendMainMultiple } from "..
 import { cameraManager } from "../media/cameraManager"
 import { activePopup, activeProfile, alertMessage, cachePath, cloudSyncData, contentProviderData, currentWindow, dataPath, deviceId, driveKeys, isDev, isOptimizedMode, loaded, loadedState, os, outputs, profiles, providerConnections, shows, special, version, windowState } from "../stores"
 import { startTracking } from "./analytics"
+import { resumeBackgroundsDownload } from "./backgrounds"
 import { setupCloudSync } from "./cloudSync"
 import { wait, waitForStore, waitUntilValueIsDefined } from "./common"
 import { getDefaultElements } from "./createData"
@@ -92,6 +93,7 @@ async function startupMain() {
     await wait(2000)
 
     autoBackup()
+    resumeBackgroundsDownload()
     await wait(3000)
 
     unsavedUpdater()

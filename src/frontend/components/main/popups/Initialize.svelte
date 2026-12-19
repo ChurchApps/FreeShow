@@ -3,6 +3,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, dataPath, dictionary, guideActive, language, popupData, timeFormat } from "../../../stores"
+    import { downloadBackgrounds } from "../../../utils/backgrounds"
     import { createData } from "../../../utils/createData"
     import { getLanguageList, setLanguage, translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
@@ -23,8 +24,13 @@
         if (use12Hour === true) timeFormat.set("12")
     })
 
+    let getBackgrounds = true
+
     function create() {
-        requestMain(Main.GET_PATHS, undefined, (a) => (a ? createData(a) : null))
+        requestMain(Main.GET_PATHS, undefined, (a) => {
+            if (a) createData(a)
+            if (getBackgrounds) downloadBackgrounds()
+        })
 
         sendMain(Main.REFRESH_SHOWS)
 
@@ -66,6 +72,8 @@
     </InputRow>
 
     <MaterialFolderPicker PICK_ID="DATA_SHOWS" label={translateText("settings.data_location", $dictionary)} value={$dataPath} on:change={updateDataPath} openButton={false} />
+
+    <MaterialToggleSwitch style="margin-top: 10px;" label="setup.get_backgrounds" title="media.backgrounds_tip" checked={getBackgrounds} on:change={(e) => (getBackgrounds = e.detail)} />
 
     <MaterialButton variant="outlined" class="start" style="font-size: 1.8em;padding: 15px;margin-top: 20px;" on:click={create} white>
         <Icon id="check" size={2.5} />
