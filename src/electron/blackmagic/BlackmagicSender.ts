@@ -102,6 +102,8 @@ export class BlackmagicSender {
         s[what] = set ? value : (s[what] || 0) + value
     }
     static initializationInProgress: { [key: string]: Promise<boolean> | undefined } = {}
+    // settings of the initialization in progress, to tell if a request made meanwhile still has to be applied
+    static initializationSettings: { [key: string]: string | undefined } = {}
 
     // Audio buffers cache
     static silentAudioBuffers: { [key: string]: Buffer } = {}
@@ -156,17 +158,25 @@ export class BlackmagicSender {
     }
 
     static async initializeDevice(outputId: string, deviceIndex: number, displayModeName: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709") {
+        // Check if initialization is already in progress for this device. Wait for it, then apply these settings
+        // if they differ (e.g. the pixel format was changed while the previous change was still initializing).
+        const settingsKey = JSON.stringify([deviceIndex, displayModeName, pixelFormat, enableKeying, audioChannels, colorSpace])
+        let running = this.initializationInProgress[outputId]
+        while (running) {
+            console.log(`Initialization already in progress for ${outputId}, waiting for completion...`)
+            const runningSettings = this.initializationSettings[outputId]
+            const runningResult = await running.catch(() => false)
+
+            // another request may have started meanwhile
+            running = this.initializationInProgress[outputId]
+            if (!running && runningSettings === settingsKey) return runningResult
+        }
+
         const currentOutputDeviceIndex = this.playbackData[outputId]?.deviceIndex
         // prevent using a device if already in use by another output
         if (this.usedDeviceIndices.has(deviceIndex) && currentOutputDeviceIndex !== deviceIndex) {
             console.error(`Device index ${deviceIndex} is already in use by another output. Initialization aborted.`)
             return false
-        }
-
-        // Check if initialization is already in progress for this device
-        if (this.initializationInProgress[outputId]) {
-            console.log(`Initialization already in progress for ${outputId}, waiting for completion...`)
-            return this.initializationInProgress[outputId]
         }
 
         this.usedDeviceIndices.add(deviceIndex)
@@ -176,6 +186,7 @@ export class BlackmagicSender {
 
         // Store the promise to prevent concurrent attempts
         this.initializationInProgress[outputId] = initPromise
+        this.initializationSettings[outputId] = settingsKey
 
         try {
             const result = await initPromise
@@ -184,6 +195,7 @@ export class BlackmagicSender {
         } finally {
             // Clean up the promise when done
             delete this.initializationInProgress[outputId]
+            delete this.initializationSettings[outputId]
         }
     }
 
