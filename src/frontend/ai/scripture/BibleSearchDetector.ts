@@ -1,4 +1,6 @@
 import type { MatchResult } from "../../../types/ai/Ai"
+import type { SearchableBook } from "../../components/drawer/bible/bibleReferenceSearch"
+import { findReferenceInTranscript } from "./transcriptReferences"
 import type { BibleCacheData } from "./BibleCacheManager"
 import { normalizeMishearings } from "./mishearings"
 import { normalizeNumbers } from "./numbers"
@@ -56,6 +58,41 @@ export class BibleSearchDetector {
         }
 
         return null
+    }
+
+    // References in Ukrainian/Russian (or any language of the book names) with spoken numbers and imprecise book names:
+    // "Иоанна три шестнадцать", "перше послання до коринтян тринадцятий розділ", "Евангелие от Иоанна глава третья стих шестнадцатый"
+    private searchableBooks: SearchableBook[] | null = null
+    public findSpokenReferenceMatch(transcript: string, textMayContinue = false): MatchResult | null {
+        const books = (this.searchableBooks ??= this.cacheData.bookNames.map((name: string, i: number) => ({ number: this.cacheData.bookNumbers?.[i] ?? i + 1, names: [name] })))
+        const getChapterData = (bookNumber: number, chapter: number) => {
+            const bookName = this.cacheData.bookNames[books.findIndex((book) => book.number === bookNumber)]
+            return bookName ? this.cacheData.referenceIndex.get(`${bookName.toLowerCase()} ${chapter}`) : undefined
+        }
+        // only references that exist in this translation
+        const isValid = (bookNumber: number, chapter: number, verses: number[]) => {
+            const chapterData = getChapterData(bookNumber, chapter)
+            return !!chapterData && (!verses.length || verses[0] <= chapterData.verseCount)
+        }
+
+        const found = findReferenceInTranscript(transcript, books, isValid, { textMayContinue })
+        const chapterData = found && getChapterData(found.book, found.chapter)
+        if (!found || !chapterData) return null
+
+        const reference = `${chapterData.bookName} ${chapterData.chapterNumber}`
+        const startVerse = found.verses[0]
+        if (!startVerse) return { type: "scripture", content: `${reference}:1`, confidence: 75 }
+
+        // a continuous range ("16-18"), otherwise the first verse
+        const endVerse = found.verses[found.verses.length - 1]
+        const isRange = endVerse > startVerse && endVerse - startVerse + 1 === found.verses.length && endVerse <= chapterData.verseCount
+
+        return {
+            type: "scripture",
+            content: `${reference}:${startVerse}${isRange ? `-${endVerse}` : ""}`,
+            // misheard book names ("Изход", "Причи") are suggested, clear ones can be played right away
+            confidence: found.score >= 900 ? 98 : found.score >= 700 ? 90 : 80
+        }
     }
 
     public findStandaloneVerseMatch(cleanInput: string, currentlyOutputted?: string | null): MatchResult | null {
@@ -477,7 +514,7 @@ export class BibleSearchDetector {
     }
 
     private readonly DEBUG_MODE = false
-    public async search(transcript: string, currentlyOutputted: string, isCancelled?: () => boolean): Promise<MatchResult | null> {
+    public async search(transcript: string, currentlyOutputted: string, isCancelled?: () => boolean, textMayContinue = false): Promise<MatchResult | null> {
         if (this.DEBUG_MODE) console.log("[DETECTION] Starting search with transcript:", transcript)
         if (isCancelled?.()) return null
 
@@ -491,7 +528,7 @@ export class BibleSearchDetector {
         if (this.DEBUG_MODE) console.log("[DETECTION] Mishearings corrected:", mishearingsCorrected)
         if (this.DEBUG_MODE) console.log("[DETECTION] Mishearings normalized:", mishearingsNormalized)
 
-        const refMatch = this.findReferenceMatch(mishearingsNormalized) || this.findReferenceMatch(rawNormalized) || this.findStandaloneVerseMatch(mishearingsNormalized, currentlyOutputted) || this.findStandaloneVerseMatch(rawNormalized, currentlyOutputted)
+        const refMatch = this.findReferenceMatch(mishearingsNormalized) || this.findReferenceMatch(rawNormalized) || this.findSpokenReferenceMatch(transcript, textMayContinue) || this.findStandaloneVerseMatch(mishearingsNormalized, currentlyOutputted) || this.findStandaloneVerseMatch(rawNormalized, currentlyOutputted)
 
         if (this.DEBUG_MODE) console.log("[DETECTION] Reference match result:", refMatch)
 

@@ -131,3 +131,39 @@ export function isReferenceWithin(containerRef: string, targetRef: string): bool
 
     return true
 }
+
+// Speech arrives in pieces, so "Psalm 100" can be suggested before "Psalm 118:5" is finished.
+// True when earlierRef looks like an unfinished version of laterRef:
+// isUnfinishedReference("Psalm 100:1", "Psalm 118:5") = true
+// isUnfinishedReference("John 3:1", "John 3:16") = true
+// isUnfinishedReference("John 3:16", "John 3:17") = false
+export function isUnfinishedReference(earlierRef: string, laterRef: string): boolean {
+    const earlier = parseLooseReference(earlierRef)
+    const later = parseLooseReference(laterRef)
+    if (!earlier || !later || earlier.book !== later.book) return false
+    if (earlier.chapter === later.chapter && earlier.startVerse === later.startVerse && earlier.endVerse === later.endVerse) return false
+
+    // only a single verse can be unfinished
+    if (earlier.endVerse !== earlier.startVerse) return false
+
+    if (earlier.chapter === later.chapter) return earlier.startVerse === 1 || isNumberStart(earlier.startVerse, later.startVerse)
+    return earlier.startVerse === 1 && isNumberStart(earlier.chapter, later.chapter)
+}
+
+// "сто" is the start of "сто восемнадцать", "двадцать" of "двадцать пять"
+function isNumberStart(start: number, full: number): boolean {
+    if (full <= start) return false
+    const zeros = String(start).length - String(start).replace(/0+$/, "").length
+    if (!zeros) return false
+    return full - start < 10 ** zeros
+}
+
+// book names can contain hyphens and digits ("1-е Иоанна")
+function parseLooseReference(ref: string) {
+    const match = ref.trim().match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/u)
+    if (!match) return null
+
+    const [, book, chapter, start, end] = match
+    const startVerse = parseInt(start, 10)
+    return { book: book.trim().toLowerCase(), chapter: parseInt(chapter, 10), startVerse, endVerse: end ? parseInt(end, 10) : startVerse }
+}

@@ -5,7 +5,7 @@
 type NumberWord = { regex: RegExp; value: number }
 
 // endings of ordinals and cardinals in all genders and cases
-const ENDING = "ь?(?:ый|ий|ій|ой|ая|яя|ое|ее|ого|его|ому|ему|ым|им|ім|ом|ем|ую|юю|ей|ые|ие|ых|их|ыми|ими|ої|ою|ий|а|я|е|є|ю|у|и|і|ь)"
+const ENDING = "ь?(?:ый|ий|ій|ой|ая|яя|ое|ее|ого|его|ому|ему|ым|им|ім|ом|ем|ую|юю|ей|ые|ие|ых|их|ыми|ими|ої|ою|а|я|е|є|ю|у|и|і|ь)"
 
 function stem(stems: string, value: number, ending = ENDING): NumberWord {
     return { regex: new RegExp(`^(?:${stems})${ending}$`, "u"), value }
@@ -84,8 +84,10 @@ function getPlaces(value: number) {
 }
 
 // words around the numbers that are not needed for the reference
-const CHAPTER_WORDS = /^(?:глава|главы|главе|главу|глав|главою|гл|розділ|розділу|розділі|розділом|розд|роздел|раздел|раздела|разделе|chapter)$/u
-const VERSE_WORDS = /^(?:стих|стиха|стихи|стихов|стихе|стиху|стихом|ст|вірш|вірша|вірші|віршів|віршу|віршем|верш|верша|вершин|сте|verse|verses)$/u
+export const CHAPTER_WORD_PATTERN = "глава|главы|главе|главу|глав|главой|главою|гл|розділ|розділу|розділі|розділом|розд|роздел|раздел|раздела|разделе|chapter"
+const VERSE_WORD_PATTERN = "стих|стиха|стихи|стихов|стихе|стиху|стихом|ст|вірш|вірша|вірші|віршів|віршу|віршем|верш|верша|вершин|сте|verse|verses"
+const CHAPTER_WORDS = new RegExp(`^(?:${CHAPTER_WORD_PATTERN})$`, "u")
+const VERSE_WORDS = new RegExp(`^(?:${VERSE_WORD_PATTERN})$`, "u")
 
 /**
  * Replace spoken numbers ("двадцать третий") with digits and remove words like "глава"/"стих". Returns the text unchanged if it has none.
@@ -163,8 +165,12 @@ function isReferenceWord(word: string) {
     return getNumberValue(normalized) !== null || CHAPTER_WORDS.test(normalized) || VERSE_WORDS.test(normalized) || CONNECTOR_WORDS.test(normalized)
 }
 
+// "пятая глава Бытия десятый стих" / "розділ третій Івана шістнадцятий вірш" -> "Бытия 5 10" / "Івана 3 16"
+const CHAPTER_BEFORE_BOOK = new RegExp(`(?<![\\p{L}\\d])(?:(\\d+)[,.]?\\s+(?:${CHAPTER_WORD_PATTERN})|(?:${CHAPTER_WORD_PATTERN})[,.]?\\s+(\\d+))[,.]?\\s+((?:[\\p{L}'’ʼ-]+\\s+){0,2}[\\p{L}'’ʼ-]{3,})[,.]?\\s+(\\d+)[,.]?\\s+(?:${VERSE_WORD_PATTERN})(?![\\p{L}])`, "giu")
+
 function cleanReferenceWords(text: string) {
-    let value = text
+    let value = text.replace(CHAPTER_BEFORE_BOOK, (_match, chapterBefore, chapterAfter, book, verse) => `${book} ${chapterBefore || chapterAfter} ${verse}`)
+    value = value
         .split(/\s+/)
         .filter((word) => !CHAPTER_WORDS.test(normalizeWord(word)) && !VERSE_WORDS.test(normalizeWord(word)))
         .join(" ")

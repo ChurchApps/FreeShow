@@ -58,6 +58,36 @@
     //     nemotron: { label: "Nemotron" }
     // }
     $: selectedEngine = $ai.stt?.engine || resolveSttEngine()
+
+    // LANGUAGE
+
+    // Nemotron detects the language itself, but setting it gives better results (e.g. Russian or Ukrainian Bible references)
+    const languages = [
+        { value: "", label: "Auto" },
+        { value: "uk", label: "Українська" },
+        { value: "ru", label: "Русский" },
+        { value: "en", label: "English" },
+        { value: "de", label: "Deutsch" },
+        { value: "es", label: "Español" },
+        { value: "fr", label: "Français" },
+        { value: "it", label: "Italiano" },
+        { value: "nl", label: "Nederlands" },
+        { value: "pl", label: "Polski" },
+        { value: "pt", label: "Português" },
+        { value: "nb", label: "Norsk" }
+    ]
+
+    $: engineOptions = $ai.stt?.engineOptions?.[selectedEngine] || {}
+    function updateEngineOption(key: "language", value: string) {
+        ai.update((a) => {
+            if (!a.stt) a.stt = {}
+            if (!a.stt.engineOptions) a.stt.engineOptions = {}
+            if (!a.stt.engineOptions[selectedEngine]) a.stt.engineOptions[selectedEngine] = {}
+            a.stt.engineOptions[selectedEngine][key] = value || undefined
+
+            return a
+        })
+    }
 </script>
 
 <Title label="ai.transcription" icon="microphone" />
@@ -79,6 +109,7 @@
 
 {#if status?.ready}
     <MaterialDropdown label="midi.input" options={microphones} value={options.micDeviceId || ""} on:change={(e) => updateValue("micDeviceId", e.detail)} />
+    <MaterialDropdown label="captions.language" options={languages} value={engineOptions.language || ""} on:change={(e) => updateEngineOption("language", e.detail)} />
 {:else}
     <Tip type="warning" value={status?.error || "No model available."} />
 {/if}

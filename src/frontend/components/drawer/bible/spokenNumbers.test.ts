@@ -44,6 +44,24 @@ describe("spoken numbers", () => {
         expect(spokenNumbersToDigits("Иоанна три шестнадцать и восемнадцать")).toBe("Иоанна 3 16,18")
     })
 
+    it("moves the chapter said before the book name after it", () => {
+        expect(spokenNumbersToDigits("Пятая глава Бытия десятый стих", true)).toBe("Бытия 5 10")
+        expect(spokenNumbersToDigits("розділ третій Івана шістнадцятий вірш", true)).toBe("Івана 3 16")
+        expect(spokenNumbersToDigits("первое послание Иоанна первая глава девятый стих", true)).toBe("1 послание Иоанна 1 9")
+    })
+
+    it("splits quickly said numbers", () => {
+        // "пятьдесять" (with "ь") is "пять десять", not 50
+        expect(spokenNumbersToDigits("Буття п'ятьдесять", true)).toBe("Буття 5 10")
+        expect(spokenNumbersToDigits("Бытие пятьдесят", true)).toBe("Бытие 50")
+        expect(spokenNumbersToDigits("Євреїв один-два", true)).toBe("Євреїв 1-2")
+    })
+
+    it("drops chapter and verse words in any form", () => {
+        expect(spokenNumbersToDigits("Иоанна третьей главой шестнадцатым стихом", true)).toBe("Иоанна 3 16")
+        expect(spokenNumbersToDigits("Ивана третий роздел шестнадцать вершин", true)).toBe("Ивана 3 16")
+    })
+
     it("keeps book names and digits as they are", () => {
         expect(spokenNumbersToDigits("Второзаконие 6:4")).toBe("Второзаконие 6:4")
         expect(spokenNumbersToDigits("Повторення Закону")).toBe("Повторення Закону")
