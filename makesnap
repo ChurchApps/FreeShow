@@ -1,11 +1,18 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
 
-version=$(grep "\"version\"" package.json | cut -d ":" -f 2 | cut -d "\"" -f 2)
+get_version() {
+    local vers
+    IFS=': ' read -r _ vers _ <<< "$(grep '"version"' package.json)"
+    vers=${vers#'"'}
+    echo "${vers%'",'}"
+}
+
+version=$(get_version)
 arch="$(uname -m)"
 app_dir="dist/linux-unpacked"
 
-if [ "$arch" = "aarch64" ]; then
+if [[ "$arch" == "aarch64" ]]; then
   app_dir="dist/linux-arm64-unpacked"
   # GCC 15 on arm64 can fail compiling @discordjs/opus unless this warning is not treated as an error.
   CFLAGS="-Wno-error=implicit-function-declaration" npm install
@@ -22,7 +29,7 @@ cp config/building/snapcraft.yaml snap/snapcraft.yaml
 sed -i "s/version:.*/version: ${version}/" snap/snapcraft.yaml
 sed -i "s|source: dist/linux-unpacked/|source: ${app_dir}/|" snap/snapcraft.yaml
 libvips_dir="node_modules/@img/sharp-libvips-linux-$(node -p 'process.arch')"
-if [ -d "$libvips_dir" ]; then
+if [[ -d "$libvips_dir" ]]; then
   mkdir -p "$app_dir/resources/app.asar.unpacked/node_modules/@img"
   cp -a "$libvips_dir" "$app_dir/resources/app.asar.unpacked/node_modules/@img/"
 fi
