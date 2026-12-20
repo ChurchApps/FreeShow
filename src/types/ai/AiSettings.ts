@@ -21,6 +21,7 @@ export interface SttEngineOptions {
     customPath?: string
 
     language?: string // transcription language
+    hotwords?: string[] // words the engine should favour: the book names of the open Bible
     model?: string
     customModelPath?: string
 

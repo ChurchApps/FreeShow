@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import fs from "fs"
 import path from "path"
-import { buildReferenceText, findBookMatches, parseChapterAndVerses, smartReferenceSearch, type SearchableBook } from "./bibleReferenceSearch"
+import { buildReferenceText, findBookMatches, getSpokenBookAliases, parseChapterAndVerses, smartReferenceSearch, type SearchableBook } from "./bibleReferenceSearch"
 
 const toBooks = (names: string[]): SearchableBook[] => names.map((name, i) => ({ number: i + 1, names: [name] }))
 
@@ -443,5 +443,19 @@ describe("real translations", () => {
                 if (numbers.has(number)) expect(smartReferenceSearch(query, books).book, query).toBe(number)
             })
         })
+    })
+})
+
+describe("book names for speech recognition", () => {
+    const names = getSpokenBookAliases()
+
+    it("has the Ukrainian and Russian names of the 66 books", () => {
+        ;["буття", "бытие", "галатів", "галатам", "1 хронік", "1 паралипоменон", "об'явлення", "откровение"].forEach((name) => expect(names, name).toContain(name))
+    })
+
+    it("leaves out abbreviations and English names", () => {
+        expect(names.every((name) => name.replace(/[^\p{L}]/gu, "").length >= 4)).toBe(true)
+        expect(names.some((name) => /[a-z]/i.test(name))).toBe(false)
+        expect(new Set(names).size).toBe(names.length)
     })
 })

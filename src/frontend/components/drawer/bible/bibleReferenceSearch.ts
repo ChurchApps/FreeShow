@@ -101,6 +101,19 @@ const BOOK_ALIASES: string[] = [
     "об'явлення,одкровення,апокаліпсис,об,одкр|откровение,откр,апокалипсис|revelation,rev,rv,apocalypse"
 ]
 
+/** The usual Ukrainian and Russian names of the 66 books (not abbreviations), e.g. for a speech model's vocabulary. */
+export function getSpokenBookAliases(): string[] {
+    const names = new Set<string>()
+    for (let number = 1; number <= BOOK_ALIASES.length; number++) {
+        getAliases(number)
+            .slice(0, 2)
+            .flat()
+            .filter((name) => name.replace(/[^\p{L}]/gu, "").length >= 4)
+            .forEach((name) => names.add(name))
+    }
+    return [...names]
+}
+
 const ALIAS_LANGUAGES = 3 // uk | ru | en
 function getAliases(bookNumber: number): string[][] {
     const entry = BOOK_ALIASES[bookNumber - 1]

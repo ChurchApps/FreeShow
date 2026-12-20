@@ -1,7 +1,6 @@
-import { execFileSync } from "child_process"
 import fs from "fs"
 import path from "path"
-import type { DownloadManager } from "./DownloadManager"
+import { extractTar, type DownloadManager } from "./DownloadManager"
 
 const SHERPA_VERSION = "2.0.1"
 const SUPPORTED_TARGETS = new Set(["win-x64", "win-arm64", "win-ia32", "darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"])
@@ -25,8 +24,8 @@ export async function ensureSherpaRuntime(runtimeDir: string, dlm: DownloadManag
         try {
             console.info(`[sherpa-onnx] Downloading ${pkg}...`)
             await dlm.downloadFile(`https://registry.npmjs.org/${pkg}/-/${pkg}-${SHERPA_VERSION}.tgz`, tgz)
-            fs.mkdirSync(dest, { recursive: true })
-            execFileSync("tar", ["-xzf", tgz, "-C", dest, "--strip-components=1"])
+            await fs.promises.mkdir(dest, { recursive: true })
+            await extractTar(["-xzf", tgz, "-C", dest, "--strip-components=1"])
         } finally {
             dlm.safeUnlink(tgz)
         }

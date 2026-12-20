@@ -1856,6 +1856,8 @@
         "confidence_ask": "Always ask",
         "confidence_highest": "If confident",
         "confidence_high": "If high confidence",
-        "confidence_medium": "If medium confidence"
+        "confidence_medium": "If medium confidence",
+        "engine_nemotron_hint": "Transcribes as you speak, so references are picked up almost immediately. Supports around 40 languages.",
+        "engine_parakeet_hint": "Writes each phrase when the speaker pauses. More accurate for Ukrainian and Russian, and knows the book names of the open Bible. 25 European languages."
     }
 }

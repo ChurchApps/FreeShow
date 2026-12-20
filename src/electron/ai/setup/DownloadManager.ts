@@ -1,9 +1,11 @@
+import { execFile } from "child_process"
 import crypto from "crypto"
 import { net } from "electron"
 import fs from "fs"
 import path from "path"
 import { Readable } from "stream"
 import { pipeline } from "stream/promises"
+import { promisify } from "util"
 import { ToMain } from "../../../types/IPC/ToMain"
 import { sendToMain } from "../../IPC/main"
 
@@ -14,6 +16,14 @@ export interface AiDownloadOptions {
 
 const PROGRESS_INTERVAL = 200
 const MAX_ATTEMPTS = 3
+
+const execFileAsync = promisify(execFile)
+
+// extracting runs as a child process so the main process (and with it every window) stays responsive:
+// unpacking the ~490 MB Parakeet bzip2 archive takes long enough that execFileSync froze the app
+export async function extractTar(args: string[]): Promise<void> {
+    await execFileAsync("tar", args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })
+}
 
 export class DownloadManager {
     key: string
@@ -85,14 +95,15 @@ export class DownloadManager {
                 let lastProgressAt = 0
 
                 const body = Readable.fromWeb(response.body as any)
+                // a chunk arrives every few KB: report at most every PROGRESS_INTERVAL ms, or the flood of
+                // IPC messages (tens of thousands for a large model) locks up the renderer
                 body.on("data", (chunk: Buffer) => {
                     downloadedBytes += chunk.length
-                    if (options.onProgress) {
-                        options.onProgress(downloadedBytes, totalBytes)
-                    } else if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL) {
-                        lastProgressAt = Date.now()
-                        this.sendProgress(downloadedBytes, totalBytes, "downloading")
-                    }
+                    const now = Date.now()
+                    if (now - lastProgressAt < PROGRESS_INTERVAL) return
+                    lastProgressAt = now
+                    if (options.onProgress) options.onProgress(downloadedBytes, totalBytes)
+                    else this.sendProgress(downloadedBytes, totalBytes, "downloading")
                 })
 
                 try {
@@ -104,6 +115,9 @@ export class DownloadManager {
                     if (this.isAbortError(err) || attempt >= MAX_ATTEMPTS) throw err
                     continue
                 }
+
+                if (options.onProgress) options.onProgress(downloadedBytes, totalBytes)
+                else this.sendProgress(downloadedBytes, totalBytes, "downloading")
 
                 await fs.promises.rename(partPath, destPath)
                 return

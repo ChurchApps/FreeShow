@@ -3,9 +3,10 @@ import { ToMain } from "../../../types/IPC/ToMain"
 import { sendToMain } from "../../IPC/main"
 import { LocalModelManager } from "../setup/LocalModelManager"
 import { NemotronTranscriber } from "./models/NemotronTranscriber"
+import { ParakeetTranscriber } from "./models/ParakeetTranscriber"
 import type { TranscriberSegment } from "./sttHelper"
 
-type SttEngine = NemotronTranscriber
+type SttEngine = NemotronTranscriber | ParakeetTranscriber
 type SegmentListener = (segment: TranscriberSegment) => void
 
 const sanitizeError = (msg: string) => msg.replace(/\s+/g, " ").trim().slice(0, 200)
@@ -67,11 +68,23 @@ export class SpeechToText {
         this.transcriberEngine?.pushAudio(buffer)
     }
 
+    // book names of the open Bible, for the engines that can be biased towards them
+    static setHotwords(hotwords: string[]) {
+        const engine = this.transcriberEngine
+        if (engine && "setHotwords" in engine) engine.setHotwords(hotwords)
+    }
+
     private static async createEngine(engine: string, options: SttEngineOptions): Promise<{ transcriber: SttEngine } | { error: string }> {
         if (engine === "nemotron") {
             const status = await LocalModelManager.getStatus("nemotron")
             if (!status.ready) return { error: status.error || "Nemotron could not be initialized" }
             return { transcriber: new NemotronTranscriber({ ...options }, this.onSegment, this.onError, this.onInterim) }
+        }
+
+        if (engine === "parakeet") {
+            const status = await LocalModelManager.getStatus("parakeet")
+            if (!status.ready) return { error: status.error || "Parakeet could not be initialized" }
+            return { transcriber: new ParakeetTranscriber({ ...options }, this.onSegment, this.onError, this.onInterim) }
         }
 
         console.error(`Unknown STT engine: ${engine}`)
