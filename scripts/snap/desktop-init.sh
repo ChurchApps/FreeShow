@@ -1,5 +1,5 @@
-#!/bin/bash -e
-
+#!/usr/bin/env bash
+set -e
 #################
 # Launcher init #
 #################
@@ -8,7 +8,7 @@ SNAP_DESKTOP_COMPONENTS_NEED_UPDATE="true"
 
 # shellcheck source=/dev/null
 . "$SNAP_USER_DATA/.last_revision" 2>/dev/null || true
-if [ "$SNAP_DESKTOP_LAST_REVISION" = "$SNAP_REVISION" ]; then
+if [[ "$SNAP_DESKTOP_LAST_REVISION" = "$SNAP_REVISION" ]]; then
   SNAP_DESKTOP_COMPONENTS_NEED_UPDATE="false"
 else
   echo "SNAP_DESKTOP_LAST_REVISION=$SNAP_REVISION" > "$SNAP_USER_DATA/.last_revision"
@@ -25,13 +25,13 @@ if [[ -f "$XDG_CONFIG_HOME/user-dirs.dirs.md5sum" && -f "$XDG_CONFIG_HOME/user-d
   fi
 fi
 
-if [ "$SNAP_ARCH" == "amd64" ]; then
+if [[ "$SNAP_ARCH" == "amd64" ]]; then
   ARCH="x86_64-linux-gnu"
-elif [ "$SNAP_ARCH" == "armhf" ]; then
+elif [[ "$SNAP_ARCH" == "armhf" ]]; then
   ARCH="arm-linux-gnueabihf"
-elif [ "$SNAP_ARCH" == "arm64" ]; then
+elif [[ "$SNAP_ARCH" == "arm64" ]]; then
   ARCH="aarch64-linux-gnu"
-elif [ "$SNAP_ARCH" == "ppc64el" ]; then
+elif [[ "$SNAP_ARCH" == "ppc64el" ]]; then
   ARCH="powerpc64le-linux-gnu"
 else
   ARCH="$SNAP_ARCH-linux-gnu"
@@ -39,7 +39,7 @@ fi
 
 SNAP_DESKTOP_ARCH_TRIPLET="$ARCH"
 
-if [ -f "$SNAP/lib/bindtextdomain.so" ]; then
+if [[ -f "$SNAP/lib/bindtextdomain.so" ]]; then
   export LD_PRELOAD="$LD_PRELOAD:$SNAP/lib/bindtextdomain.so"
 fi
 
