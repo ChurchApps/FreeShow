@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import type { History, HistoryNew, HistoryTypes } from "../../../types/History"
-import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, undoHistory } from "../../stores"
+import { activeEdit, activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, refreshEditSlide, refreshTextBoxes, undoHistory } from "../../stores"
+import { isTypingTarget } from "../../utils/shortcutsHelper"
 import { redoHistory } from "./../../stores"
 import { areObjectsEqual, clone } from "./array"
 import { historyActions } from "./historyActions"
@@ -289,9 +290,37 @@ export function historyNew(type: HistoryTypes, value: any) {
     })
 }
 
+// text typed in a show slide is stored in the app history
+function isSlideText(elem: Element | null) {
+    if (!elem?.matches(".editItem .edit[data-textbox]")) return false
+    return !["overlay", "template"].includes(get(activeEdit).type || "")
+}
+
+// all other text (input fields, overlays, templates, stage) only has the browser history
+function runInTextField(command: "undo" | "redo") {
+    const elem = document.activeElement
+    if (!isTypingTarget(elem) || isSlideText(elem)) return false
+
+    // no more text changes, but the item itself might have been changed
+    if ((elem as HTMLElement).isContentEditable && !document.queryCommandEnabled(command)) return false
+
+    document.execCommand(command)
+    return true
+}
+
+// the editor does not update by itself when the text is changed by something else
+function refreshEditor(historyId: string) {
+    const isTextChange = historyId === "SHOW_ITEMS"
+    if (isTextChange) refreshTextBoxes.update((a) => a + 1)
+
+    // keep focus & caret when undoing while typing
+    if (isTextChange && isSlideText(document.activeElement)) return
+    if (get(activePage) === "edit") refreshEditSlide.set(true)
+}
+
 export const undo = () => {
+    if (runInTextField("undo")) return
     if (!get(undoHistory).length) return
-    if (document.activeElement?.classList?.contains("edit") && !document.activeElement?.closest(".editItem")) return
 
     let lastUndo: any
     undoHistory.update((uh) => {
@@ -313,6 +342,7 @@ export const undo = () => {
             rh.push(lastUndo)
             return rh.slice(-get(historyCacheCount))
         })
+        refreshEditor(lastUndo.type)
         return
     }
 
@@ -323,11 +353,12 @@ export const undo = () => {
     if (get(isDev)) console.info("UNDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastUndo!, true)
+    refreshEditor(lastUndo.id)
 }
 
 export const redo = () => {
+    if (runInTextField("redo")) return
     if (!get(redoHistory).length) return
-    if (document.activeElement?.classList?.contains("edit") && !document.activeElement?.closest(".editItem")) return
 
     let lastRedo: any
     redoHistory.update((rh) => {
@@ -351,6 +382,7 @@ export const redo = () => {
             a.push(lastRedo)
             return a.slice(-get(historyCacheCount))
         })
+        refreshEditor(lastRedo.type)
         return
     }
 
@@ -361,6 +393,7 @@ export const redo = () => {
     if (get(isDev)) console.info("REDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastRedo!, false)
+    refreshEditor(lastRedo.id)
 }
 
 // {

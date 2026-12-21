@@ -6,6 +6,11 @@ export function pasteText(elem: any) {
         .then((clipText: string) => {
             // format html escape characters
             clipText = clipText.toString()
+            if (!clipText) return
+
+            // insert as a regular edit so it can be undone
+            if (document.activeElement === elem && document.execCommand("insertText", false, clipText)) return
+
             if (elem.nodeName === "INPUT" || elem.nodeName === "TEXTAREA") elem.value = insertValue(elem, clipText)
             else pasteInDom(elem, clipText)
         })
