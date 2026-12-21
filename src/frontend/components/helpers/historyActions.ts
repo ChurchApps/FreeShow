@@ -424,10 +424,10 @@ function handleSlides(obj, data, initializing) {
     }
 
     // add all slides first, because child slides that don't exist yet are removed from the parent when getting the layout ref
-    const newSlides = deleting ? [] : slides.filter((a) => a.id)
+    const newSlides = deleting ? [] : slides.filter((slide) => slide.id)
     if (newSlides.length) {
         _show(showId)
-            .slides(newSlides.map((a) => a.id))
+            .slides(newSlides.map((slide) => slide.id))
             .add(clone(newSlides))
     }
 
