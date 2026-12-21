@@ -9,6 +9,7 @@ import { ToMain } from "../../../types/IPC/ToMain"
 import type { Show } from "../../../types/Show"
 import { sendToMain } from "../../IPC/main"
 import { ChurchAppsConnect } from "./ChurchAppsConnect"
+import { createProviderMediaResolver } from "./ChurchAppsProviderMedia"
 import { ChurchAppsShowBuilder } from "./ChurchAppsShowBuilder"
 import type { FeedFile, VenueFeed } from "./types"
 import { getLessonsApiUrl } from "./types"
@@ -56,9 +57,10 @@ export class ChurchAppsImport {
         if (plan.contentType === "venue" && plan.contentId) await this.fetchVenueFeed(plan.contentId)
 
         if (planItems?.length) {
+            const resolveMedia = createProviderMediaResolver(plan)
             for (const pi of planItems) {
                 if (pi.itemType && pi.itemType !== "header" && !pi.children?.length) {
-                    const result = await this.processChildItem(pi)
+                    const result = await this.processChildItem(pi, resolveMedia)
                     if (result) {
                         this.shows.push({ id: result.showId, ...result.show })
                         projectItems.push({ type: "show", id: result.showId, scheduleLength: result.seconds })
@@ -76,7 +78,7 @@ export class ChurchAppsImport {
                 })
 
                 for (const child of pi.children || []) {
-                    const result = await this.processChildItem(child)
+                    const result = await this.processChildItem(child, resolveMedia)
                     if (result) {
                         this.shows.push({ id: result.showId, ...result.show })
                         projectItems.push({ type: "show", id: result.showId, scheduleLength: result.seconds })
@@ -130,8 +132,14 @@ export class ChurchAppsImport {
         }
     }
 
-    private static async processChildItem(child: any): Promise<{ showId: string; show: Show; seconds: number } | null> {
+    private static async processChildItem(child: any, resolveMedia: ReturnType<typeof createProviderMediaResolver>): Promise<{ showId: string; show: Show; seconds: number } | null> {
         switch (child.itemType) {
+            case "providerSection":
+            case "providerPresentation":
+            case "providerFile": {
+                const files = await resolveMedia(child)
+                return files.length ? ChurchAppsShowBuilder.createMediaShow(child, files) : null
+            }
             case "arrangementKey":
                 return this.loadArrangementKey(child.churchId, child.relatedId)
             case "lessonSection":
