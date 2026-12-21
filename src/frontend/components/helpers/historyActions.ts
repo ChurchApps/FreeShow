@@ -423,6 +423,13 @@ function handleSlides(obj, data, initializing) {
         if (data.layout?.backgrounds?.[1]) data.layout.backgrounds.reverse()
     }
 
+    const newSlides = deleting ? [] : slides.filter((slide) => slide.id)
+    if (newSlides.length) {
+        _show(showId)
+            .slides(newSlides.map((slide) => slide.id))
+            .add(clone(newSlides))
+    }
+
     let insertOffset = 0
     slides.forEach((slide, i) => {
         const hasSlideIndex = slide.index !== undefined
