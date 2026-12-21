@@ -416,6 +416,7 @@ export class OutputLifecycle {
         output.osr = false
         if (RenderGroups.isRegistered(id)) RenderGroups.setRenderable(id, false)
         OutputPresenter.stop(id)
+        MediaLayers.removeOutput(id)
         this.stopOsrPaintDrive(id)
         try {
             this.osrCaptureAddon?.releasePool?.(id)
