@@ -774,8 +774,8 @@
                 startNewHistoryStep()
             },
             getStyle,
-            setPasting: (p: boolean) => {
-                pasting = p
+            setPasting: (isPasting: boolean) => {
+                pasting = isPasting
             }
         }
     }

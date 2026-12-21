@@ -311,7 +311,7 @@ function runInTextField(command: "undo" | "redo") {
 // the editor does not update by itself when the text is changed by something else
 function refreshEditor(historyId: string) {
     const isTextChange = historyId === "SHOW_ITEMS"
-    if (isTextChange) refreshTextBoxes.update((a) => a + 1)
+    if (isTextChange) refreshTextBoxes.update((count) => count + 1)
 
     // keep focus & caret when undoing while typing
     if (isTextChange && isSlideText(document.activeElement)) return
