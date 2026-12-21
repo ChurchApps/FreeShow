@@ -423,6 +423,14 @@ function handleSlides(obj, data, initializing) {
         if (data.layout?.backgrounds?.[1]) data.layout.backgrounds.reverse()
     }
 
+    // add all slides first, because child slides that don't exist yet are removed from the parent when getting the layout ref
+    const newSlides = deleting ? [] : slides.filter((a) => a.id)
+    if (newSlides.length) {
+        _show(showId)
+            .slides(newSlides.map((a) => a.id))
+            .add(clone(newSlides))
+    }
+
     let insertOffset = 0
     slides.forEach((slide, i) => {
         const hasSlideIndex = slide.index !== undefined
