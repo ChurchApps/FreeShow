@@ -90,7 +90,6 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     }
 
     if (!shouldDuplicate && window.getSelection()?.toString()) {
-        // let the textbox handle it, to keep text formatting
         if ((activeField as HTMLElement | null)?.isContentEditable && document.execCommand("copy")) return
 
         navigator.clipboard.writeText(window.getSelection()!.toString())
@@ -135,7 +134,7 @@ export function paste(clip: Clipboard | null = null, extraData: any = {}, custom
     // activeElem.tagName !== "BODY"
     // if (clip.id === null || activeElem?.classList?.contains("edit")) {
 
-    // slide textbox has its own paste function (EditboxLines)
+    // edit item has its own paste function
     if (!isDuplicating && activeElem?.matches(".edit[data-textbox]")) {
         triggerFunction("paste_text")
         return
@@ -186,7 +185,6 @@ export function cut(clip: Clipboard | null = null) {
 
     // Handle text directly
     if (window.getSelection()?.toString()) {
-        // let the textbox handle it, so the removed text is saved
         if ((activeField as HTMLElement | null)?.isContentEditable && document.execCommand("cut")) return
 
         const selection = window.getSelection()!

@@ -197,14 +197,12 @@ export function keydown(e: KeyboardEvent) {
 
         // use default input shortcuts on supported devices
         const exeption = ["e", "i", "n", "o", "s", "a", "x"]
-        // macOS has no default action for these, because the app menu does not use the native edit roles
         const passthrough = get(os).platform === "darwin" ? [...exeption, "c", "v", "z", "Z", "y"] : exeption
 
         const activeElem = document.activeElement
         if (key === "i" && activeElem?.closest(".editItem")) return
         const isTyping = isTypingTarget(activeElem)
         if (isTyping && !passthrough.includes(key)) return
-        // already pasted by the textbox
         if (key === "v" && e.defaultPrevented) return
 
         key = key.toLowerCase()
@@ -215,7 +213,6 @@ export function keydown(e: KeyboardEvent) {
             return
         }
 
-        // cut/paste is handled here when typing, so prevent any default action from doing it twice
         const preventDefaults = isTyping ? ["z", "y", "x", "v"] : ["z", "y"]
         const invokeCtrlShortcut = (k: string) => {
             if (!k) return false

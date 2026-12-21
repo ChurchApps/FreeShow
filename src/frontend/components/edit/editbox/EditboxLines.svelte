@@ -140,7 +140,6 @@
         setCaret(textElem, caret)
     }
 
-    // undo/redo can change the text without changing the style
     let textRefreshCount = $refreshTextBoxes
     $: if ($refreshTextBoxes !== textRefreshCount) {
         textRefreshCount = $refreshTextBoxes
@@ -151,7 +150,6 @@
         if (isFocused) storeCurrentCaretPos()
         const caret = { ...lastCaretPos }
 
-        // wait for the changed item
         await tick()
 
         if (isFocused && caret.line > -1) await refreshStyleAndRestoreCaret(caret)
@@ -268,7 +266,6 @@
         })
     }
 
-    // unique start value, so a reopened textbox does not add to a previous history step
     let HISTORY_UPDATE_KEY = Date.now()
     let updates = 0
     let recentKeyboardLineMutationAt = 0
@@ -768,7 +765,6 @@
             lastCaretPos,
             getNewLines,
             updateLines: (newLines: Line[]) => {
-                // cut/paste should be undone separately from any typing
                 startNewHistoryStep()
                 updateLines(newLines)
                 startNewHistoryStep()
@@ -783,7 +779,6 @@
         EditboxPaste.paste(e, clipboardText, clipboardHtml, getPasteContext())
     }
 
-    // paste from the app menu
     $: if ($activeTriggerFunction === "paste_text") pasteIfFocused()
     function pasteIfFocused() {
         if (textElem && document.activeElement === textElem) EditboxPaste.handlePaste(null, getPasteContext())

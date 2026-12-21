@@ -290,30 +290,25 @@ export function historyNew(type: HistoryTypes, value: any) {
     })
 }
 
-// text typed in a show slide is stored in the app history
 function isSlideText(elem: Element | null) {
     if (!elem?.matches(".editItem .edit[data-textbox]")) return false
     return !["overlay", "template"].includes(get(activeEdit).type || "")
 }
 
-// all other text (input fields, overlays, templates, stage) only has the browser history
 function runInTextField(command: "undo" | "redo") {
     const elem = document.activeElement
     if (!isTypingTarget(elem) || isSlideText(elem)) return false
 
-    // no more text changes, but the item itself might have been changed
     if ((elem as HTMLElement).isContentEditable && !document.queryCommandEnabled(command)) return false
 
     document.execCommand(command)
     return true
 }
 
-// the editor does not update by itself when the text is changed by something else
 function refreshEditor(historyId: string) {
     const isTextChange = historyId === "SHOW_ITEMS"
     if (isTextChange) refreshTextBoxes.update((count) => count + 1)
 
-    // keep focus & caret when undoing while typing
     if (isTextChange && isSlideText(document.activeElement)) return
     if (get(activePage) === "edit") refreshEditSlide.set(true)
 }

@@ -18,7 +18,6 @@ export function cutFromTextField(elem: Element | null): boolean {
     const selectionEnd = elem.selectionEnd
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) return true
 
-    // delete as a regular edit so it can be undone
     if (document.activeElement === elem && document.execCommand("delete")) return true
 
     elem.setRangeText("", selectionStart, selectionEnd, "start")
