@@ -4,9 +4,9 @@
     import { Main } from "../../../../../types/IPC/Main"
     import { ShowObj } from "../../../../classes/Show"
     import { findKnownCCLI, getMetaValue, getSongSelectUrl, hasCCLIBlock, hasSongMetadata, parseCCLINumber, setMetaValue } from "../../../../converters/titleSlide"
-    import { convertText, getQuickExample, trimNameFromString, type NewShowLook } from "../../../../converters/txt"
+    import { convertText, getQuickExample, getSongOrderPreview, trimNameFromString, type NewShowLook } from "../../../../converters/txt"
     import { mediaExtensions } from "../../../../values/extensions"
-    import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, popupData, quickTextCache, shows, special, splitLines, templates } from "../../../../stores"
+    import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, groups, popupData, quickTextCache, shows, special, splitLines, templates } from "../../../../stores"
     import { newToast } from "../../../../utils/common"
     import { translateText } from "../../../../utils/language"
     import { requestMain, sendMain } from "../../../../IPC/main"
@@ -42,7 +42,8 @@
     let values = {
         text: storedCache ? $quickTextCache.text : "",
         name: storedCache ? $quickTextCache.name : "",
-        origin: draft?.origin || ""
+        origin: draft?.origin || "",
+        order: draft?.order || ""
     }
     if ($quickTextCache.fromSearch || draft) quickTextCache.set({ name: values.name, text: values.text })
 
@@ -196,7 +197,7 @@
     $: titleSlide = look.titleSlide ?? hasSongMetadata(values.text)
 
     function selectTemplate() {
-        quickTextCache.set({ name: values.name, text: values.text, draft: { origin: values.origin, categoryId: selectedCategory?.id || "", showMore } })
+        quickTextCache.set({ name: values.name, text: values.text, draft: { origin: values.origin, categoryId: selectedCategory?.id || "", showMore, order: values.order } })
         popupData.set({ active: templateId, allowEmpty: true, revert: "show", trigger: (id: string) => setLook("template", id || "") })
         activePopup.set("select_template")
     }
@@ -216,6 +217,18 @@
 
     function openSongSelect() {
         sendMain(Main.URL, getSongSelectUrl(getSongTitle()))
+    }
+
+    // SONG ORDER
+
+    $: songOrder = selectedOption === "text" ? getSongOrderPreview(values.text, values.order) : null
+    $: songOrderProblems = songOrder ? [...songOrder.unknown, ...songOrder.missing] : []
+
+    function addToOrder(code: string) {
+        const order = values.order.trim()
+        // keep it readable when numbers are used
+        const separator = !order || (!/\d/.test(order + code) && !order.includes(" ")) ? "" : " "
+        values.order = order + separator + code
     }
 
     // CREATE
@@ -240,7 +253,7 @@
         let category = selectedCategory?.id?.length ? selectedCategory.id : null
 
         if (sections.length) {
-            convertText({ name, category, text, origin: values.origin, look: { ...look, background: categoryBackground || look.background, titleSlide } })
+            convertText({ name, category, text, origin: values.origin, order: values.order, look: { ...look, background: categoryBackground || look.background, titleSlide } })
         } else {
             let show = new ShowObj(false, category)
             show.name = checkName(name)
@@ -248,7 +261,7 @@
             history({ id: "UPDATE", newData: { data: show, remember: { project: $activeProject, index: selectedIndex } }, location: { page: "show", id: "show" } })
         }
 
-        values = { name: "", text: "", origin: "" }
+        values = { name: "", text: "", origin: "", order: "" }
         quickTextCache.set({ name: "", text: "" })
         activePopup.set(null)
     }
@@ -318,10 +331,24 @@
 {#if selectedOption === "text"}
     <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
 
-    <MaterialTextarea label="create_show.quick_lyrics" placeholder={getQuickExample()} value={values.text} autofocus={!values.text} rows={showMore ? 6 : Math.max(6, Math.min(12, values.text.split("\n").length))} on:input={(e) => changeValue(e)} />
+    <MaterialTextarea label="create_show.quick_lyrics" placeholder={getQuickExample()} value={values.text} autofocus={!values.text} groupLabels rows={showMore ? 6 : Math.max(6, Math.min(12, values.text.split("\n").length))} on:input={(e) => changeValue(e)} />
     <!-- WIP buttons for paste / format(remove chords, remove empty lines), etc. -->
 
     <List top={5}>
+        <MaterialTextInput label="create_show.song_order" title="create_show.song_order_tip" placeholder="VPCVPCC / V1 C V2 C" value={values.order} on:input={(e) => (values.order = e.detail || "")} />
+        {#if songOrder?.available.length || songOrderProblems.length}
+            <div class="song-order" title={translateText("create_show.song_order_tip")}>
+                {#if songOrder?.available.length}
+                    <span class="hint">{translateText("create_show.song_order_found")}:</span>
+                    {#each songOrder.available as part}
+                        <button class="part" style="--color: {$groups[part.type]?.color || 'var(--secondary)'};" title={part.text} on:click={() => addToOrder(part.code)}>{part.code}</button>
+                    {/each}
+                {/if}
+                {#if songOrderProblems.length}
+                    <span class="problem">{translateText("create_show.song_order_missing")}: {songOrderProblems.join(", ")}</span>
+                {/if}
+            </div>
+        {/if}
         <InputRow>
             <MaterialPopupButton label="info.template" value={templateId} name={$templates[templateId]?.name || ""} popupId="select_template" icon="templates" openEvent={selectTemplate} disabled={!!categoryTemplate} on:change={() => setLook("template", "")} allowEmpty />
             <MaterialFilePicker label="edit.background_media" value={categoryBackground || look.background} filter={{ name: "Media files", extensions: mediaExtensions }} disabled={!!categoryBackground} on:change={(e) => setLook("background", e.detail)} allowEmpty={!categoryBackground} />
@@ -358,3 +385,39 @@
 {:else if selectedOption === "web"}
     <WebSearch query={values.name} on:update={updateLyrics} />
 {/if}
+
+<style>
+    .song-order {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 4px 6px;
+        font-size: 0.85em;
+    }
+
+    .hint {
+        opacity: 0.6;
+    }
+
+    .part {
+        min-width: 28px;
+        padding: 2px 7px;
+        border: none;
+        border-left: 3px solid var(--color);
+        border-radius: 4px;
+        background-color: var(--primary-darkest);
+        color: var(--text);
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .part:hover {
+        background-color: var(--hover);
+    }
+
+    .problem {
+        color: var(--error, #ff4136);
+    }
+</style>

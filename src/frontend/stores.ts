@@ -163,7 +163,7 @@ export const exportOptions: Writable<any> = writable({ pdf: { rows: 5, columns: 
 // CACHE
 export const sortedShowsList: Writable<ShowList[]> = writable([])
 export const cachedShowsData: Writable<any> = writable({})
-export const quickTextCache: Writable<{ name: string; text: string; fromSearch?: boolean; draft?: { origin: string; categoryId: string; showMore: boolean } }> = writable({ name: "", text: "" })
+export const quickTextCache: Writable<{ name: string; text: string; fromSearch?: boolean; draft?: { origin: string; categoryId: string; showMore: boolean; order?: string } }> = writable({ name: "", text: "" })
 export const loadedMediaThumbnails: Writable<{ [key: string]: string }> = writable({})
 export const cachePath: Writable<string> = writable("")
 export const scriptureHistory: Writable<any[]> = writable([])

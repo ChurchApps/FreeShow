@@ -15,6 +15,7 @@ import { activePopup, activeProject, activeShow, alertMessage, categories, dicti
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
 import { createTitleSlide, getCredits, TITLE_TEMPLATE_ID } from "./titleSlide"
+import { applySongOrder, getAvailableCodes, SONG_ORDER_CODES } from "./songOrder"
 import { findPatterns } from "./txtAutoSections"
 
 export function getQuickExample() {
@@ -51,9 +52,8 @@ export function convertTexts(files: { content: string; name?: string; extension?
 /** look of a new show, "template" & "background" are optional */
 export type NewShowLook = { template?: string; background?: string; titleSlide?: boolean; license?: string }
 
-// convert a plain text input into a show
 // , onlySlides: boolean = false, { existingSlides } = { existingSlides: {} }
-export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, look = null }: any) {
+function parseSongText(text: string) {
     // remove empty spaces (as groups [] should be used for empty slides)
     // in "Text edit" spaces can be used to create empty "child" slides
     text = text.replaceAll("\r", "").replaceAll("\n \n", "\n\n")
@@ -139,6 +139,39 @@ export function convertText({ id = "", name = "", origin = "", category = null, 
     sections = patterns.sections
     labeled = patterns.indexes.map((a, i) => ({ type: a, text: sections[i] || "" }))
     labeled = checkRepeats(labeled)
+
+    return { labeled, plainTextMetadata, plainNotes, ccli, source, autoGroups }
+}
+
+/** letters for the song order, including the shortcuts of global groups */
+export function getSongOrderCodes() {
+    const codes = { ...SONG_ORDER_CODES }
+    Object.entries(get(groups)).forEach(([id, group]: [string, any]) => {
+        const shortcut = (group?.shortcut || "").toUpperCase()
+        if (/^[A-Z]$/.test(shortcut)) codes[shortcut] = id
+    })
+    return codes
+}
+
+const isSectionHeader = (line: string) => isHeaderLine(line, true)
+
+/** the sections a text would create, with the short codes that can be used in a song order */
+export function getSongOrderPreview(text: string, order = "") {
+    const { labeled } = parseSongText(text || "")
+    const codes = getSongOrderCodes()
+    const available = getAvailableCodes(labeled, isSectionHeader, codes)
+    const result = order.trim() ? applySongOrder(labeled, order, isSectionHeader, codes) : null
+    return { available, missing: result?.missing || [], unknown: result?.unknown || [] }
+}
+
+// convert a plain text input into a show
+// order: optional song order, e.g. "V1 C V2 C"
+export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, look = null, order = "" }: any) {
+    const parsed = parseSongText(text)
+    const { plainTextMetadata, plainNotes, ccli, source, autoGroups } = parsed
+    let labeled = parsed.labeled
+
+    if (order?.trim()) labeled = applySongOrder(labeled, order, isSectionHeader, getSongOrderCodes()).labeled
 
     if (!name) name = plainTextMetadata.title || trimNameFromString(labeled[0]?.text)
 
@@ -716,6 +749,8 @@ function removeSlideDuplicates(slides: { [key: string]: Slide }, layouts: SlideD
 
         Object.entries(replaceSlides).forEach(([oldId, newId]) => {
             layoutString = layoutString.replaceAll(oldId, newId)
+            // the children of the duplicate are not used anymore
+            slides[oldId]?.children?.forEach((childId) => delete slides[childId])
             delete slides[oldId]
         })
 

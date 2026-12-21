@@ -3,12 +3,15 @@
     import { translateText } from "../../../utils/language"
     import { groups } from "../../../stores"
     import { getGlobalGroup } from "../../helpers/show"
+    import GroupLabelPopup from "../../input/GroupLabelPopup.svelte"
 
     export let value: string
     export let placeholder = ""
     export let disabled = false
     export let lines = 4
     export let autofocus = false
+    /** show a popup to label selected lines as a group (verse, chorus...) */
+    export let groupLabels = false
 
     const dispatch = createEventDispatcher()
     let timeout: NodeJS.Timeout | null = null
@@ -69,6 +72,10 @@
     </div>
     <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:paste={() => requestAnimationFrame(syncScroll)} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
 </div>
+
+{#if groupLabels}
+    <GroupLabelPopup textarea={textareaEl} />
+{/if}
 
 <style>
     .paper {

@@ -148,6 +148,12 @@
         "quick_lyrics_tip": "Paste text or enter manually",
         "quick_lyrics_example_tip": "Enter lyrics or any text here",
         "quick_lyrics_example_text": "Line",
+        "song_order": "Song order (optional)",
+        "song_order_tip": "The parts of the song in the order they are sung, e.g. VPCVPCC or V1 C V2 C. I = Intro, V = Verse, P = Pre-Chorus, C = Chorus, B = Bridge, T = Tag, O = Outro. A letter without a number takes the next one of that part, a number picks a specific one (V2 = the second verse). Select lines in the lyrics to label them.",
+        "song_order_found": "Parts in the lyrics",
+        "song_order_missing": "Not found",
+        "label_lines": "Label as",
+        "remove_label": "Remove label",
         "empty": "Empty show",
         "exists": "Found an existing show with the same name",
         "slideshow": "Slideshow"
