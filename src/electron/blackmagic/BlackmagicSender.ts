@@ -30,7 +30,8 @@ interface PlaybackData {
     targetBufferSize: number
     deviceIndex: number
     enableKeying?: boolean
-    keyOptions?: BmdKeyOptions
+    // send the fill premultiplied by alpha (as rendered by Chromium) instead of straight alpha, for an external keyer
+    premultipliedAlpha?: boolean
     needsReinit?: boolean
     recoveryAttempts?: number
     frameProcessing?: boolean
@@ -45,18 +46,6 @@ interface PlaybackData {
 
 // pixel format used for keying; DeckLink drivers accept it on keying-capable devices (with the keyer enabled)
 const KEYING_PIXEL_FORMAT = "8-bit BGRA"
-
-/**
- * DeckLink keyer options. Unset fields keep the previous behaviour.
- * - external: true = fill and key on two connectors, false = the card mixes over its own input.
- *   Default: external when the device supports it.
- * - premultiplied: true = send the fill premultiplied by alpha (as rendered by Chromium),
- *   false = un-premultiply first (straight alpha). Default: false.
- */
-export interface BmdKeyOptions {
-    external?: boolean
-    premultiplied?: boolean
-}
 
 interface AudioQueueState {
     queue: Buffer[]
@@ -156,7 +145,7 @@ export class BlackmagicSender {
         return Object.values(this.audioQueuesByOutput).reduce((sum, q) => sum + q.length, 0)
     }
 
-    static initialize(outputId?: string, deviceIndex?: number, displayModeName?: string, pixelFormat?: string, enableKeying?: boolean, audioChannels = 2, colorSpace = "rec709", keyOptions: BmdKeyOptions = {}) {
+    static initialize(outputId?: string, deviceIndex?: number, displayModeName?: string, pixelFormat?: string, enableKeying?: boolean, audioChannels = 2, colorSpace = "rec709", premultipliedAlpha = false) {
         // Start global memory cleanup
         if (!this.globalCleanupTimer) {
             this.globalCleanupTimer = setInterval(() => {
@@ -166,17 +155,17 @@ export class BlackmagicSender {
 
         // If parameters are provided, handle the old initialization logic
         if (outputId && deviceIndex !== undefined && displayModeName && pixelFormat) {
-            return this.initializeDevice(outputId, deviceIndex, displayModeName, pixelFormat, enableKeying || false, audioChannels, colorSpace, keyOptions)
+            return this.initializeDevice(outputId, deviceIndex, displayModeName, pixelFormat, enableKeying || false, audioChannels, colorSpace, premultipliedAlpha)
         }
 
         // Return undefined if no device-specific initialization
         return Promise.resolve(undefined)
     }
 
-    static async initializeDevice(outputId: string, deviceIndex: number, displayModeName: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709", keyOptions: BmdKeyOptions = {}) {
+    static async initializeDevice(outputId: string, deviceIndex: number, displayModeName: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709", premultipliedAlpha = false) {
         // Check if initialization is already in progress for this device. Wait for it, then apply these settings
         // if they differ (e.g. the pixel format was changed while the previous change was still initializing).
-        const settingsKey = JSON.stringify([deviceIndex, displayModeName, pixelFormat, enableKeying, audioChannels, colorSpace, keyOptions.external, !!keyOptions.premultiplied])
+        const settingsKey = JSON.stringify([deviceIndex, displayModeName, pixelFormat, enableKeying, audioChannels, colorSpace, premultipliedAlpha])
         let running = this.initializationInProgress[outputId]
         while (running) {
             console.log(`Initialization already in progress for ${outputId}, waiting for completion...`)
@@ -198,7 +187,7 @@ export class BlackmagicSender {
         this.usedDeviceIndices.add(deviceIndex)
 
         // Create a promise that tracks this initialization
-        const initPromise = this._performInitializeDevice(outputId, deviceIndex, displayModeName, pixelFormat, enableKeying, audioChannels, colorSpace, keyOptions)
+        const initPromise = this._performInitializeDevice(outputId, deviceIndex, displayModeName, pixelFormat, enableKeying, audioChannels, colorSpace, premultipliedAlpha)
 
         // Store the promise to prevent concurrent attempts
         this.initializationInProgress[outputId] = initPromise
@@ -215,7 +204,7 @@ export class BlackmagicSender {
         }
     }
 
-    static async _performInitializeDevice(outputId: string, deviceIndex: number, displayModeName: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709", keyOptions: BmdKeyOptions = {}) {
+    static async _performInitializeDevice(outputId: string, deviceIndex: number, displayModeName: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709", premultipliedAlpha = false) {
         const macadam = getMacadam()
         if (!macadam) {
             console.error("Cannot initialize Blackmagic device: macadam module not available")
@@ -320,10 +309,10 @@ export class BlackmagicSender {
                                     playbackOptions.enableKeying = true
                                     const devices = BlackmagicManager.getDevices()
                                     const device = devices[deviceIndex]
-                                    playbackOptions.isExternal = BlackmagicSender.resolveExternalKeying(device, keyOptions.external)
+                                    playbackOptions.isExternal = device?.supportsExternalKeying ?? true
                                     // the card's own keyer mixes straight alpha; premultiplied is only for an external switcher
-                                    if (!playbackOptions.isExternal) keyOptions = { ...keyOptions, premultiplied: false }
-                                    console.log(`[BMD] ${outputId}: keying enabled (${playbackOptions.isExternal ? "external" : "internal"}, ${keyOptions.premultiplied ? "premultiplied" : "straight"} alpha)`)
+                                    if (!playbackOptions.isExternal) premultipliedAlpha = false
+                                    console.log(`[BMD] ${outputId}: keying enabled (${playbackOptions.isExternal ? "external" : "internal"}, ${premultipliedAlpha ? "premultiplied" : "straight"} alpha)`)
                                 }
 
                                 return macadam.playback(playbackOptions).finally(() => {
@@ -391,7 +380,7 @@ export class BlackmagicSender {
                     targetBufferSize,
                     deviceIndex,
                     enableKeying,
-                    keyOptions,
+                    premultipliedAlpha,
                     needsReinit: false,
                     recoveryAttempts: 0,
                     lastFrameTime: Date.now()
@@ -781,7 +770,7 @@ export class BlackmagicSender {
                         // Convert frame format
                         try {
                             const reusableOutputBuffer = this.getReusableConversionBuffer(outputId, data.expectedVideoFrameSize)
-                            convertedFrame = this.convertVideoFrameFormat(videoFrame, data.pixelFormat, size, reusableOutputBuffer, data.enableKeying === true && !data.keyOptions?.premultiplied, outputId)
+                            convertedFrame = this.convertVideoFrameFormat(videoFrame, data.pixelFormat, size, reusableOutputBuffer, data.enableKeying === true && !data.premultipliedAlpha, outputId)
                             data.conversionErrorCount = 0
                         } catch (err) {
                             console.error(`Frame conversion error: ${err instanceof Error ? err.message : String(err)}`)
@@ -822,7 +811,7 @@ export class BlackmagicSender {
 
                         // Schedule recovery with longer delay
                         setTimeout(() => {
-                            this.reinitializePlayback(outputId, data.deviceIndex, data.displayMode, data.pixelFormat, data.enableKeying || false, data.audioChannels || 2, data.keyOptions)
+                            this.reinitializePlayback(outputId, data.deviceIndex, data.displayMode, data.pixelFormat, data.enableKeying || false, data.audioChannels || 2, data.premultipliedAlpha)
                         }, 2000)
                     }
                 }
@@ -967,7 +956,7 @@ export class BlackmagicSender {
         return true
     }
 
-    static async reinitializePlayback(outputId: string, deviceIndex: number, displayMode: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, keyOptions: BmdKeyOptions = {}) {
+    static async reinitializePlayback(outputId: string, deviceIndex: number, displayMode: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, premultipliedAlpha = false) {
         console.log(`Reinitializing playback for ${outputId}`)
 
         this.isPaused[outputId] = true
@@ -1003,7 +992,7 @@ export class BlackmagicSender {
             this.usedDeviceIndices.delete(deviceIndex)
             delete this.playbackData[outputId]
 
-            const success = await this.initializeDevice(outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, undefined, keyOptions)
+            const success = await this.initializeDevice(outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, undefined, premultipliedAlpha)
 
             if (success) {
                 console.log(`Successfully reinitialized playback for ${outputId}`)
@@ -1015,7 +1004,7 @@ export class BlackmagicSender {
             console.error(`Error during reinitialization: ${(err as Error).message}`)
 
             setTimeout(() => {
-                this.initializeDevice(outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, undefined, keyOptions).then((success) => {
+                this.initializeDevice(outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, undefined, premultipliedAlpha).then((success) => {
                     if (success) {
                         this.isPaused[outputId] = false
                     }
@@ -1247,14 +1236,6 @@ export class BlackmagicSender {
         if (!formats?.length || formats.includes(pixelFormat)) return pixelFormat
         console.log(`[BMD] ${outputId}: ${pixelFormat} is not available without Alpha key, using ${formats[0]}`)
         return formats[0]
-    }
-
-    /** External keying when wanted and supported, otherwise the mode the device does support. */
-    static resolveExternalKeying(device: { supportsExternalKeying?: boolean; supportsInternalKeying?: boolean } | undefined, wantExternal?: boolean): boolean {
-        const canExternal = device?.supportsExternalKeying ?? true
-        const canInternal = device?.supportsInternalKeying ?? false
-        if (wantExternal === false) return !canInternal && canExternal
-        return canExternal
     }
 
     static stop(outputId: string): boolean {

@@ -2,25 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { BlackmagicSender } from "./BlackmagicSender"
 
 describe("BlackmagicSender keying", () => {
-    describe("resolveExternalKeying", () => {
-        const both = { supportsExternalKeying: true, supportsInternalKeying: true }
-
-        it("keeps the previous default: external when supported", () => {
-            expect(BlackmagicSender.resolveExternalKeying(both, undefined)).toBe(true)
-            expect(BlackmagicSender.resolveExternalKeying(undefined, undefined)).toBe(true)
-            expect(BlackmagicSender.resolveExternalKeying({ supportsExternalKeying: false, supportsInternalKeying: true }, undefined)).toBe(false)
-        })
-
-        it("uses internal keying when chosen and supported", () => {
-            expect(BlackmagicSender.resolveExternalKeying(both, false)).toBe(false)
-        })
-
-        it("falls back to the mode the device supports", () => {
-            expect(BlackmagicSender.resolveExternalKeying({ supportsExternalKeying: true, supportsInternalKeying: false }, false)).toBe(true)
-            expect(BlackmagicSender.resolveExternalKeying({ supportsExternalKeying: false, supportsInternalKeying: true }, true)).toBe(false)
-        })
-    })
-
     describe("convertVideoFrameFormat alpha", () => {
         const size = { width: 1, height: 1 }
         // premultiplied white at 50 % (as rendered by Chromium)
@@ -60,7 +41,7 @@ describe("BlackmagicSender keying", () => {
         it("applies a newer pixel format after the running initialization", async () => {
             const calls = mockInit()
             const first = BlackmagicSender.initializeDevice("race-1", 7, "1080p50", "8-bit YUV", true)
-            const second = BlackmagicSender.initializeDevice("race-1", 7, "1080p50", "8-bit BGRA", true, 2, "rec709", { premultiplied: true })
+            const second = BlackmagicSender.initializeDevice("race-1", 7, "1080p50", "8-bit BGRA", true, 2, "rec709", true)
             await Promise.all([first, second])
             expect(calls).toEqual(["8-bit YUV", "8-bit BGRA"])
         })

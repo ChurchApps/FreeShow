@@ -316,7 +316,7 @@
                 setTimeout(() => {
                     if (newData.displayMode && newData.pixelFormat) send(OUTPUT, ["SET_VALUE"], { id: currentOutput?.id, key: "blackmagic", value: currentOutput })
                 })
-            } else if (key === "pixelFormat" || key === "alphaKey" || key === "sdr" || key === "keyType" || key === "alphaType") {
+            } else if (key === "pixelFormat" || key === "alphaKey" || key === "sdr" || key === "alphaType") {
                 if (key === "alphaKey") {
                     // pixel format first: changing "transparent" recreates the output with the stored settings
                     updatePixelFormatsForKeying(newData)
@@ -381,14 +381,21 @@
         updateOutput("blackmagicData", data)
     }
 
-    const keyTypes = [
-        { value: "external", label: translateText("settings.key_type_external") },
-        { value: "internal", label: translateText("settings.key_type_internal") }
-    ]
-    const alphaTypes = [
-        { value: "straight", label: translateText("settings.alpha_type_straight") },
-        { value: "premultiplied", label: translateText("settings.alpha_type_premultiplied") }
-    ]
+    // Alpha key: off, straight or premultiplied (stored as alphaKey + alphaType, unset alphaType = straight)
+    // premultiplied is for an external switcher's keyer, a card that only keys internally gets straight alpha
+    $: canPremultiply = !!currentBlackmagicDevice?.data?.supportsExternalKeying
+    $: alphaKeyOptions = [{ value: "off", label: translateText("settings.alpha_key_off") }, { value: "straight", label: translateText("settings.alpha_type_straight") }, ...(canPremultiply ? [{ value: "premultiplied", label: translateText("settings.alpha_type_premultiplied") }] : [])]
+    $: alphaKeyValue = !currentOutput?.blackmagicData?.alphaKey ? "off" : canPremultiply && currentOutput.blackmagicData.alphaType === "premultiplied" ? "premultiplied" : "straight"
+
+    function updateAlphaKey(value: string) {
+        const data = currentOutput?.blackmagicData || {}
+        const alphaKey = value !== "off"
+        if (alphaKey === !!data.alphaKey) return updateBlackmagicData(value, "alphaType")
+
+        // store the alpha type first, toggling the alpha key recreates the output
+        if (alphaKey) updateOutput("blackmagicData", { ...data, alphaType: value })
+        updateBlackmagicData(alphaKey, "alphaKey")
+    }
 
     $: isCropped = currentOutput?.cropping && (currentOutput.cropping.left || 0) + (currentOutput.cropping.right || 0) + (currentOutput.cropping.top || 0) + (currentOutput.cropping.bottom || 0) > 0
     $: outputLabel = (currentOutput?.blackmagicData?.displayMode || `${currentOutput?.bounds?.width || 1920}x${currentOutput?.bounds?.height || 1080}`) + (isCropped ? ` - settings.cropped` : "")
@@ -455,21 +462,7 @@
         {/if}
 
         {#if alphaSupported}
-            <MaterialToggleSwitch label="settings.alpha_key" checked={currentOutput.blackmagicData?.alphaKey} on:change={(e) => updateBlackmagicData(e.detail, "alphaKey")} />
-
-            {#if currentOutput.blackmagicData?.alphaKey}
-                {@const canExternal = currentBlackmagicDevice?.data?.supportsExternalKeying}
-                {@const canInternal = currentBlackmagicDevice?.data?.supportsInternalKeying}
-                <InputRow>
-                    {#if canExternal && canInternal}
-                        <MaterialDropdown label="settings.key_type" value={currentOutput.blackmagicData?.keyType || "external"} defaultValue="external" options={keyTypes} on:change={(e) => updateBlackmagicData(e.detail, "keyType")} />
-                    {/if}
-                    <!-- alpha type is for the switcher's keyer; the card's own (internal) keyer always gets straight alpha -->
-                    {#if canExternal && currentOutput.blackmagicData?.keyType !== "internal"}
-                        <MaterialDropdown label="settings.alpha_type" value={currentOutput.blackmagicData?.alphaType || "straight"} defaultValue="straight" options={alphaTypes} on:change={(e) => updateBlackmagicData(e.detail, "alphaType")} />
-                    {/if}
-                </InputRow>
-            {/if}
+            <MaterialDropdown label="settings.alpha_key" value={alphaKeyValue} defaultValue="off" options={alphaKeyOptions} on:change={(e) => updateAlphaKey(e.detail)} />
         {/if}
     {/if}
 {/if}
