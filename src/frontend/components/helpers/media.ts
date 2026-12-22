@@ -332,17 +332,35 @@ export async function getMediaInfo(path: string): Promise<{ codecs: string[]; mi
 
 export async function isVideoSupported(path: string) {
     const info = await getMediaInfo(path)
-    if (!info?.codecs) return true
+    if (!info?.codecs?.length) return true
 
-    // HEVC (H.265) / Timecode
-    const unsupportedCodecs = /(hevc|ap4h|tmcd)/i
-    const isUnsupported = info.codecs.length && info.codecs.every((codec) => unsupportedCodecs.test(codec))
+    const nonVideo = /^(mp4a|aac|opus|vorbis|flac|mp3|ac-3|ec-3|alac|pcm|tmcd|tx3g|wvtt|stpp)/i
+    const videoCodecs = info.codecs.filter((codec) => !nonVideo.test(codec))
+    if (!videoCodecs.length) {
+        if (info.codecs.every((codec) => /^tmcd$/i.test(codec))) {
+            newToast("toast.unsupported_video")
+            return false
+        }
+        return true
+    }
 
-    // not reliable:
-    // const isSupported = MediaSource.isTypeSupported(info.mimeCodec)
+    const mimeType = info.mimeType || "video/mp4"
+    try {
+        for (const codec of videoCodecs) {
+            const { supported } = await navigator.mediaCapabilities.decodingInfo({
+                type: "file",
+                video: { contentType: `${mimeType}; codecs="${codec}"`, width: 1920, height: 1080, bitrate: 1_000_000, framerate: 30 }
+            })
+            if (!supported) {
+                newToast("toast.unsupported_video")
+                return false
+            }
+        }
+    } catch {
+        return true
+    }
 
-    if (isUnsupported) newToast("toast.unsupported_video")
-    return !isUnsupported
+    return true
 }
 
 export function setMediaTracks(data: { path: string; tracks: Subtitle[] }) {
