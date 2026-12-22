@@ -5,23 +5,79 @@ import { TemplateHelper } from "../../utils/templates"
 
 // split the rendered text so template rules can restyle matching chunks
 export function applyStyleOverrides(baseLines: any[], overrides: TemplateStyleOverride[]) {
+    const rules = overrides
+        .map((override) => ({ override, regex: buildOverrideRegex(override) }))
+        .filter((entry): entry is { override: TemplateStyleOverride; regex: RegExp } => entry.regex !== null)
+
+    if (!rules.length) return baseLines
+
     return baseLines.map((line) => {
         if (!Array.isArray(line?.text)) return line
 
-        let segments = line.text.map((segment) => ({ ...segment }))
-        overrides.forEach((override) => {
-            const regex = buildOverrideRegex(override)
-            if (!regex) return
+        const segments = line.text.map((segment) => ({ ...segment }))
+        const segmentRanges: { segment: any; start: number; end: number; disabled: boolean }[] = []
+        let fullText = ""
 
-            const nextSegments: any[] = []
-            segments.forEach((segment) => {
-                nextSegments.push(...splitSegment(segment, regex, override))
-            })
-            segments = nextSegments
-        })
+        for (const segment of segments) {
+            const text = segment?.value ? String(segment.value) : ""
+            const start = fullText.length
+            const disabled = Boolean(segment?.customType?.includes("disableTemplate") && !segment?.customType?.includes("_jw"))
+            segmentRanges.push({ segment, start, end: start + text.length, disabled })
+            fullText += text
+        }
 
-        return { ...line, text: segments }
+        if (!fullText) return { ...line, text: segments }
+
+        const matches = findMatches(fullText, rules)
+        if (!matches.length) return { ...line, text: segments }
+
+        const points = [...new Set([...segmentRanges.flatMap((r) => [r.start, r.end]), ...matches.flatMap((m) => [m.start, m.end])])].sort((a, b) => a - b)
+        const nextSegments: any[] = []
+
+        for (const range of segmentRanges) {
+            if (range.start === range.end || range.disabled) {
+                nextSegments.push(range.segment)
+                continue
+            }
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const start = points[i]
+                const end = points[i + 1]
+                if (end <= range.start) continue
+                if (start >= range.end) break
+
+                const value = fullText.slice(start, end)
+                const applied = matches.filter((m) => m.start <= start && m.end >= end)
+                if (!applied.length) {
+                    nextSegments.push({ ...range.segment, value })
+                } else {
+                    const style = applied.reduce((acc, m) => mergeOverrideStyles(acc, m.override), range.segment.style)
+                    nextSegments.push({ ...range.segment, value, style, baseStyle: range.segment.style })
+                }
+            }
+        }
+
+        return { ...line, text: nextSegments }
     })
+}
+
+function findMatches(text: string, rules: { override: TemplateStyleOverride; regex: RegExp }[]) {
+    const matches: { start: number; end: number; override: TemplateStyleOverride }[] = []
+
+    for (const { override, regex } of rules) {
+        const matcher = new RegExp(regex.source, regex.flags)
+        let match: RegExpExecArray | null
+
+        while ((match = matcher.exec(text)) !== null) {
+            if (!match[0]) {
+                matcher.lastIndex += 1
+                continue
+            }
+            matches.push({ start: match.index, end: match.index + match[0].length, override })
+        }
+    }
+
+    return matches
 }
 
 function buildOverrideRegex(override: TemplateStyleOverride) {
@@ -45,43 +101,6 @@ function buildOverrideRegex(override: TemplateStyleOverride) {
 
     const safe = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     return new RegExp(safe, "gi")
-}
-
-function splitSegment(segment: any, regex: RegExp, override: TemplateStyleOverride) {
-    if (!segment?.value) return [segment]
-    const templateDisabled = segment.customType?.includes("disableTemplate") && !segment.customType?.includes("_jw")
-    if (templateDisabled) return [segment]
-
-    const text = String(segment.value)
-    const matcher = new RegExp(regex.source, regex.flags)
-    const parts: any[] = []
-    let lastIndex = 0
-    let match: RegExpExecArray | null
-
-    while ((match = matcher.exec(text)) !== null) {
-        const matchedText = match[0]
-        if (!matchedText) {
-            matcher.lastIndex += 1
-            continue
-        }
-
-        const start = match.index
-        if (start > lastIndex) {
-            const before = text.slice(lastIndex, start)
-            if (before) parts.push({ ...segment, value: before })
-        }
-
-        const styledPart = { ...segment, value: matchedText, style: mergeOverrideStyles(segment.style, override), baseStyle: segment.style }
-        parts.push(styledPart)
-        lastIndex = start + matchedText.length
-    }
-
-    if (lastIndex < text.length) {
-        const trailing = text.slice(lastIndex)
-        if (trailing) parts.push({ ...segment, value: trailing })
-    }
-
-    return parts.length ? parts : [segment]
 }
 
 function mergeOverrideStyles(baseStyle: string, override: TemplateStyleOverride) {

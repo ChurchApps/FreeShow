@@ -281,14 +281,18 @@
         setTimeout(() => {
             if (key === "deviceId") {
                 let device = blackmagicDevices.find((a) => a.id === value)
-                alphaSupported = isAlphaSupported()
                 if (!device) return
 
                 let displayModes = device.data?.displayModes || []
                 updateBlackmagicData(displayModes, "displayModes")
                 if (displayModes.length) {
-                    // try setting to "preferred" modes, or set to first available
-                    updateBlackmagicData(displayModes.find((a) => a.name === "1080i59.94" || a.name === "1080p29.97")?.name || displayModes[0]?.name, "displayMode")
+                    // prefer a mode other Blackmagic outputs already use (ports of one card usually run at the same rate),
+                    // then "preferred" modes, or set to first available
+                    const usedModes = Object.entries($outputs)
+                        .filter(([outputId, o]: any) => outputId !== id && o.blackmagic && o.blackmagicData?.displayMode)
+                        .map(([_id, o]: any) => o.blackmagicData.displayMode)
+                    const preferredMode = displayModes.find((a) => usedModes.includes(a.name)) || displayModes.find((a) => a.name === "1080i59.94" || a.name === "1080p29.97") || displayModes[0]
+                    updateBlackmagicData(preferredMode?.name, "displayMode")
                 }
             } else if (key === "displayMode") {
                 let device = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
@@ -299,7 +303,7 @@
                 if (!modeData.width) return
 
                 // pixel format
-                let pixelFormats = (modeData.videoModes || []).map((format) => ({ name: format }))
+                let pixelFormats = getPixelFormats(modeData.videoModes, !!newData.alphaKey).map((format) => ({ name: format }))
                 updateBlackmagicData(pixelFormats, "pixelFormats")
                 updateBlackmagicData(pixelFormats[0]?.name, "pixelFormat")
 
@@ -312,8 +316,12 @@
                 setTimeout(() => {
                     if (newData.displayMode && newData.pixelFormat) send(OUTPUT, ["SET_VALUE"], { id: currentOutput?.id, key: "blackmagic", value: currentOutput })
                 })
-            } else if (key === "pixelFormat" || key === "alphaKey" || key === "sdr") {
-                if (key === "alphaKey") updateOutput("transparent", value)
+            } else if (key === "pixelFormat" || key === "alphaKey" || key === "sdr" || key === "alphaType") {
+                if (key === "alphaKey") {
+                    // pixel format first: changing "transparent" recreates the output with the stored settings
+                    updatePixelFormatsForKeying(newData)
+                    updateOutput("transparent", value)
+                }
                 setTimeout(() => {
                     if (newData.displayMode && newData.pixelFormat) send(OUTPUT, ["SET_VALUE"], { id: currentOutput?.id, key: "blackmagic", value: currentOutput })
                 })
@@ -341,7 +349,6 @@
                     supportsExternalKeying: a.supportsExternalKeying || false
                 }
             }))
-            alphaSupported = isAlphaSupported()
             // auto-select first available device (not in use)
             const currentDeviceId = currentOutput?.blackmagicData?.deviceId
             const hasValidDevice = typeof currentDeviceId === "string" && blackmagicDevices.some((d) => String(d.id) === currentDeviceId)
@@ -354,12 +361,40 @@
     }
     receive(BLACKMAGIC, receiveBMD, listenerId)
 
-    // Check if alpha keying is supported by the device
-    let alphaSupported = false
-    function isAlphaSupported(): boolean {
-        const device = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
-        if (!device) return false
-        return device.data?.supportsInternalKeying || device.data?.supportsExternalKeying || false
+    // Check if alpha keying is supported by the device (reactive, so it also updates when switching outputs)
+    $: currentBlackmagicDevice = blackmagicDevices.find((a) => a.id === currentOutput?.blackmagicData?.deviceId)
+    $: alphaSupported = !!(currentBlackmagicDevice?.data?.supportsInternalKeying || currentBlackmagicDevice?.data?.supportsExternalKeying)
+
+    // The DeckLink keyer needs a pixel format with alpha. Drivers only report these formats when asked with keying enabled,
+    // so the regular list for a display mode often has YUV only. With Alpha key on, the format is set here and not shown.
+    const KEYING_PIXEL_FORMAT = "8-bit BGRA"
+    function getPixelFormats(videoModes: string[] = [], alphaKey: boolean): string[] {
+        return alphaKey ? [KEYING_PIXEL_FORMAT] : videoModes
+    }
+    function updatePixelFormatsForKeying(data: any) {
+        const modeData = (data.displayModes || []).find((a) => a.name === data.displayMode)
+        if (!modeData) return
+
+        const formats = getPixelFormats(modeData.videoModes, !!data.alphaKey)
+        data.pixelFormats = formats.map((name) => ({ name }))
+        if (!formats.includes(data.pixelFormat)) data.pixelFormat = formats[0]
+        updateOutput("blackmagicData", data)
+    }
+
+    // Alpha key: off, straight or premultiplied (stored as alphaKey + alphaType, unset alphaType = straight)
+    // premultiplied is for an external switcher's keyer, a card that only keys internally gets straight alpha
+    $: canPremultiply = !!currentBlackmagicDevice?.data?.supportsExternalKeying
+    $: alphaKeyOptions = [{ value: "off", label: translateText("settings.alpha_key_off") }, { value: "straight", label: translateText("settings.alpha_type_straight") }, ...(canPremultiply ? [{ value: "premultiplied", label: translateText("settings.alpha_type_premultiplied") }] : [])]
+    $: alphaKeyValue = !currentOutput?.blackmagicData?.alphaKey ? "off" : canPremultiply && currentOutput.blackmagicData.alphaType === "premultiplied" ? "premultiplied" : "straight"
+
+    function updateAlphaKey(value: string) {
+        const data = currentOutput?.blackmagicData || {}
+        const alphaKey = value !== "off"
+        if (alphaKey === !!data.alphaKey) return updateBlackmagicData(value, "alphaType")
+
+        // store the alpha type first, toggling the alpha key recreates the output
+        if (alphaKey) updateOutput("blackmagicData", { ...data, alphaType: value })
+        updateBlackmagicData(alphaKey, "alphaKey")
     }
 
     $: isCropped = currentOutput?.cropping && (currentOutput.cropping.left || 0) + (currentOutput.cropping.right || 0) + (currentOutput.cropping.top || 0) + (currentOutput.cropping.bottom || 0) > 0
@@ -417,15 +452,17 @@
     {#if currentOutput?.blackmagicData?.deviceId}
         <InputRow>
             <MaterialDropdown label="settings.display_mode" value={currentOutput.blackmagicData?.displayMode} options={currentOutput.blackmagicData?.displayModes?.map((mode) => ({ label: mode.name, value: mode.name })) || []} on:change={(e) => updateBlackmagicData(e.detail, "displayMode")} />
-            <MaterialDropdown label="settings.pixel_format" value={currentOutput.blackmagicData?.pixelFormat} options={currentOutput.blackmagicData?.pixelFormats?.map((format) => ({ label: format.name, value: format.name })) || []} on:change={(e) => updateBlackmagicData(e.detail, "pixelFormat")} />
+            {#if !currentOutput.blackmagicData?.alphaKey}
+                <MaterialDropdown label="settings.pixel_format" value={currentOutput.blackmagicData?.pixelFormat} options={currentOutput.blackmagicData?.pixelFormats?.map((format) => ({ label: format.name, value: format.name })) || []} on:change={(e) => updateBlackmagicData(e.detail, "pixelFormat")} />
+            {/if}
         </InputRow>
 
-        {#if currentOutput.blackmagicData?.pixelFormat?.includes("YUV")}
+        {#if currentOutput.blackmagicData?.pixelFormat?.includes("YUV") && !currentOutput.blackmagicData?.alphaKey}
             <MaterialToggleSwitch label="SDR" title="SDR Encoding (Rec. 709)" checked={currentOutput.blackmagicData?.sdr !== false} defaultValue={true} on:change={(e) => updateBlackmagicData(e.detail, "sdr")} />
         {/if}
 
         {#if alphaSupported}
-            <MaterialToggleSwitch label="settings.alpha_key" checked={currentOutput.blackmagicData?.alphaKey} on:change={(e) => updateBlackmagicData(e.detail, "alphaKey")} />
+            <MaterialDropdown label="settings.alpha_key" value={alphaKeyValue} defaultValue="off" options={alphaKeyOptions} on:change={(e) => updateAlphaKey(e.detail)} />
         {/if}
     {/if}
 {/if}

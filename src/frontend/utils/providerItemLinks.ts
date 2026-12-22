@@ -166,7 +166,11 @@ export function mergeProviderProjectItems(existingShows: ProjectShowRef[], cloud
     for (const cloudItem of cloudShows) {
         const pid = cloudItem.providerItemId
         const existing = pid ? existingById.get(pid)?.shift() : undefined
-        merged.push(existing?.providerHash && existing.providerHash === cloudItem.providerHash ? existing : cloudItem)
+        if (existing?.providerHash && existing.providerHash === cloudItem.providerHash) {
+            merged.push((cloudItem.type || "show") === "show" && existing.id !== cloudItem.id ? { ...existing, id: cloudItem.id } : existing)
+        } else {
+            merged.push(cloudItem)
+        }
         if (pid && !emitted.has(pid)) {
             emitted.add(pid)
             merged.push(...(localAfter.get(pid) || []))

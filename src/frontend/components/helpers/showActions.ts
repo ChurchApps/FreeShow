@@ -930,7 +930,12 @@ function getValidDynamicIds(mode = ""): Set<string> {
     if (!dynamicIdsCache.has(mode)) {
         const customIds = ["slide_text", "active_project_name", "active_layers", "active_styles", "output_windows_active", "outputs_locked", "stage_output_layout", "log_song_usage"]
         const ids = [...getDynamicIds(false, mode as any), ...deprecatedDynamicValues, ...customIds]
-        const set = new Set(ids.flatMap((id) => [id, id.replace("$", "variable_"), id.replace(/(?:[+-]\d+)$/, "")]))
+        const set = new Set(
+            ids.flatMap((id) => {
+                const baseId = id.replace(/(?:[+-]\d+)$/, "")
+                return [baseId, baseId.replace("$", "variable_")]
+            })
+        )
         dynamicIdsCache.set(mode, set)
         setTimeout(() => dynamicIdsCache.clear(), 3000)
     }

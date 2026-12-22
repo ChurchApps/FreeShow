@@ -205,10 +205,20 @@
     }
     $: if (video) video.preservesPitch = true
 
-    let _videoSupportedTimeout: NodeJS.Timeout | null = null
+    let videoSupported: boolean | null = null
+    let _videoCheckId = 0
     $: if (path) {
-        if (_videoSupportedTimeout) clearTimeout(_videoSupportedTimeout)
-        _videoSupportedTimeout = setTimeout(() => isVideoSupported(path), 200)
+        const checkId = ++_videoCheckId
+        videoSupported = null
+        isVideoSupported(path)
+            .then((supported) => {
+                if (checkId === _videoCheckId) videoSupported = supported
+            })
+            .catch(() => {
+                if (checkId === _videoCheckId) videoSupported = true
+            })
+    } else {
+        videoSupported = null
     }
 
     $: subtitle = $media[path]?.subtitle
@@ -260,7 +270,7 @@
 <div bind:this={container} style="display: flex;width: 100%;height: 100%;place-content: center;{animationStyle}">
     {#if cloneSource}
         <canvas class="media" style="width: 100%;height: 100%;filter: {mediaStyle.filter || ''};transform: scale({mediaStyle.flipped ? '-1' : '1'}, {mediaStyle.flippedY ? '-1' : '1'});" bind:this={cloneCanvas} />
-    {:else}
+    {:else if videoSupported === true}
         {#if mediaStyle.fit === "blur" && !perfectFit}
             <video class="media" style={mediaStyleBlurString} src={encodeFilePath(path)} bind:this={blurVideo} muted loop={videoData.loop} />
         {/if}

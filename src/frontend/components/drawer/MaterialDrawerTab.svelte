@@ -144,7 +144,7 @@
             {/if}
 
             {#if count}
-                <span class="count" style={translateText(label).length > 25 ? "min-width: 10px;" : ""}>{count}</span>
+                <span class="count" style={translateText(label, $dictionary).length > 25 ? "min-width: 10px;" : ""}>{count}</span>
             {/if}
         </div>
 

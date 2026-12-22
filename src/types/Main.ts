@@ -233,6 +233,7 @@ export type AudioType = "music" | "effect"
 export interface MediaCodecInfo {
     path: string
     codecs: string[]
+    videoCodecs?: string[]
     mimeType: string
     mimeCodec: string
 }

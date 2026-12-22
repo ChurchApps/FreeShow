@@ -111,14 +111,14 @@ export class BlackmagicBridge {
         return this.isReady(outputId)
     }
 
-    static initialize(outputId: string, deviceIndex: number, displayMode: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709"): Promise<boolean> {
+    static initialize(outputId: string, deviceIndex: number, displayMode: string, pixelFormat: string, enableKeying: boolean, audioChannels = 2, colorSpace = "rec709", premultipliedAlpha = false): Promise<boolean> {
         const worker = this.worker()
         if (!worker) return Promise.resolve(false)
         return new Promise((resolve) => {
             const list = this.initWaiters.get(outputId) || []
             list.push(resolve)
             this.initWaiters.set(outputId, list)
-            worker.postMessage({ type: "bmdInit", outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, colorSpace })
+            worker.postMessage({ type: "bmdInit", outputId, deviceIndex, displayMode, pixelFormat, enableKeying, audioChannels, colorSpace, premultipliedAlpha })
         })
     }
 
