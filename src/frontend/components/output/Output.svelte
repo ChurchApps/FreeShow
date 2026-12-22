@@ -385,11 +385,14 @@
     function updateSlide() {
         // update clearing variable before setting slide value (used for conditions to not show up again while clearing)
         const slideActive = layers.includes("slide") && !sceneHideLayers
-        isSlideClearing = !slide || !slideActive
+        const isClearing = !slide || !slideActive
+        if (isClearing) isSlideClearing = true
 
         if (slideTimeout) clearTimeout(slideTimeout)
         slideTimeout = setTimeout(
             () => {
+                // must change together with the slide, as the content is reused if a new slide is set while still fading out
+                isSlideClearing = isClearing
                 actualSlide = slideActive ? clone(slide) : null
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)

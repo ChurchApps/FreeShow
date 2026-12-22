@@ -154,6 +154,15 @@
 
     // if anything is outputted & changing to something that's outputted
     let transitioningBetween = false
+    // boxes that are entering with the current change, their text is a part of the box transition
+    let enteringBoxes: number[] = []
+
+    function finishEntering(generation: number) {
+        // updating the boxes while they are fading out would cancel the fade & leave them visible (due to Svelte transition bug)
+        if (generation !== updateGeneration || isClearing) return
+        transitioningBetween = false
+        if (enteringBoxes.length) enteringBoxes = []
+    }
 
     let onPrecomputeDone: (() => void) | null = null
 
@@ -265,10 +274,11 @@
         // Running the full hide/show transition cycle here can briefly output an empty frame.
         if (!isDifferentSlide && !forceRemount) {
             if (timeout) clearTimeout(timeout)
-            updateGeneration++
+            const gen = ++updateGeneration
             setCurrentState()
             show = true
-            transitioningBetween = false
+            // keep the state until any entering boxes have been mounted
+            timeout = setTimeout(() => finishEntering(gen))
             return
         }
 
@@ -295,7 +305,8 @@
         if (currentTransition?.type === "none") currentTransition.duration = 0
 
         let currentTransitionDuration = transitionEnabled ? (itemTransitionDuration ?? currentTransition?.duration ?? 0) : 0
-        let waitToShow = currentTransitionDuration * ((currentTransition?.fadeInOffset ?? 50) / 100)
+        // no need to wait if there is nothing to fade out
+        let waitToShow = currentItems.length ? currentTransitionDuration * ((currentTransition?.fadeInOffset ?? 50) / 100) : 0
         const hasNoVisualTransition = currentTransitionDuration === 0 && !hasItemLevelTransition
 
         // Identify if any item or text content needs transitioning
@@ -319,6 +330,7 @@
             setCurrentState()
             show = true
             transitioningBetween = false
+            enteringBoxes = []
             return
         }
 
@@ -333,6 +345,7 @@
                 setCurrentState()
                 show = true
                 transitioningBetween = false
+                enteringBoxes = []
             }
 
             if (precomputePending.size) {
@@ -348,6 +361,7 @@
         }
 
         const gen = ++updateGeneration
+        const newBoxes: number[] = currentSlide.items.map((item: Item, i: number) => (itemBoxesAreEqual(currentItems[i], item) ? -1 : i)).filter((i: number) => i >= 0)
 
         // wait for between to update out transition
         timeout = setTimeout(() => {
@@ -359,6 +373,7 @@
                 if (gen !== updateGeneration) return
                 // Only include items that need transitioning in currentItems
                 // Persistent items are rendered separately
+                enteringBoxes = newBoxes
                 setCurrentState()
 
                 // wait until half transition duration of previous items have passed as it looks better visually
@@ -370,10 +385,7 @@
                         show = true
 
                         // wait for between to set in transition
-                        timeout = setTimeout(() => {
-                            if (gen !== updateGeneration) return
-                            transitioningBetween = false
-                        })
+                        timeout = setTimeout(() => finishEntering(gen))
                     }
 
                     if (precomputePending.size) {
@@ -512,7 +524,7 @@
             {@const itemBox = getItemBase(item) || item}
             {@const boxChanged = !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
             {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
-                {#if !boxChanged || show}
+                {#if (!boxChanged && !enteringBoxes.includes(index)) || show}
                     <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
@@ -528,6 +540,8 @@
                                       transitioningBetween,
                                       isClearing,
                                       incomingNeedsAutoSize,
+                                      enteringWithBox: enteringBoxes.includes(index),
+                                      leavingWithBox: isClearing || boxChanged,
                                       globalTransition: transition,
                                       lines: { [current.outSlide?.id || currentLineId || ""]: getLineState(current.lines, current.outSlide, currentLineId) },
                                       currentLineId: current.outSlide?.id || currentLineId

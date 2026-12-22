@@ -21,6 +21,8 @@ export const transitionTypes: { id: TransitionType; name: string }[] = [
 
 export const transitions: { [key in TransitionType]: any } = {
     none: (node, data) => fade(node, { ...data, duration: 0 }),
+    // keep the element for the duration without any effect
+    hold: () => ({}),
     blur,
     fade,
     crossfade,
