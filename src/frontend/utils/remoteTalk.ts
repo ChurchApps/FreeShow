@@ -5,6 +5,7 @@ import type { ClientMessage } from "../../types/Socket"
 import { AudioRoutingManager } from "../audio/routing/audioRoutingManager"
 import { loadJsonBible } from "../components/drawer/bible/scripture"
 import { clone, keysToID, removeDeleted } from "../components/helpers/array"
+import { getThemeColors } from "../components/helpers/color"
 import { getThumbnailPath, mediaSize } from "../components/helpers/media"
 import { getFirstActiveOutput, setOutput } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
@@ -413,7 +414,7 @@ export async function initializeRemote(id: string) {
 function sendThemeToRemote() {
     const currentThemeObj = get(themes)[get(theme)]
     if (currentThemeObj?.colors) {
-        window.api.send(REMOTE, { id: null, channel: "THEME_COLORS", data: currentThemeObj.colors })
+        window.api.send(REMOTE, { id: null, channel: "THEME_COLORS", data: getThemeColors(currentThemeObj.colors) })
     }
 }
 

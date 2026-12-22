@@ -1,3 +1,5 @@
+import type { Themes } from "../../../types/Settings"
+
 // https://clrs.cc/
 export const defaultColors = [
     { name: "White", value: "#FFFFFF" },
@@ -92,6 +94,14 @@ function componentToHex(c) {
 export function fadeColor(hex: string, alpha: number = 0.5) {
     const rgb = hexToRgb(hex)
     return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`
+}
+
+// the transparent accent always follows the accent color, any stored value might be from a previous accent
+export function getThemeColors(colors: Themes["colors"]): Themes["colors"] {
+    const accent = colors.secondary
+    if (!accent || !/^#[a-f\d]{6}$/i.test(accent)) return colors
+
+    return { ...colors, "secondary-opacity": fadeColor(accent, 0.5) }
 }
 
 // make color brighter only if it's close to black
