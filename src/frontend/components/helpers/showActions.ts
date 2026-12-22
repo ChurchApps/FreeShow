@@ -759,10 +759,10 @@ export function sendMidi(data: any) {
 const commonOnly = ["time_str", "project_section_notes", "project_section_time", "project_item_number", "project_items_count", "show_name_next", "show_text_full", "slide_group_text", "slide_text_", "layout_notes", "slide_group_upcoming", "slide_notes_next", "exif_", "audio_subtitle", "audio_genre", "audio_year", "audio_volume", "stream_"]
 const deprecatedDynamicValues = ["show_name_next", "project_section_next", "project_section_time_next", "slide_group_next", "slide_group_next_color", "slide_notes_next", "slide_text_previous", "slide_text_current", "slide_text_next"]
 
-function insertOffsetVariants(idList: string[]): string[] {
-    // dynamic values that should also display +1 variants
-    const offsetVariants = ["project_section", "show_name", "slide_group", "slide_notes", "slide_text"]
+// dynamic values that should also display +1 variants
+const offsetVariants = ["project_section", "show_name", "slide_group", "slide_notes", "slide_text"]
 
+function insertOffsetVariants(idList: string[]): string[] {
     const result: string[] = []
     idList.forEach((id) => {
         result.push(id)
@@ -931,6 +931,8 @@ function getValidDynamicIds(mode = ""): Set<string> {
         const customIds = ["slide_text", "active_project_name", "active_layers", "active_styles", "output_windows_active", "outputs_locked", "stage_output_layout", "log_song_usage"]
         const ids = [...getDynamicIds(false, mode as any), ...deprecatedDynamicValues, ...customIds]
         const set = new Set(ids.flatMap((id) => [id, id.replace("$", "variable_"), id.replace(/(?:[+-]\d+)$/, "")]))
+        // +1 aliases are only UI suggestions, so let the parser read them as an offset instead of a literal ID
+        offsetVariants.forEach((id) => set.delete(`${id}+1`))
         dynamicIdsCache.set(mode, set)
         setTimeout(() => dynamicIdsCache.clear(), 3000)
     }
