@@ -63,7 +63,7 @@ import {
 import { newToast, setStatus, triggerFunction } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
-import { copyFromTextField, cutFromTextField, isFormField } from "../../utils/shortcutsHelper"
+import { copyFromTextField, cutFromTextField, execTextCommand, isFormField } from "../../utils/shortcutsHelper"
 import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
@@ -90,7 +90,7 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     }
 
     if (!shouldDuplicate && window.getSelection()?.toString()) {
-        if ((activeField as HTMLElement | null)?.isContentEditable && document.execCommand("copy")) return
+        if (execTextCommand(activeField, "copy")) return
 
         navigator.clipboard.writeText(window.getSelection()!.toString())
         return
@@ -185,7 +185,7 @@ export function cut(clip: Clipboard | null = null) {
 
     // Handle text directly
     if (window.getSelection()?.toString()) {
-        if ((activeField as HTMLElement | null)?.isContentEditable && document.execCommand("cut")) return
+        if (execTextCommand(activeField, "cut")) return
 
         const selection = window.getSelection()!
         navigator.clipboard.writeText(selection.toString())

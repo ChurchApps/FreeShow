@@ -1,7 +1,7 @@
 import { get } from "svelte/store"
 import type { History, HistoryNew, HistoryTypes } from "../../../types/History"
-import { activeEdit, activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, refreshEditSlide, refreshTextBoxes, undoHistory } from "../../stores"
-import { isTypingTarget } from "../../utils/shortcutsHelper"
+import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, refreshEditSlide, refreshTextBoxes, undoHistory } from "../../stores"
+import { isSlideText, runInTextField } from "../../utils/shortcutsHelper"
 import { redoHistory } from "./../../stores"
 import { areObjectsEqual, clone } from "./array"
 import { historyActions } from "./historyActions"
@@ -290,29 +290,6 @@ export function historyNew(type: HistoryTypes, value: any) {
     })
 }
 
-function isSlideText(elem: Element | null) {
-    if (!elem?.matches(".editItem .edit[data-textbox]")) return false
-    return !["overlay", "template"].includes(get(activeEdit).type || "")
-}
-
-function runInTextField(command: "undo" | "redo") {
-    const elem = document.activeElement
-    if (!isTypingTarget(elem) || isSlideText(elem)) return false
-
-    if ((elem as HTMLElement).isContentEditable && !document.queryCommandEnabled(command)) return false
-
-    document.execCommand(command)
-    return true
-}
-
-function refreshEditor(historyId: string) {
-    const isTextChange = historyId === "SHOW_ITEMS"
-    if (isTextChange) refreshTextBoxes.update((count) => count + 1)
-
-    if (isTextChange && isSlideText(document.activeElement)) return
-    if (get(activePage) === "edit") refreshEditSlide.set(true)
-}
-
 export const undo = () => {
     if (runInTextField("undo")) return
     if (!get(undoHistory).length) return
@@ -396,6 +373,14 @@ export const redo = () => {
 //   fromState: 2,
 //   page: "shows",
 // },
+
+function refreshEditor(historyId: string) {
+    const isTextChange = historyId === "SHOW_ITEMS"
+    if (isTextChange) refreshTextBoxes.update((count) => count + 1)
+
+    if (isTextChange && isSlideText(document.activeElement)) return
+    if (get(activePage) === "edit") refreshEditSlide.set(true)
+}
 
 // change outputted slide indexes when show layout changes, so it reflects the new layout slides position correctly
 function updateOutputSlideIndexes(showId: string | undefined, layoutId: string, prevRef: any[], newRef: any[]) {
