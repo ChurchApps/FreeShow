@@ -30,15 +30,18 @@ export function initSpotifyManager() {
     }
     function checkAndFetch() {
         fetchState()
-        // if used recently (less than 5 mins ago)
-        const interval = Date.now() - lastUsed < 300000 ? 1000 : 3000
+        // check less often if Spotify is not running, otherwise if used recently (less than 5 mins ago)
+        const interval = !get(spotifyState) ? 5000 : Date.now() - lastUsed < 300000 ? 1000 : 3000
         if (interval !== currentInterval) scheduleFetch(interval)
     }
 
     scheduleFetch(1000)
 
     progressInt = setInterval(() => {
-        spotifyState.update((s) => (s?.isPlaying && s.positionSec < s.durationSec ? { ...s, positionSec: s.positionSec + 0.05 } : s))
+        // updating the store always notifies its subscribers, so skip it when nothing is playing
+        const s = get(spotifyState)
+        if (!s?.isPlaying || s.positionSec >= s.durationSec) return
+        spotifyState.set({ ...s, positionSec: s.positionSec + 0.05 })
     }, 50)
 }
 
