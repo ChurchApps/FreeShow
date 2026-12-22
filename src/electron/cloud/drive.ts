@@ -1,4 +1,4 @@
-import { auth, drive, type drive_v3 } from "@googleapis/drive"
+import type { drive_v3 } from "@googleapis/drive"
 import type { GaxiosResponse } from "gaxios"
 import path from "path"
 import { isProd } from ".."
@@ -18,6 +18,7 @@ export async function authenticate(keysFilePath: string) {
     let status: { status?: string; error?: string } = {}
 
     try {
+        const { auth, drive } = require("@googleapis/drive") as typeof import("@googleapis/drive")
         const authData = new auth.GoogleAuth({ keyFile: keysFilePath, scopes: ["https://www.googleapis.com/auth/drive"] })
         const authClient = await authData.getClient()
         if ("refreshAccessToken" in authClient) {

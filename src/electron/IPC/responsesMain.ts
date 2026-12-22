@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/electron/main"
 import type { BrowserWindow, DesktopCapturerSource } from "electron"
 import { app, desktopCapturer, screen, shell, systemPreferences } from "electron"
 import fs from "fs"
@@ -567,6 +566,8 @@ export function autoErrorReport() {
     }
 
     console.info("Starting Sentry error reporting...")
+    // only load when reporting is enabled, as this is the largest dependency of the main process
+    const Sentry = require("@sentry/electron/main") as typeof import("@sentry/electron/main")
 
     Sentry.init({
         dsn: "https://5d1069c3cb6faaa6e7ad0d9dc0145361@o4510419080445952.ingest.us.sentry.io/4510419082346496",

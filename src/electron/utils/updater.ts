@@ -1,5 +1,4 @@
 // import { Notification, app } from "electron"
-import { autoUpdater } from "electron-updater"
 import { isProd } from ".."
 
 // let notification: Notification | null
@@ -8,6 +7,7 @@ export default async function checkForUpdates() {
     if (!isProd) return
 
     try {
+        const { autoUpdater } = require("electron-updater") as typeof import("electron-updater")
         await autoUpdater.checkForUpdatesAndNotify()
     } catch (err) {
         console.error("Auto-update error:", err)
