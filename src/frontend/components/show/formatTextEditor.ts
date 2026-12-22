@@ -34,7 +34,8 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             }
 
             slide.children.forEach((childId) => {
-                oldSlides.push(show.slides?.[childId])
+                const child = show.slides?.[childId]
+                if (child) oldSlides.push({ ...child, id: childId })
             })
         }
     })
@@ -53,10 +54,22 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             if (matchFound) return
             if (old.text !== newText) return
 
+            // the matching text does not include chord positions, line breaks or languages, so those must be compared
+            const keepOldSlides = itemIndex === 0 && groupedOldSlides.includes(old)
+            const changedSlides = keepOldSlides ? getChangedSlides(old.slides, slidesNew) : {}
+            if (!changedSlides) return
+
             matchFound = true
 
             const id = old.slides[0].id || ""
             newLayoutSlides.push({ id })
+
+            if (keepOldSlides) {
+                Object.entries(changedSlides).forEach(([slideId, slide]) => {
+                    show.slides[slideId] = slide
+                })
+                return
+            }
 
             // update slide content
             newSlides[id] = slidesNew.shift()!
@@ -323,6 +336,73 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
     // if (!show.settings.template) show.settings.template = "default"
 
     history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+}
+
+// get old slides updated with any changed chords, line breaks & languages (null if the slides can't be compared)
+function getChangedSlides(oldSlides: Slide[], newSlides: Slide[]) {
+    const oldTextSlides = oldSlides.filter((slide) => getTextboxes(slide.items).length)
+    const newTextSlides = newSlides.filter((slide) => getTextboxes(slide.items).length)
+    if (oldTextSlides.length !== newTextSlides.length) return null
+
+    const changedSlides: { [key: string]: Slide } = {}
+    for (let i = 0; i < oldTextSlides.length; i++) {
+        const { id, ...slide } = clone(oldTextSlides[i])
+        const textboxes = getTextboxes(slide.items)
+        const newTextboxes = getTextboxes(newTextSlides[i].items)
+
+        const isSameStructure = textboxes.length === newTextboxes.length && textboxes.every((item, j) => item.lines!.length === newTextboxes[j].lines!.length)
+        if (!isSameStructure) return null
+
+        let changed = false
+        textboxes.forEach((item, j) => {
+            const newItem = newTextboxes[j]
+
+            // language is only visible in the text when there are multiple textboxes
+            if (textboxes.length > 1 && (item.language || "") !== (newItem.language || "")) {
+                if (newItem.language) item.language = newItem.language
+                else delete item.language
+                changed = true
+            }
+
+            item.lines!.forEach((line, k) => {
+                if (updateLine(line, newItem.lines![k])) changed = true
+            })
+        })
+
+        if (changed && id) changedSlides[id] = slide
+    }
+
+    return changedSlides
+}
+
+function updateLine(line: Line, newLine: Line) {
+    let changed = false
+
+    const newValue = getLineText(newLine)
+    if (getLineText(line) !== newValue) {
+        const style = line.text?.find((a) => !a.customType)?.style || newLine.text[0].style
+        line.text = [{ value: newValue, style }]
+        changed = true
+    }
+
+    if (getChordsKey(line.chords) !== getChordsKey(newLine.chords)) {
+        const oldChords = line.chords || []
+        line.chords = (newLine.chords || []).map((chord) => oldChords.find((a) => a.pos === chord.pos && a.key === chord.key) || chord)
+        changed = true
+    }
+
+    return changed
+}
+
+function getLineText(line: Line) {
+    return (line.text || []).reduce((value, a) => (value += a.value || ""), "")
+}
+
+function getChordsKey(chords: Chords[] = []) {
+    return [...chords]
+        .sort((a, b) => a.pos - b.pos)
+        .map((a) => `${a.pos}_${a.key}`)
+        .join(" ")
 }
 
 function getSlide(slideText: string): Slide {
