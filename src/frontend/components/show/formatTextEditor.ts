@@ -105,7 +105,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
         if (!layoutId) return
     }
 
-    const oldLayoutSlides = show.layouts[layoutId]?.slides || []
+    const oldLayoutSlides = (show.layouts[layoutId]?.slides || []).filter(Boolean)
     const oldLayoutSlideIds: string[] = oldLayoutSlides.map(({ id }) => id)
 
     // add back all slides without text
@@ -172,7 +172,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
 
     let allUsedSlidesIds: string[] = []
     Object.values(show.layouts).forEach(({ slides: layoutSlides }) => {
-        allUsedSlidesIds = allUsedSlidesIds.concat(layoutSlides.map(({ id }) => id))
+        allUsedSlidesIds = allUsedSlidesIds.concat((layoutSlides || []).filter(Boolean).map(({ id }) => id))
     })
     allUsedSlidesIds = removeDuplicates(allUsedSlidesIds)
 

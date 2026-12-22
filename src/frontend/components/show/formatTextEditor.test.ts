@@ -121,4 +121,11 @@ describe("formatText", () => {
 
         expect(getPlainEditorText()).toBe(text)
     })
+
+    it("saves when a layout has an empty slide or no slides", () => {
+        h.show.layouts.layout.slides.push(null)
+        h.show.layouts.other = { name: "Other", notes: "" }
+        formatText("[Verse]\nAmazing love")
+        expect(slides()[h.show.layouts.layout.slides[0].id].items[0].lines![0].text[0].value).toBe("Amazing love")
+    })
 })
