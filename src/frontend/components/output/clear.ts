@@ -2,12 +2,13 @@ import { get } from "svelte/store"
 import type { OutSlide } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
-import { activeEdit, activePage, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outLocked, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, selected, slideTimers, topContextActive } from "../../stores"
+import { activeEdit, activePage, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outLocked, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, playingVideos, selected, slideTimers, topContextActive } from "../../stores"
 import { customActionActivation } from "../actions/actions"
 import { startMetronome } from "../drawer/audio/metronome"
 import { clone } from "../helpers/array"
 import { clearOverlayTimer, getAllActiveOutputIds, getAllActiveOutputs, isOutCleared, setOutput } from "../helpers/output"
 import { _show } from "../helpers/shows"
+import { VideoPlayer } from "../media/video/videoPlayer"
 import { getActiveTimelinePlayback } from "../timeline/TimelinePlayback"
 
 export function clearAll(button = false) {
@@ -18,7 +19,8 @@ export function clearAll(button = false) {
     outputSlideCache.set({})
 
     const audioCleared = !Object.keys(get(playingAudio)).length && !get(playingMetronome)
-    const allCleared = isOutCleared(null) && audioCleared
+    const videoCleared = !get(playingVideos).length
+    const allCleared = isOutCleared(null) && audioCleared && videoCleared
     if (allCleared) return
 
     storeCache()
@@ -31,6 +33,7 @@ export function clearAll(button = false) {
     clearOverlays()
     clearAudio("", { clearPlaylist: true, commonClear: true })
     clearTimers()
+    get(playingVideos).forEach((v) => VideoPlayer.stop(v.path))
 }
 
 function storeCache() {
