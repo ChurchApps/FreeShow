@@ -109,6 +109,7 @@ import {
     timerTags,
     timers,
     transitionData,
+    unchangedScriptures,
     undoHistory,
     usageLog,
     variableTags,
@@ -240,7 +241,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         DRIVE_API_KEY: get(driveKeys),
         // CACHES SAVED TO MULTIPLE FILES
         showsCache: get(showsCache),
-        scripturesCache: get(scripturesCache),
+        scripturesCache: Object.fromEntries(Object.entries(get(scripturesCache)).filter(([_id, bible]) => !unchangedScriptures.has(bible))),
         deletedShows: get(deletedShows),
         renamedShows: get(renamedShows),
         // CACHES

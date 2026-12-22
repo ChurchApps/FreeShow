@@ -330,6 +330,7 @@ export const stageShows: Writable<StageLayouts> = writable({}) // {default}
 // SCRIPTURE
 export const scriptures: Writable<{ [key: string]: BibleCategories }> = writable({}) // {default}
 export const scripturesCache: Writable<{ [key: string]: Bible }> = writable({}) // {}
+export const unchangedScriptures = new WeakSet<Bible>() // loaded from file and not changed since, no need to save
 export const scriptureSettings: Writable<any> = writable({
     template: "scripture",
     versesPerSlide: 3,

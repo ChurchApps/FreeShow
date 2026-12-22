@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Line, SlideData } from "../../../../types/Show"
-    import { activePopup, activeProject, activeShow, audioRouting, calendars, customScriptureBooks, drawerTabsData, effectsLibrary, projects, scripturesCache, selected, showsCache } from "../../../stores"
+    import { activePopup, activeProject, activeShow, audioRouting, calendars, customScriptureBooks, drawerTabsData, effectsLibrary, projects, scripturesCache, selected, showsCache, unchangedScriptures } from "../../../stores"
     import { renameCalendar } from "../../drawer/calendar/calendars"
     import { clone, removeDuplicates } from "../../helpers/array"
     import { history } from "../../helpers/history"
@@ -220,6 +220,7 @@
             scripturesCache.update((a: any) => {
                 if (!a[scriptureId]?.books?.[bookIndex]) return a
 
+                unchangedScriptures.delete(a[scriptureId])
                 a[scriptureId].books[bookIndex].customName = newName
                 return a
             })

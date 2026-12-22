@@ -3,7 +3,7 @@
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { activePopup, alertMessage, autosave, cloudSyncData, dataPath, driveData, driveKeys, popupData, providerConnections, saved, special, statusIndicator } from "../../../stores"
+    import { activePopup, alertMessage, autosave, cloudSyncData, dataPath, driveData, driveKeys, popupData, providerConnections, saved, scripturesCache, special, statusIndicator, unchangedScriptures } from "../../../stores"
     import { changeTeam, setupCloudSync, socketDisconnect, syncWithCloud, updateCloudDeviceName } from "../../../utils/cloudSync"
     import { previousAutosave, startAutosave, wait } from "../../../utils/common"
     import { validateKeys } from "../../../utils/drive"
@@ -171,6 +171,9 @@
 
         const oldPath = $dataPath
         const newPath = e.detail
+
+        // loaded bibles should be saved to the new location
+        Object.values($scripturesCache).forEach((bible) => unchangedScriptures.delete(bible))
 
         sendMain(Main.UPDATE_DATA_PATH, { newPath, oldPath })
         dataPath.set(newPath)
