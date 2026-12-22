@@ -1,7 +1,6 @@
 import type { ValidChannels } from "../../../types/Channels"
 import { OUTPUT } from "../../../types/Channels"
 import type { Message } from "../../../types/Socket"
-import { clone } from "../../utils/helpers"
 import type { Output } from "../Output"
 import { OutputHelper } from "../OutputHelper"
 import { MediaLayers } from "./MediaLayers"
@@ -15,7 +14,8 @@ export class OutputSend {
         function sendToWindow(output: Output & { id: string }) {
             if ((msg.data?.id && msg.data.id !== output.id) || !output?.window || output.window.isDestroyed()) return
 
-            let tempMsg: Message = clone(msg)
+            // the content is serialized for each window when sent, so it does not have to be cloned here
+            let tempMsg: Message = { ...msg }
             if (msg.channel === "OUTPUTS") tempMsg = onlySendToMatchingId(tempMsg, output.id)
             // per-output seq; the page reports the last one it applied
             ;(tempMsg as any).seq = RenderGroups.stamp(output.id)
