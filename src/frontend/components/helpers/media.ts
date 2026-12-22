@@ -343,7 +343,8 @@ export async function isVideoSupported(path: string) {
         return true
     }
 
-    const mimeType = info.mimeType || "video/mp4"
+    // Chromium's mediaCapabilities rejects "video/quicktime" even when <video> plays it fine
+    const mimeType = !info.mimeType || info.mimeType === "video/quicktime" ? "video/mp4" : info.mimeType
     try {
         for (const codec of videoCodecs) {
             const { supported } = await navigator.mediaCapabilities.decodingInfo({
