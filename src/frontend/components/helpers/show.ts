@@ -2,7 +2,7 @@ import { get } from "svelte/store"
 import type { Item, Show, ShowList, Shows, Slide, TrimmedShow, TrimmedShows } from "../../../types/Show"
 import { activeEdit, activeFocus, activePage, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
 import { translateText } from "../../utils/language"
-import { clone, keysToID, removeValues, sortByName, sortByNameAndNumber } from "./array"
+import { clone, keysToID, removeDuplicates, removeValues, sortByName, sortByNameAndNumber } from "./array"
 import { GetLayout } from "./get"
 import { history } from "./history"
 import { isOutputBound, resolveOutputId } from "./output"
@@ -293,6 +293,22 @@ export function updateCachedShows(newShowsData: Shows) {
         cachedShows[customId] = updateCachedShow(id, show)
     })
     cachedShowsData.set(cachedShows)
+}
+
+// only update the opened shows (all of their cached layouts)
+export function updateOpenedCachedShows(newShowsData: Shows) {
+    const openedIds = removeDuplicates([get(activeShow)?.id, get(activeEdit).showId, get(activeFocus).id]).filter((id): id is string => !!id && !!newShowsData[id])
+    if (!openedIds.length) return
+
+    const updated: { [key: string]: any } = {}
+    openedIds.forEach((id) => {
+        const show = newShowsData[id]
+        const layoutIds = Object.keys(show.layouts || {}).filter((layoutId) => get(cachedShowsData)[getShowCacheId(id, show, layoutId)])
+        removeDuplicates([show.settings?.activeLayout, ...layoutIds]).forEach((layoutId) => {
+            updated[getShowCacheId(id, show, layoutId)] = updateCachedShow(id, show, layoutId)
+        })
+    })
+    cachedShowsData.update((a) => ({ ...a, ...updated }))
 }
 
 export function getShowCacheId(id: string, show: Show | null, layout = "") {
