@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
+import { OUTPUT } from "../../../types/Channels"
 import { Main } from "../../../types/IPC/Main"
 import type { Clipboard } from "../../../types/Main"
 import type { Folder, Project } from "../../../types/Projects"
@@ -63,6 +64,7 @@ import {
 import { newToast, setStatus, triggerFunction } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
+import { send } from "../../utils/request"
 import { copyFromTextField, cutFromTextField, isFormField } from "../../utils/shortcutsHelper"
 import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
@@ -1075,6 +1077,8 @@ const deleteActions = {
     },
     output: (data: any) => {
         data.forEach(({ id }) => {
+            // close it in the main process too, else e.g. a Blackmagic output keeps running and holds its device
+            send(OUTPUT, ["REMOVE"], { id })
             history({ id: "UPDATE", newData: { id }, location: { page: "settings", id: "settings_output" } })
             removeOutputAudioChannel(id)
         })
