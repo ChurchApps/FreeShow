@@ -798,8 +798,8 @@
         box-shadow: inset 0 0 0 2px var(--secondary);
     }
     .main span.isSelected {
-        background-color: rgba(255, 105, 180, 0.3);
-        box-shadow: inset 0 0 0 2px rgba(255, 105, 180, 0.6);
+        background-color: var(--secondary-opacity);
+        box-shadow: inset 0 0 0 2px var(--secondary);
     }
     /* Only highlight the clickable row items (not nested spans inside a verse row) */
     .main div > span:hover:not(.isActive) {

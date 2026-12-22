@@ -838,8 +838,8 @@
         right: -4px;
         top: 0;
         bottom: 0;
-        background-color: rgba(255, 105, 180, 0.3);
-        box-shadow: inset 0 0 0 2px rgba(255, 105, 180, 0.6);
+        background-color: var(--secondary-opacity);
+        box-shadow: inset 0 0 0 2px var(--secondary);
         border-radius: 6px;
         z-index: -1;
     }
