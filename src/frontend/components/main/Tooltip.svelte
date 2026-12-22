@@ -44,7 +44,7 @@
     }
 
     .shortcut {
-        color: var(--accent);
+        color: var(--secondary);
         font-weight: bold;
         text-transform: uppercase;
     }

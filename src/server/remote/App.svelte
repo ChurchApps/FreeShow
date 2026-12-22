@@ -37,6 +37,8 @@
             --secondary: #f0008c;
             --secondary-opacity: rgba(240, 0, 140, 0.5);
             --secondary-text: #f0f0ff;
+            /* second color of accent gradients (the default is pink to purple) */
+            --secondary-shifted: var(--secondary);
             --transparent: #232530;
 
             --accent: #90caf9;
@@ -55,6 +57,12 @@
 
             --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
             --font-size: 1em;
+        }
+
+        @supports (color: oklch(from red l c h)) {
+            :root {
+                --secondary-shifted: oklch(from var(--secondary) calc(l - 0.1) c calc(h - 60));
+            }
         }
 
         * {

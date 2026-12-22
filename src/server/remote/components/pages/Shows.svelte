@@ -402,7 +402,7 @@
         gap: 0.5em;
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, var(--secondary-shifted) 0%, var(--secondary) 100%) border-box !important;
         border: 2px solid transparent !important;
         transition: 0.4s filter ease;
         box-shadow: 1px 1px 6px rgb(0 0 0 / 0.4);
@@ -413,14 +413,14 @@
     :global(.floating-add-button:not(:disabled):hover) {
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, var(--secondary-shifted) 0%, var(--secondary) 100%) border-box !important;
         filter: hue-rotate(15deg);
     }
 
     :global(.floating-add-button:not(:disabled):active) {
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, var(--secondary-shifted) 0%, var(--secondary) 100%) border-box !important;
         filter: hue-rotate(30deg);
     }
 

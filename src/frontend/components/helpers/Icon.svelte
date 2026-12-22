@@ -23,18 +23,21 @@
 
     const gradientId = `icon-gradient-${uid(5)}`
     export let gradientColor: string | null = null
-    let baseColor = gradientColor || (gradient ? "#e800f0" : "#f0008c")
-    $: if ($themes[$theme]) updateBaseColor()
-    function updateBaseColor() {
-        if (gradientColor || gradient) return
-        baseColor = $themes[$theme]?.colors?.secondary || "#f0008c"
+    $: accentColor = $themes[$theme]?.colors?.secondary || "#f0008c"
+    $: accentHue = hexToHSL(accentColor).h
+    const shiftHue = (hue: number, shift: number) => (hue + shift + 360) % 360
+
+    $: baseColor = gradientColor || (gradient ? shiftAccent(accentColor) : accentColor)
+    function shiftAccent(color: string) {
+        const { h, s, l } = hexToHSL(color)
+        return hslToHex(shiftHue(h, -23), s, l)
     }
 
     // smaller change
     $: hsl = hexToHSL(baseColor)
-    $: colorStart = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 15, 100)) : hslToHex(340, hsl.s, Math.min(hsl.l + 15, 100))) : hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 6, 100)) // lighter
+    $: colorStart = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 15, 100)) : hslToHex(shiftHue(accentHue, 15), hsl.s, Math.min(hsl.l + 15, 100))) : hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 6, 100)) // lighter
     $: colorMid = baseColor
-    $: colorEnd = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 30, 0)) : hslToHex(270, hsl.s, Math.max(hsl.l - 30, 0))) : hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 6, 0)) // darker
+    $: colorEnd = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 30, 0)) : hslToHex(shiftHue(accentHue, -55), hsl.s, Math.max(hsl.l - 30, 0))) : hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 6, 0)) // darker
 
     $: width = size * (boxed ? 1.2 : 1) + "rem"
     $: height = size * (boxed ? 1.2 : 1) + "rem"
