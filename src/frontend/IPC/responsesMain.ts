@@ -29,6 +29,7 @@ import { convertChordPro } from "../converters/chordpro"
 import { convertCSV } from "../converters/csv"
 import { convertEasyslides } from "../converters/easyslides"
 import { convertEasyWorship } from "../converters/easyworship"
+import { convertHolyrics } from "../converters/holyrics"
 import { createImageShow } from "../converters/imageShow"
 import { createCategory, importAction, importOverlay, importShow, importSpecific, importStage, importTemplate, setTempShows } from "../converters/importHelpers"
 import { convertLessonsPresentation } from "../converters/lessonsChurch"
@@ -687,6 +688,7 @@ export const mainResponses: MainResponses = {
             songbeamer: () => convertSongbeamerFiles(data),
             easyslides: () => convertEasyslides(data),
             verseview: () => convertVerseVIEW(data),
+            holyrics: () => convertHolyrics(data),
             // Media
             lessons: () => convertLessonsPresentation(data),
             // Other

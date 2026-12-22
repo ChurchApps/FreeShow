@@ -55,7 +55,8 @@
         { name: "SoftProjector", extensions: ["sps"], id: "softprojector" },
         { name: "Songbeamer", extensions: ["sng"], id: "songbeamer" },
         { name: "Easyslides", extensions: ["xml"], id: "easyslides" },
-        { name: "VerseVIEW", extensions: ["xml"], id: "verseview" }
+        { name: "VerseVIEW", extensions: ["xml"], id: "verseview" },
+        { name: "Holyrics", extensions: ["json"], id: "holyrics" }
     ]
 
     const media_formats = [
