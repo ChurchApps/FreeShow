@@ -5,10 +5,11 @@
     import type { VerseReference } from "json-bible/lib/reference"
     import { onMount } from "svelte"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
-    import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
+    import { activeEdit, activePopup, activeScripture, activeTriggerFunction, contextActive, customScriptureBooks, focusedArea, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { escapeRegExp, wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getNormalizedKey } from "../../../utils/shortcuts"
+    import { isTypingTarget } from "../../../utils/shortcutsHelper"
     import { clone } from "../../helpers/array"
     import { brightenDarkColor, fadeColor } from "../../helpers/color"
     import { setDrawerTabData } from "../../helpers/historyHelpers"
@@ -935,6 +936,20 @@
         _moveSelection(left)
     }
 
+    // the arrow keys normally play the next/previous show slide or project item,
+    // but they should change the verse when the scripture is both focused and in output
+    function arrowKeydown(e: KeyboardEvent) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+        if ($focusedArea !== "scripture" || !isActiveInOutput || $outLocked) return
+        if ($activePopup || $contextActive || $activeEdit.items.length || isTypingTarget(document.activeElement)) return
+
+        // don't trigger the global shortcut
+        e.stopPropagation()
+        e.preventDefault()
+        _moveSelection(e.key === "ArrowLeft")
+    }
+
     /// MOVE SELECTION ///
 
     let chapterLengths: { [key: number]: number } = {}
@@ -1043,7 +1058,7 @@
     }
 </script>
 
-<svelte:window on:keydown={keydown} on:mouseup={mouseup} />
+<svelte:window on:keydown|capture={arrowKeydown} on:keydown={keydown} on:mouseup={mouseup} />
 
 <div class="scroll" style="flex: 1;overflow-y: auto;">
     <div class="main scripture">
