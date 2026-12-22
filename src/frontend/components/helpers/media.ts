@@ -301,7 +301,7 @@ export async function doesMediaExist(path: string, noCache = false) {
     return exists
 }
 
-export async function getMediaInfo(path: string): Promise<{ codecs: string[]; mimeType: string; mimeCodec: string } | null> {
+export async function getMediaInfo(path: string): Promise<{ codecs: string[]; videoCodecs?: string[]; mimeType: string; mimeCodec: string } | null> {
     let info: { path?: string; codecs: string[]; mimeType: string; mimeCodec: string } | null = null
     if (typeof path !== "string") return info
     if (!isLocalFile(path)) return info
@@ -334,8 +334,7 @@ export async function isVideoSupported(path: string) {
     const info = await getMediaInfo(path)
     if (!info?.codecs?.length) return true
 
-    const nonVideo = /^(mp4a|aac|opus|vorbis|flac|mp3|ac-3|ec-3|alac|pcm|tmcd|tx3g|wvtt|stpp)/i
-    const videoCodecs = info.codecs.filter((codec) => !nonVideo.test(codec))
+    const videoCodecs = info.videoCodecs || []
     if (!videoCodecs.length) {
         if (info.codecs.every((codec) => /^tmcd$/i.test(codec))) {
             newToast("toast.unsupported_video")

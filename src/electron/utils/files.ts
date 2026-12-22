@@ -678,10 +678,11 @@ export async function getMediaCodec(data: { path: string }): Promise<MediaCodecI
     return parseMp4File(data.path, emptyResult, (mp4boxfile, resolve) => {
         mp4boxfile.onReady = (info: any) => {
             const codecs = info?.tracks?.map((t: any) => t.codec).filter(Boolean) || []
+            const videoCodecs = info?.videoTracks?.map((t: any) => t.codec).filter(Boolean) || []
             if (!codecs.length) return resolve(emptyResult)
 
             const mimeCodec = `${mimeType}; codecs="${codecs.join(", ")}"`
-            resolve({ ...data, codecs, mimeType, mimeCodec })
+            resolve({ ...data, codecs, videoCodecs, mimeType, mimeCodec })
         }
     })
 }
