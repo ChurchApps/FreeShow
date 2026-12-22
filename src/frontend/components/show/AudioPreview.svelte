@@ -123,6 +123,8 @@
         const padding = -0.5
         const barWidth = (WIDTH / bufferLength - padding) * 1.42
 
+        ctx.fillStyle = getComputedStyle(canvas).getPropertyValue("--secondary").trim() || "#f0008c"
+
         function renderFrame() {
             if (path !== currentPath || paused) {
                 stopVisualiser()
@@ -144,11 +146,8 @@
                 const percentage = Math.round(sum / (dataArrays.length || 1)) / maxHeightValue
                 const barHeight = HEIGHT * percentage
 
-                const r = 255 * percentage
-                const g = 5
-                const b = 150
-
-                ctx!.fillStyle = `rgb(${r}, ${g}, ${b})`
+                // louder bars are more opaque
+                ctx!.globalAlpha = 0.4 + 0.6 * percentage
                 ctx!.fillRect(x, HEIGHT - barHeight, barWidth, barHeight)
 
                 x += barWidth + padding
