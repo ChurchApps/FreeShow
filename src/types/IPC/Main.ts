@@ -7,6 +7,7 @@ import type { S3Config } from "../../electron/cloud/s3/S3Client"
 import type { S3PublicConfig } from "../../electron/cloud/S3SyncManager"
 import type { SyncProviderId } from "../../electron/cloud/syncManager"
 import type { ContentFile, ContentLibraryCategory, ContentProviderId, MediaLicense } from "../../electron/contentProviders/base/types"
+import type { GenericProviderPublicConfig } from "../../electron/contentProviders/generic/types"
 import type { PCOFolderTreeNode } from "../../electron/contentProviders/planningCenter/request"
 import type { _store } from "../../electron/data/store"
 import type { EncoderDetection } from "../../electron/streaming/encoderDetection"
@@ -170,6 +171,8 @@ export enum Main {
     PROVIDER_DISCONNECT = "PROVIDER_DISCONNECT",
     PROVIDER_STARTUP_LOAD = "PROVIDER_STARTUP_LOAD",
     PROVIDER_FETCH_FOLDERS = "PROVIDER_FETCH_FOLDERS",
+    GENERIC_PROVIDER_GET_CONFIG = "GENERIC_PROVIDER_GET_CONFIG",
+    GENERIC_PROVIDER_SET_CONFIG = "GENERIC_PROVIDER_SET_CONFIG",
     PCO_LIVE_GET = "PCO_LIVE_GET",
     PCO_PUSHER_AUTH = "PCO_PUSHER_AUTH",
     PCO_FETCH_SERVICE_TREE = "PCO_FETCH_SERVICE_TREE",
@@ -297,6 +300,8 @@ export interface MainSendPayloads {
     [Main.PROVIDER_DISCONNECT]: { providerId: ContentProviderId; scope?: string }
     [Main.PROVIDER_STARTUP_LOAD]: { providerId: ContentProviderId; scope?: string; data?: any; cloudOnly?: boolean }
     [Main.PROVIDER_FETCH_FOLDERS]: { providerId: ContentProviderId }
+    [Main.GENERIC_PROVIDER_GET_CONFIG]: undefined
+    [Main.GENERIC_PROVIDER_SET_CONFIG]: { endpoint: string; apiKey?: string } | null
     [Main.PCO_LIVE_GET]: { serviceTypeId: string; planId: string }
     [Main.PCO_PUSHER_AUTH]: { socketId: string; channelName: string; serviceTypeId: string }
     [Main.PCO_FETCH_SERVICE_TREE]: undefined
@@ -419,6 +424,8 @@ export interface MainReturnPayloads {
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }
     [Main.PROVIDER_FETCH_FOLDERS]: Promise<PCOFolderTreeNode[]>
+    [Main.GENERIC_PROVIDER_GET_CONFIG]: GenericProviderPublicConfig | null
+    [Main.GENERIC_PROVIDER_SET_CONFIG]: Promise<{ success: boolean; config?: GenericProviderPublicConfig; error?: string }>
     [Main.PCO_FETCH_SERVICE_TREE]: Promise<PCOFolderTreeNode[]>
     [Main.PCO_CHECK_PLANS]: Promise<{ planId: string; updatedAt: string; itemsCount: number; missing?: boolean }[]>
     [Main.PCO_LIVE_GET]: Promise<{ liveId: string | null; liveChannel: string | null; orgId: string | null; liveStartAt: string | null; liveEndAt: string | null; length: number | null; isPreService: boolean; serviceStartAt: string | null; serviceEndAt: string | null } | null>

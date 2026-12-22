@@ -553,6 +553,7 @@
         "cloud_update": "Syncing with cloud",
         "cloud_method": "Data location",
         "cloud_s3": "Custom S3 endpoint",
+        "generic_provider": "Custom provider",
         "shortcuts": "Shortcuts",
         "icon": "Icons",
         "manage_groups": "Manage groups",

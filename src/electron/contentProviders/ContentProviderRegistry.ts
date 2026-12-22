@@ -5,6 +5,8 @@ import type { ContentProvider } from "./base/ContentProvider"
 import { ContentProviderFactory } from "./base/ContentProvider"
 import type { ContentProviderId } from "./base/types"
 import { ChurchAppsProvider } from "./churchApps/ChurchAppsProvider"
+import { GenericProvider } from "./generic/GenericProvider"
+import type { GenericProviderPublicConfig } from "./generic/types"
 import { OnStageProvider } from "./onStage/OnStageProvider"
 import { PlanningCenterProvider } from "./planningCenter/PlanningCenterProvider"
 import type { PCOFolderTreeNode } from "./planningCenter/request"
@@ -29,6 +31,7 @@ export class ContentProviderRegistry {
         ContentProviderFactory.register("amazinglife", AmazingLifeProvider)
         ContentProviderFactory.register("onstage", OnStageProvider)
         ContentProviderFactory.register("canva", CanvaProvider)
+        ContentProviderFactory.register("generic", GenericProvider)
 
         this.initialized = true
         // console.log("Content provider registry initialized")
@@ -230,6 +233,22 @@ export class ContentProviderRegistry {
     static async switchOnStageTeam(teamId: string): Promise<{ success: boolean }> {
         this.ensureInitialized()
         return this.getProvider<OnStageProvider>("onstage")?.switchTeam?.(teamId) ?? { success: false }
+    }
+
+    /**
+     * Get public configuration for the generic content/service provider
+     */
+    static getGenericProviderConfig(): GenericProviderPublicConfig | null {
+        this.ensureInitialized()
+        return this.getProvider<GenericProvider>("generic")?.getPublicConfig?.() ?? null
+    }
+
+    /**
+     * Save or clear configuration for the generic content/service provider
+     */
+    static async setGenericProviderConfig(config: { endpoint: string; apiKey?: string } | null): Promise<{ success: boolean; config?: GenericProviderPublicConfig; error?: string }> {
+        this.ensureInitialized()
+        return this.getProvider<GenericProvider>("generic")?.setConfig?.(config) ?? { success: false, error: "Generic provider not registered" }
     }
 
     /**

@@ -201,6 +201,32 @@
         }
     }
 
+    // Generic / Custom Provider
+    let genericConfig: { endpoint: string; hasApiKey: boolean; name: string; website?: string } | null = null
+    let genericConfigRequested = false
+    $: if ($providerConnections.generic && !genericConfigRequested) {
+        genericConfigRequested = true
+        loadGenericConfig()
+    }
+    $: if (!$providerConnections.generic) {
+        genericConfigRequested = false
+        genericConfig = null
+    }
+    async function loadGenericConfig() {
+        genericConfig = (await requestMain(Main.GENERIC_PROVIDER_GET_CONFIG)) || null
+    }
+    function openGenericProviderPopup() {
+        popupData.set({
+            config: genericConfig,
+            onSave: (cfg: any) => {
+                genericConfig = cfg || null
+                genericConfigRequested = true
+                syncContentProvider()
+            }
+        })
+        activePopup.set("generic_provider")
+    }
+
     // Remote Control
 
     function toggleRemoteController(value: boolean) {
@@ -284,7 +310,7 @@
     <MaterialToggleSwitch label="" checked={$special.remoteController} on:change={(e) => toggleRemoteController(e.detail)} />
 </InputRow>
 
-{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage}
+{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage && !$providerConnections.generic}
     <!-- No provider connected - show connection options -->
     <Title label="settings.content_provider" icon="list" />
 
@@ -309,6 +335,12 @@
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("onstage")} style="flex: 1;" icon="login">
             <T id="settings.connect_to" replace={["OnStage"]} />
+        </MaterialButton>
+    </InputRow>
+
+    <InputRow>
+        <MaterialButton on:click={openGenericProviderPopup} style="flex: 1;" icon="login">
+            <T id="settings.connect_to" replace={[translateText("popup.generic_provider")]} />
         </MaterialButton>
     </InputRow>
 {:else if $providerConnections.planningcenter}
@@ -400,6 +432,28 @@
     {/if}
 
     <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.onstage?.songOrigin || ""} on:change={(e) => updateProvider("onstage", "songOrigin", e.detail)} />
+{:else if $providerConnections.generic}
+    <!-- Generic / Custom provider connected -->
+    <Title label="settings.content_provider: {genericConfig?.name || 'Custom Provider'}" icon="list" />
+
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("generic")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
+            <T id="settings.disconnect_from" replace={[genericConfig?.name || "Custom Provider"]} />
+        </MaterialButton>
+        <MaterialButton icon="cloud_sync" on:click={syncContentProvider}>
+            <T id="cloud.sync" />
+        </MaterialButton>
+        <MaterialButton title="Configure" icon="options" on:click={openGenericProviderPopup} />
+        {#if genericConfig?.website}
+            <MaterialButton on:click={() => sendMain(Main.URL, genericConfig?.website || "")} title={genericConfig.name} white>
+                <Icon id="launch" white />
+            </MaterialButton>
+        {/if}
+    </InputRow>
+
+    <MaterialToggleSwitch label="settings.auto_sync_startup" checked={$contentProviderData.generic?.autoSync !== false} on:change={(e) => updateProvider("generic", "autoSync", e.detail)} />
+
+    <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.generic?.songOrigin || ""} on:change={(e) => updateProvider("generic", "songOrigin", e.detail)} />
 {/if}
 
 <!-- OBS Studio Controller -->

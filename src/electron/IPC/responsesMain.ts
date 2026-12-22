@@ -218,6 +218,8 @@ export const mainResponses: MainResponses = {
     },
     [Main.PROVIDER_STARTUP_LOAD]: (data) => ContentProviderRegistry.startupLoad(data.providerId, data.scope || "", data.data, data.cloudOnly),
     [Main.PROVIDER_FETCH_FOLDERS]: (data) => ContentProviderRegistry.fetchFolderTree(data.providerId),
+    [Main.GENERIC_PROVIDER_GET_CONFIG]: () => ContentProviderRegistry.getGenericProviderConfig(),
+    [Main.GENERIC_PROVIDER_SET_CONFIG]: (data) => ContentProviderRegistry.setGenericProviderConfig(data),
     [Main.PCO_FETCH_SERVICE_TREE]: () => ContentProviderRegistry.fetchServiceTree("planningcenter"),
     [Main.PCO_LOAD_PLAN]: (data) => ContentProviderRegistry.loadSinglePlan(data.serviceTypeId, data.planId),
     [Main.PCO_CHECK_PLANS]: (data) => ContentProviderRegistry.checkPcoPlans(data.plans).catch(() => []),
