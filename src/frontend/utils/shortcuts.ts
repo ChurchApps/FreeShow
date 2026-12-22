@@ -21,7 +21,7 @@ import { importFromClipboard } from "../converters/importHelpers"
 import { addSection } from "../converters/project"
 import { requestMain, sendMain } from "../IPC/main"
 import { changeSlidesView } from "../show/slides"
-import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, audioChannelsData, contextActive, drawer, editMode, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, playingVideoState, projects, quickSearchActive, refreshEditSlide, selected, showRecentlyUsedProjects, special, spellcheck, styles, timelineRecordingAction, topContextActive } from "../stores"
+import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, audioChannelsData, contextActive, drawer, editMode, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, playingVideoState, projects, quickSearchActive, selected, showRecentlyUsedProjects, special, spellcheck, styles, timelineRecordingAction, topContextActive } from "../stores"
 import { audioExtensions, imageExtensions, videoExtensions } from "../values/extensions"
 import { drawerTabs } from "../values/tabs"
 import { activeShow } from "./../stores"
@@ -197,11 +197,13 @@ export function keydown(e: KeyboardEvent) {
 
         // use default input shortcuts on supported devices
         const exeption = ["e", "i", "n", "o", "s", "a", "x"]
-        const passthrough = get(os).platform === "darwin" ? [...exeption, "c", "v"] : exeption
+        const passthrough = get(os).platform === "darwin" ? [...exeption, "c", "v", "z", "Z", "y"] : exeption
 
         const activeElem = document.activeElement
         if (key === "i" && activeElem?.closest(".editItem")) return
-        if (isTypingTarget(activeElem) && !passthrough.includes(key)) return
+        const isTyping = isTypingTarget(activeElem)
+        if (isTyping && !passthrough.includes(key)) return
+        if (key === "v" && e.defaultPrevented) return
 
         key = key.toLowerCase()
 
@@ -211,7 +213,7 @@ export function keydown(e: KeyboardEvent) {
             return
         }
 
-        const preventDefaults = ["z", "y"]
+        const preventDefaults = isTyping ? ["z", "y", "x", "v"] : ["z", "y"]
         const invokeCtrlShortcut = (k: string) => {
             if (!k) return false
 
@@ -219,10 +221,7 @@ export function keydown(e: KeyboardEvent) {
             if (!handler) return false
             handler(e)
 
-            if (preventDefaults.includes(k)) {
-                e.preventDefault()
-                if (get(activePage) === "edit") refreshEditSlide.set(true)
-            }
+            if (preventDefaults.includes(k)) e.preventDefault()
 
             return true
         }

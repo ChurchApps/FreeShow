@@ -3,7 +3,7 @@
     import { uid } from "uid"
     import type { Item, Line } from "../../../../types/Show"
     import { copySlideLayoutProperties, splitCustomDynamicValues } from "../../../show/slides"
-    import { activeEdit, activeShow, activeStage, isOptimizedMode, overlays, redoHistory, refreshListBoxes, showsCache, stageShows, templates } from "../../../stores"
+    import { activeEdit, activeShow, activeStage, activeTriggerFunction, isOptimizedMode, overlays, redoHistory, refreshListBoxes, refreshTextBoxes, showsCache, stageShows, templates } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { getNormalizedKey, isFormattingKey } from "../../../utils/shortcuts"
     import T from "../../helpers/T.svelte"
@@ -140,6 +140,22 @@
         setCaret(textElem, caret)
     }
 
+    let textRefreshCount = $refreshTextBoxes
+    $: if ($refreshTextBoxes !== textRefreshCount) {
+        textRefreshCount = $refreshTextBoxes
+        updateFromHistory()
+    }
+    async function updateFromHistory() {
+        const isFocused = !!textElem && document.activeElement === textElem
+        if (isFocused) storeCurrentCaretPos()
+        const caret = { ...lastCaretPos }
+
+        await tick()
+
+        if (isFocused && caret.line > -1) await refreshStyleAndRestoreCaret(caret)
+        else getStyle()
+    }
+
     function keydown(e: KeyboardEvent) {
         if (e.key === "Enter" && e.shiftKey) {
             // by default the browser contenteditable will add a <br> instead of our custom <span class="break"> when pressing SHIFT
@@ -250,9 +266,13 @@
         })
     }
 
-    let HISTORY_UPDATE_KEY = 0
+    let HISTORY_UPDATE_KEY = Date.now()
     let updates = 0
     let recentKeyboardLineMutationAt = 0
+    function startNewHistoryStep() {
+        HISTORY_UPDATE_KEY++
+        updates = 0
+    }
     function updateLines(newLines: Line[] = []) {
         if (composing) return
 
@@ -289,10 +309,7 @@
             const editingThisTextElem = !!textElem && (document.activeElement === textElem || anchorElem?.closest(".edit") === textElem)
             if (lastChangedLine > -1 && (item?.lines || []).length !== newLines.length && !keyboardLineMutation && !editingThisTextElem) setCaretDelayed(lastChangedLine, 0) // create new history store, when passing 15 steps
             updates++
-            if (updates >= 15) {
-                HISTORY_UPDATE_KEY++
-                updates = 0
-            }
+            if (updates >= 15) startNewHistoryStep()
             let itemRef = ref.showId + ref.id + "_" + index + "_" + HISTORY_UPDATE_KEY
 
             // WIP I guess this (undo/redo) is also controlled by the default text input method..
@@ -712,22 +729,7 @@
 
         if (getNormalizedKey(e).toLowerCase() === "v" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault()
-            EditboxPaste.handlePaste(
-                e,
-                {
-                    item,
-                    ref,
-                    textElem,
-                    lastCaretPos,
-                    getNewLines,
-                    updateLines,
-                    getStyle,
-                    setPasting: (p) => {
-                        pasting = p
-                    }
-                },
-                e.shiftKey
-            )
+            EditboxPaste.handlePaste(e, getPasteContext(), e.shiftKey)
         }
 
         if (e.key === "<") {
@@ -755,19 +757,31 @@
 
     // paste
     let pasting = false
-    function paste(e: any, clipboardText?: string, clipboardHtml?: string) {
-        EditboxPaste.paste(e, clipboardText, clipboardHtml, {
+    function getPasteContext() {
+        return {
             item,
             ref,
             textElem,
             lastCaretPos,
             getNewLines,
-            updateLines,
+            updateLines: (newLines: Line[]) => {
+                startNewHistoryStep()
+                updateLines(newLines)
+                startNewHistoryStep()
+            },
             getStyle,
-            setPasting: (p) => {
-                pasting = p
+            setPasting: (isPasting: boolean) => {
+                pasting = isPasting
             }
-        })
+        }
+    }
+    function paste(e: any, clipboardText?: string, clipboardHtml?: string) {
+        EditboxPaste.paste(e, clipboardText, clipboardHtml, getPasteContext())
+    }
+
+    $: if ($activeTriggerFunction === "paste_text") pasteIfFocused()
+    function pasteIfFocused() {
+        if (textElem && document.activeElement === textElem) EditboxPaste.handlePaste(null, getPasteContext())
     }
 </script>
 
@@ -800,6 +814,7 @@
                 class:hasShapeOutside={!!shapeOutside}
                 class:autoSize={isAuto && autoSize && !plain}
                 contenteditable
+                data-textbox
                 on:keydown={textElemKeydown}
                 on:input={() => scheduleAutoSize()}
                 on:compositionstart={() => (composing = true)}

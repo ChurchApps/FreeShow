@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import type { History, HistoryNew, HistoryTypes } from "../../../types/History"
-import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, undoHistory } from "../../stores"
+import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, refreshEditSlide, refreshTextBoxes, undoHistory } from "../../stores"
+import { isSlideText, runInTextField } from "../../utils/shortcutsHelper"
 import { redoHistory } from "./../../stores"
 import { areObjectsEqual, clone } from "./array"
 import { historyActions } from "./historyActions"
@@ -290,8 +291,8 @@ export function historyNew(type: HistoryTypes, value: any) {
 }
 
 export const undo = () => {
+    if (runInTextField("undo")) return
     if (!get(undoHistory).length) return
-    if (document.activeElement?.classList?.contains("edit") && !document.activeElement?.closest(".editItem")) return
 
     let lastUndo: any
     undoHistory.update((uh) => {
@@ -313,6 +314,7 @@ export const undo = () => {
             rh.push(lastUndo)
             return rh.slice(-get(historyCacheCount))
         })
+        refreshEditor(lastUndo.type)
         return
     }
 
@@ -323,11 +325,12 @@ export const undo = () => {
     if (get(isDev)) console.info("UNDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastUndo!, true)
+    refreshEditor(lastUndo.id)
 }
 
 export const redo = () => {
+    if (runInTextField("redo")) return
     if (!get(redoHistory).length) return
-    if (document.activeElement?.classList?.contains("edit") && !document.activeElement?.closest(".editItem")) return
 
     let lastRedo: any
     redoHistory.update((rh) => {
@@ -351,6 +354,7 @@ export const redo = () => {
             a.push(lastRedo)
             return a.slice(-get(historyCacheCount))
         })
+        refreshEditor(lastRedo.type)
         return
     }
 
@@ -361,6 +365,7 @@ export const redo = () => {
     if (get(isDev)) console.info("REDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastRedo!, false)
+    refreshEditor(lastRedo.id)
 }
 
 // {
@@ -368,6 +373,14 @@ export const redo = () => {
 //   fromState: 2,
 //   page: "shows",
 // },
+
+function refreshEditor(historyId: string) {
+    const isTextChange = historyId === "SHOW_ITEMS"
+    if (isTextChange) refreshTextBoxes.update((count) => count + 1)
+
+    if (isTextChange && isSlideText(document.activeElement)) return
+    if (get(activePage) === "edit") refreshEditSlide.set(true)
+}
 
 // change outputted slide indexes when show layout changes, so it reflects the new layout slides position correctly
 function updateOutputSlideIndexes(showId: string | undefined, layoutId: string, prevRef: any[], newRef: any[]) {

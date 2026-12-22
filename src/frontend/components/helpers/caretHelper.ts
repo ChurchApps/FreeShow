@@ -1,3 +1,5 @@
+import { execTextCommand } from "../../utils/shortcutsHelper"
+
 export function pasteText(elem: any) {
     if (!elem?.classList?.contains("edit")) return
 
@@ -6,6 +8,10 @@ export function pasteText(elem: any) {
         .then((clipText: string) => {
             // format html escape characters
             clipText = clipText.toString()
+            if (!clipText) return
+
+            if (execTextCommand(elem, "insertText", clipText)) return
+
             if (elem.nodeName === "INPUT" || elem.nodeName === "TEXTAREA") elem.value = insertValue(elem, clipText)
             else pasteInDom(elem, clipText)
         })

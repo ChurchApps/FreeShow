@@ -1,3 +1,6 @@
+import { get } from "svelte/store"
+import { activeEdit } from "../stores"
+
 /// DOM checks for keyboard handling
 
 export function copyFromTextField(elem: Element | null): boolean {
@@ -17,6 +20,8 @@ export function cutFromTextField(elem: Element | null): boolean {
     const selectionStart = elem.selectionStart
     const selectionEnd = elem.selectionEnd
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) return true
+
+    if (document.activeElement === elem && document.execCommand("delete")) return true
 
     elem.setRangeText("", selectionStart, selectionEnd, "start")
     elem.dispatchEvent(new Event("input", { bubbles: true }))
@@ -56,4 +61,26 @@ export function isTypingTarget(elem: Element | null): boolean {
     if (elem instanceof HTMLTextAreaElement || (elem as HTMLElement).isContentEditable) return true
 
     return elem.classList.contains("edit")
+}
+
+export function isSlideText(elem: Element | null): boolean {
+    if (!elem?.matches(".editItem .edit[data-textbox]")) return false
+    return !["overlay", "template"].includes(get(activeEdit).type || "")
+}
+
+export function runInTextField(command: "undo" | "redo"): boolean {
+    const elem = document.activeElement
+    if (!isTypingTarget(elem) || isSlideText(elem)) return false
+
+    if ((elem as HTMLElement).isContentEditable && !document.queryCommandEnabled(command)) return false
+
+    document.execCommand(command)
+    return true
+}
+
+export function execTextCommand(elem: Element | null, command: "copy" | "cut" | "insertText", value?: string): boolean {
+    if (!elem || document.activeElement !== elem) return false
+    if (command !== "insertText" && !(elem as HTMLElement).isContentEditable) return false
+
+    return document.execCommand(command, false, value)
 }

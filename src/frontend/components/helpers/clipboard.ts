@@ -64,8 +64,8 @@ import {
 import { newToast, setStatus, triggerFunction } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
+import { copyFromTextField, cutFromTextField, execTextCommand, isFormField } from "../../utils/shortcutsHelper"
 import { send } from "../../utils/request"
-import { copyFromTextField, cutFromTextField, isFormField } from "../../utils/shortcutsHelper"
 import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
@@ -92,6 +92,8 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     }
 
     if (!shouldDuplicate && window.getSelection()?.toString()) {
+        if (execTextCommand(activeField, "copy")) return
+
         navigator.clipboard.writeText(window.getSelection()!.toString())
         return
     }
@@ -135,7 +137,10 @@ export function paste(clip: Clipboard | null = null, extraData: any = {}, custom
     // if (clip.id === null || activeElem?.classList?.contains("edit")) {
 
     // edit item has its own paste function
-    if (!isDuplicating && activeElem?.closest(".editItem")) return
+    if (!isDuplicating && activeElem?.matches(".edit[data-textbox]")) {
+        triggerFunction("paste_text")
+        return
+    }
 
     if (!isDuplicating && customElem?.closest(".edit")) activeElem = customElem
     if (!isDuplicating && activeElem?.closest(".edit")) {
@@ -182,6 +187,8 @@ export function cut(clip: Clipboard | null = null) {
 
     // Handle text directly
     if (window.getSelection()?.toString()) {
+        if (execTextCommand(activeField, "cut")) return
+
         const selection = window.getSelection()!
         navigator.clipboard.writeText(selection.toString())
         selection.deleteFromDocument()
