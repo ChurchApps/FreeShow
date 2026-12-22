@@ -73,9 +73,10 @@ async function saveData(data: SaveData) {
     const scriptureFolderPath = getDataFolderPath("scriptures")
     if (data.scripturesCache) Object.entries(data.scripturesCache).forEach(saveScripture)
     function saveScripture([id, value]: [string, Bible]) {
-        if (!value || !isValidJSON(value)) return
+        const content = value ? stringify([id, value]) : null
+        if (!content) return
         const filePath: string = path.join(scriptureFolderPath, value.name + ".fsb")
-        writeFile(filePath, JSON.stringify([id, value]), id)
+        writeFile(filePath, content, id)
     }
 
     const showsPath = getDataFolderPath("shows")
@@ -88,10 +89,11 @@ async function saveData(data: SaveData) {
     // shows
     if (data.showsCache) Object.entries(data.showsCache).forEach(saveShow)
     function saveShow([id, value]: [string, any]) {
-        if (!value || !isValidJSON(value)) return
+        const content = value ? stringify([id, value]) : null
+        if (!content) return
         const safeName = sanitizeFileName(String(value.name || "")) || id
         const filePath: string = path.join(showsPath, safeName + ".show")
-        writeFile(filePath, JSON.stringify([id, value]), id)
+        writeFile(filePath, content, id)
     }
 
     // delete shows
@@ -122,10 +124,14 @@ async function saveData(data: SaveData) {
 }
 
 function isValidJSON(object: any) {
+    return stringify(object) !== null
+}
+
+// null if the content can't be saved as JSON
+function stringify(object: any) {
     try {
-        JSON.stringify(object)
-        return true
+        return JSON.stringify(object)
     } catch {
-        return false
+        return null
     }
 }
