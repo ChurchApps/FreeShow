@@ -10,6 +10,7 @@ import type { Item, Show } from "../../../../types/Show"
 import { ShowObj } from "../../../classes/Show"
 import { defaultBibleBookNames } from "../../../converters/bebliaBible"
 import { createCategory } from "../../../converters/importHelpers"
+import { wrapText } from "../../../converters/textWidth"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
 import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
@@ -714,18 +715,10 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
             }
         }
 
-        const words = text.split(/\s+/)
-        for (const word of words) {
-            if (!word) continue
-            if (currentLineLength === 0) {
-                currentLineLength = word.length
-            } else if (currentLineLength + 1 + word.length <= charsPerLine) {
-                currentLineLength += 1 + word.length
-            } else {
-                lines++
-                currentLineLength = word.length
-            }
-        }
+        // Chinese etc. has no spaces & each character is about twice as wide as a Latin letter
+        const { newLines, width } = wrapText(text, charsPerLine, currentLineLength)
+        lines += newLines
+        currentLineLength = width
     }
 
     return lines
