@@ -10,7 +10,6 @@ import type { Item, Show } from "../../../../types/Show"
 import { ShowObj } from "../../../classes/Show"
 import { defaultBibleBookNames } from "../../../converters/bebliaBible"
 import { createCategory } from "../../../converters/importHelpers"
-import { wrapText } from "../../../converters/textWidth"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
 import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
@@ -715,10 +714,19 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
             }
         }
 
-        // Chinese etc. has no spaces & each character is about twice as wide as a Latin letter
-        const { newLines, width } = wrapText(text, charsPerLine, currentLineLength)
-        lines += newLines
-        currentLineLength = width
+        const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+        for (const { segment, isWordLike } of segmenter.segment(text)) {
+            if (!isWordLike && !segment.trim()) continue
+            const tokenWidth = segment.length
+            if (currentLineLength === 0) {
+                currentLineLength = tokenWidth
+            } else if (currentLineLength + 1 + tokenWidth <= charsPerLine) {
+                currentLineLength += 1 + tokenWidth
+            } else {
+                lines++
+                currentLineLength = tokenWidth
+            }
+        }
     }
 
     return lines
