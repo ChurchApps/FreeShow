@@ -8,7 +8,7 @@ export function updateTimelineTime(timeMs: number) {
     const active = getActiveTimelinePlayback("project")
     if (!active) return
 
-    active.setTime(timeMs)
+    active.setReceivedTime(timeMs)
 }
 
 export function updateTimelineStatus(status: "play" | "pause" | "stop") {

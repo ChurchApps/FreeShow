@@ -64,6 +64,7 @@ export function setTimelineTime(type: TimelineType, timeMs: number) {
 
 const ONE_MINUTE = 60000
 const MIN_DURATION = ONE_MINUTE * 5
+const MAX_TIMECODE_STEP = 1000 // ms
 
 export class TimelinePlayback {
     currentTime: number = 0 // ms
@@ -182,6 +183,12 @@ export class TimelinePlayback {
         if (this.onTimeCallback) this.onTimeCallback(this.currentTime)
 
         if (isSeeking && !this.isPlaying) this.tick(false)
+    }
+
+    // external timecode can jump far ahead (first signal, after clear all), don't trigger everything that was skipped
+    setReceivedTime(time: number) {
+        if (time - this.currentTime > MAX_TIMECODE_STEP) this.previousTickTime = time - MAX_TIMECODE_STEP
+        this.setTime(time)
     }
 
     reset() {
