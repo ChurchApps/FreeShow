@@ -16,12 +16,6 @@ export function applyCommandLineSwitches() {
 }
 
 function applyLinuxSwitches() {
-    // Note: Electron 38+ defaults --ozone-platform-hint to "auto", which selects native Wayland when
-    // WAYLAND_DISPLAY is set. Chromium initializes the Ozone backend before main-process JS runs,
-    // so app.commandLine.appendSwitch("ozone-platform", "x11") here is too late to switch platforms.
-    // Users on Wayland who need multi-monitor output window positioning (setPosition/setBounds) or
-    // Ctrl+click window dragging should launch with --ozone-platform=x11 on the CLI / .desktop entry.
-
     // Keep vsync enabled by default for smooth frame pacing on visible output windows;
     // updateOsrPaintDrive() already drives offscreen paints on Linux. Headless/compositor-less
     // setups where BeginFrame stalls can opt in with FS_LINUX_DISABLE_VSYNC=1.

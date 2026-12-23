@@ -54,6 +54,11 @@ linux:
         - "**/node_modules/macadam/**/*.node"
         - "**/node_modules/libltc-wrapper/**/*"
     category: AudioVideo
+    # Electron 38+ defaults to native Wayland, which breaks multi-monitor output positioning,
+    # Manual window dragging, and can hit multi-GPU DMA-BUF quirks.
+    # Chromium initializes Ozone before JS runs, so force XWayland (x11) at launch.
+    executableArgs:
+        - --ozone-platform=x11
     target:
         - AppImage
         - deb
