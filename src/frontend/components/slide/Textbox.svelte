@@ -16,7 +16,7 @@
     import SlideItemTransition from "../output/transitions/SlideItemTransition.svelte"
     import SlideItems from "./SlideItems.svelte"
     import TextboxLines from "./TextboxLines.svelte"
-    import { readAutoSizeCache, writeAutoSizeCache } from "./autosizeCache"
+    import { hashAutoSizeSignature, readAutoSizeCache, writeAutoSizeCache } from "./autosizeCache"
 
     export let item: Item
     export let itemIndex = -1
@@ -435,19 +435,20 @@
 
         // Immediate cache check: if we already have a cached size for the current element dimensions, return it immediately without waiting!
         const cacheKey = buildAutoSizeCacheKey()
-        const cacheSignature = buildAutoSizeSignature(undefined, undefined, chords)
+        const cacheHash = hashAutoSizeSignature(buildAutoSizeSignature(elem.clientWidth, elem.clientHeight, chords))
         const cachedResult = cacheKey ? readAutoSizeCache(cacheKey) : undefined
 
-        // trust "autoFontSize" if it exists and there are no template or output style overrides
+        // trust "autoFontSize" if its saved signature hash still matches and there are no template or output style overrides
         const hasTemplateOverride = (outputStyle?.template && outputStyle.template !== currentShowTemplateId) || (isScriptureContext && !!styleScriptureTemplateId) || !!slideData?.settings?.template || (resolvedTemplateId && resolvedTemplateId !== currentShowTemplateId)
         const hasOutputOverride = Number(outputStyle?.lines || 0) || hasTemplateOverride || styleTemplateUsed
-        if ((item.type || "text") === "text" && !isDynamic && !chords && !hasOutputOverride && item?.autoFontSize && !isStage) {
+        if ((item.type || "text") === "text" && !isDynamic && !chords && !hasOutputOverride && item?.autoFontSize && (item as any).autoFontSizeSignature === cacheHash && !isStage) {
             fontSize = item.autoFontSize
+            if (cacheKey) writeAutoSizeCache(cacheKey, { signature: cacheHash, fontSize })
             markAutoSizeReady()
             return
         }
 
-        if (!isDynamic && !chords && !Number(outputStyle?.lines || 0) && cachedResult && cachedResult.signature === cacheSignature) {
+        if (!isDynamic && !chords && !Number(outputStyle?.lines || 0) && cachedResult && cachedResult.signature === cacheHash) {
             fontSize = cachedResult.fontSize
             if (item.type === "slide_tracker") {
                 markAutoSizeReady()
@@ -535,10 +536,10 @@
 
         // short-circuit expensive DOM work when we already measured identical content
         const finalCacheKey = buildAutoSizeCacheKey()
-        const finalCacheSignature = buildAutoSizeSignature(undefined, undefined, chords)
+        const finalCacheHash = hashAutoSizeSignature(buildAutoSizeSignature(elem.clientWidth, elem.clientHeight, chords))
         const finalCachedResult = finalCacheKey ? readAutoSizeCache(finalCacheKey) : undefined
 
-        if (!isDynamic && !chords && !Number(outputStyle?.lines || 0) && finalCachedResult && finalCachedResult.signature === finalCacheSignature) {
+        if (!isDynamic && !chords && !Number(outputStyle?.lines || 0) && finalCachedResult && finalCachedResult.signature === finalCacheHash) {
             fontSize = finalCachedResult.fontSize
             if (item.type === "slide_tracker") {
                 markAutoSizeReady()
@@ -581,12 +582,12 @@
         if (item?.list?.enabled) fontSize *= 0.9
 
         if (item.type === "slide_tracker") {
-            if (finalCacheKey) writeAutoSizeCache(finalCacheKey, { signature: finalCacheSignature, fontSize })
+            if (finalCacheKey) writeAutoSizeCache(finalCacheKey, { signature: finalCacheHash, fontSize })
             markAutoSizeReady()
             return
         }
-        if (fontSize !== item.autoFontSize) setItemAutoFontSize(fontSize)
-        if (!isDynamic && finalCacheKey) writeAutoSizeCache(finalCacheKey, { signature: finalCacheSignature, fontSize })
+        if (fontSize !== item.autoFontSize || (item as any).autoFontSizeSignature !== finalCacheHash) setItemAutoFontSize(fontSize, finalCacheHash)
+        if (!isDynamic && finalCacheKey) writeAutoSizeCache(finalCacheKey, { signature: finalCacheHash, fontSize })
 
         markAutoSizeReady()
     }
@@ -610,7 +611,11 @@
             height: styles.height,
             left: styles.left,
             top: styles.top,
+            padding: styles.padding,
             fontSize: styles["font-size"],
+            fontFamily: styles["font-family"],
+            fontWeight: styles["font-weight"],
+            fontStyle: styles["font-style"],
             lineHeight: styles["line-height"],
             lineGap,
             textTransform: styles["text-transform"],
@@ -660,8 +665,9 @@
             linesEnd: linesEnd ?? null,
             centerPreview: !!centerPreview,
             tracker: item?.tracker || null,
-            // Include resolved template to invalidate cache when template changes
-            resolvedTemplateId: resolvedTemplateId || ""
+            // Include resolved template and its settings/styles to invalidate cache when template changes
+            resolvedTemplateId: resolvedTemplateId || "",
+            resolvedTemplate: resolvedTemplateId ? $templates[resolvedTemplateId] || null : null
         })
     }
 
@@ -680,19 +686,19 @@
         // CHECK CACHE
         const cacheKey = buildAutoSizeCacheKey()
         if (!cacheKey) return true
-        const cacheSignature = buildAutoSizeSignature(itemElem?.clientWidth, itemElem?.clientHeight, chords)
+        const cacheHash = hashAutoSizeSignature(buildAutoSizeSignature(itemElem?.clientWidth, itemElem?.clientHeight, chords))
         const cachedResult = readAutoSizeCache(cacheKey)
 
-        return !(cachedResult && cachedResult.signature === cacheSignature)
+        return !(cachedResult && cachedResult.signature === cacheHash)
     }
 
-    function setItemAutoFontSize(fontSize) {
+    function setItemAutoFontSize(fontSize, signatureHash?: string) {
         const hasTemplateOverride = (outputStyle?.template && outputStyle.template !== currentShowTemplateId) || (isScriptureContext && !!styleScriptureTemplateId) || !!slideData?.settings?.template || (resolvedTemplateId && resolvedTemplateId !== currentShowTemplateId)
         if (isStage || itemIndex < 0 || $currentWindow || ref.showId === "temp" || styleTemplateUsed || hasTemplateOverride) return
 
         const canPersistToItem = (storeItem: any) => {
             const storeTextFit = getItemTextFit(storeItem)
-            return storeItem && storeItem.autoFontSize !== fontSize && storeTextFit !== "none" && storeTextFit === itemTextFit && (storeItem.style || "") === (item?.style || "")
+            return storeItem && (storeItem.autoFontSize !== fontSize || (signatureHash && storeItem.autoFontSizeSignature !== signatureHash)) && storeTextFit !== "none" && storeTextFit === itemTextFit && (storeItem.style || "") === (item?.style || "")
         }
 
         if (ref.type === "overlay") {
@@ -701,6 +707,7 @@
 
             overlays.update((a) => {
                 a[ref.id].items[itemIndex].autoFontSize = fontSize
+                if (signatureHash) (a[ref.id].items[itemIndex] as any).autoFontSizeSignature = signatureHash
                 return a
             })
         } else if (ref.type === "template") {
@@ -709,6 +716,7 @@
 
             templates.update((a) => {
                 a[ref.id].items[itemIndex].autoFontSize = fontSize
+                if (signatureHash) (a[ref.id].items[itemIndex] as any).autoFontSizeSignature = signatureHash
                 return a
             })
         } else if (ref.showId) {
@@ -717,6 +725,7 @@
 
             showsCache.update((a) => {
                 a[ref.showId!].slides[ref.id].items[itemIndex].autoFontSize = fontSize
+                if (signatureHash) (a[ref.showId!].slides[ref.id].items[itemIndex] as any).autoFontSizeSignature = signatureHash
                 return a
             })
         }
