@@ -7,7 +7,7 @@ const MODELS_URL = "https://api.openai.com/v1/models"
 
 class OpenAIProvider extends APIModel {
     readonly id = "openai"
-    readonly fallbackModel = "gpt-4o-mini"
+    readonly fallbackModel = "gpt-6-luna"
 
     private getHeaders(apiKey: string) {
         return { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" }
@@ -31,11 +31,14 @@ class OpenAIProvider extends APIModel {
     }
 
     async complete(apiKey: string, model: string, options: LLMCompletionOptions): Promise<string> {
+        const resolvedModel = model || this.fallbackModel
         const body: any = {
-            model: model || this.fallbackModel,
-            temperature: options.temperature ?? 0,
-            max_tokens: options.maxTokens ?? 1024,
+            model: resolvedModel,
+            max_completion_tokens: options.maxTokens ?? 1024,
             messages: buildMessages(options)
+        }
+        if (!/^(gpt-5|gpt-6|o1|o3|o4)/.test(resolvedModel)) {
+            body.temperature = options.temperature ?? 0
         }
         if (options.jsonSchema) {
             body.response_format = {
