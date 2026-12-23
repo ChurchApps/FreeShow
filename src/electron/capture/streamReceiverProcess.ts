@@ -289,12 +289,19 @@ class Ndi {
 
         // upgrade a thumbnail loop to a full capture
         const existing = this.loops[source.id]
+        let nextSource = source
         if (existing) {
             if (!existing.lowbandwidth && !existing.stopped) return
+            nextSource = {
+                ...existing.source,
+                ...source,
+                name: source.name || existing.source.name,
+                urlAddress: source.urlAddress || existing.source.urlAddress
+            }
             await this.stopLoop(existing)
         }
 
-        this.startLoop(source, false)
+        this.startLoop(nextSource, false)
     }
 
     private static startLoop(source: any, lowbandwidth: boolean) {
