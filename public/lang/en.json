@@ -750,6 +750,8 @@
         "zoomIn": "Zoom In",
         "zoomOut": "Zoom Out",
         "reset": "Reset",
+        "horizontal": "Horizontal",
+        "vertical": "Vertical",
         "collapsed": "Collapsed mode",
         "lock_sections": "Lock sections",
         "project_template": "Project template",
