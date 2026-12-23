@@ -71,6 +71,7 @@ import { getCustomMetadata, getGroupName, getLayoutRef } from "./show"
 import { _show } from "./shows"
 import { addZero, getMonthName, getWeekday, joinTime, joinTimeBig, secondsToTime } from "./time"
 import { stopTimers } from "./timerTick"
+import { getActiveTimelinePlayback } from "../timeline/TimelinePlayback"
 
 const getProjectIndex = {
     next: (index: number | null, items: ProjectShowRef[]) => {
@@ -756,7 +757,7 @@ export function sendMidi(data: any) {
 
 // DYNAMIC VALUES
 
-const commonOnly = ["time_str", "project_section_notes", "project_section_time", "project_item_number", "project_items_count", "show_name_next", "show_text_full", "slide_group_text", "slide_text_", "layout_notes", "slide_group_upcoming", "slide_notes_next", "exif_", "audio_subtitle", "audio_genre", "audio_year", "audio_volume", "stream_"]
+const commonOnly = ["time_str", "project_section_notes", "project_section_time", "project_item_number", "project_items_count", "show_name_next", "show_text_full", "slide_group_text", "slide_text_", "layout_notes", "slide_group_upcoming", "slide_notes_next", "slide_change_time", "exif_", "audio_subtitle", "audio_genre", "audio_year", "audio_volume", "stream_"]
 const deprecatedDynamicValues = ["show_name_next", "project_section_next", "project_section_time_next", "slide_group_next", "slide_group_next_color", "slide_notes_next", "slide_text_previous", "slide_text_current", "slide_text_next"]
 
 function insertOffsetVariants(idList: string[]): string[] {
@@ -1301,6 +1302,7 @@ const dynamicValues = {
         const nextSlideRef = getRefSlide(ref, slideIndex, 1)
         return show?.slides?.[nextSlideRef?.id]?.notes || ""
     }, // DEPRECATED
+    slide_change_time: () => getNextSlideTimeLeft(),
 
     // text
     slide_text: ({ show, ref, slideIndex, outSlide, offset }) => getSlideText({ outSlide, show, ref, slideIndex }, offset),
@@ -1478,6 +1480,31 @@ function getSlideText({ outSlide, show, ref, slideIndex }, offset: number = 0) {
 
     // return all items first, then each individual to make it work with the #index system
     return [slideItemLines.join("<br><br>"), ...slideItemLines]
+}
+
+function getNextSlideTimeLeft() {
+    if (isOutputWindow()) return requestDynamicValue("slide_change_time")
+
+    let timeLeft: number | null = null
+
+    // active show timeline
+    const showTimeline = getActiveTimelinePlayback("show")
+    if (showTimeline) {
+        const nextSlideTime = showTimeline.getNextActionTime("slide")
+        if (nextSlideTime !== null) {
+            timeLeft = Math.max(0, Math.ceil((nextSlideTime - showTimeline.currentTime) / 1000))
+        }
+    }
+
+    // next slide timer on the first active output
+    const outputId = getFirstActiveOutput()?.id || ""
+    const timer = get(slideTimers)[outputId]
+    if (timer?.timer && timer?.max) {
+        const timerLeft = Math.max(0, Math.ceil(timer.max - timer.time))
+        timeLeft = timeLeft === null ? timerLeft : Math.min(timeLeft, timerLeft)
+    }
+
+    return timeLeft === null ? "" : timeLeft.toString()
 }
 
 export function getVariableNameId(name: string) {

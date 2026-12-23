@@ -200,6 +200,11 @@ export class TimelinePlayback {
         this.resolveMediaPaths(actions)
     }
 
+    getNextActionTime(type?: TimelineAction["type"]): number | null {
+        const nextAction = this.actions.filter((action) => action.time > this.currentTime && (!type || action.type === type)).sort((a, b) => a.time - b.time)[0]
+        return nextAction ? nextAction.time : null
+    }
+
     private async resolveMediaPaths(actions: TimelineAction[]) {
         for (const action of actions) {
             if (action.data?.path && (action.type === "audio" || action.type === "video")) {
