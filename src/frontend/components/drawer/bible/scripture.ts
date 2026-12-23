@@ -1502,7 +1502,8 @@ function getDanglingBracketInfo(before: string, after: string): DanglingBracketI
     const bracketContent = (before.slice(lastOpen + 1) + after.slice(0, closingIndex)).replace(/[\[\]]/g, "").trim()
     if (!bracketContent.length) return null
 
-    const wordCount = bracketContent.split(/\s+/).filter(Boolean).length
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+    const wordCount = [...segmenter.segment(bracketContent)].filter((s) => s.isWordLike).length
     if (!wordCount || wordCount >= BRACKET_WORD_LIMIT) return null
 
     return { lastOpen }
@@ -1718,16 +1719,17 @@ function rebalanceHalves(first: string, second: string, maxLength: number, minSe
         return { first, second }
     }
 
-    const words = first.split(/\s+/).filter(Boolean)
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+    const words = [...segmenter.segment(first)].filter((s) => s.isWordLike || s.segment.trim())
     while (words.length > 1 && second.length < minSegmentLength) {
         const moved = words.pop()
         if (!moved) break
 
-        const candidateFirst = words.join(" ").trim()
-        const candidateSecond = `${moved} ${second}`.trim()
+        const candidateFirst = first.slice(0, moved.index).trim()
+        const sep = /\w$/.test(moved.segment) && /^\w/.test(second) ? " " : ""
+        const candidateSecond = `${moved.segment}${sep}${second}`.trim()
 
         if (!candidateFirst.length || candidateFirst.length > maxLength || candidateSecond.length > maxLength) {
-            words.push(moved)
             break
         }
 
