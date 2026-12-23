@@ -32,8 +32,10 @@ export function setBackgroundStyle(path: string) {
     // already set, or changed by the user
     if (get(media)[path]?.fit) return
 
+    // the drawn ones (SVG) are already made for text
+    const filter = path.toLowerCase().endsWith(".svg") ? {} : { filter: "brightness(0.7)" }
     media.update((a) => {
-        a[path] = { filter: "brightness(0.7)", ...(a[path] || {}), fit: "cover" }
+        a[path] = { ...filter, ...(a[path] || {}), fit: "cover" }
         return a
     })
 }

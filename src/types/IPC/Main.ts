@@ -142,6 +142,7 @@ export enum Main {
     SEARCH_LYRICS = "SEARCH_LYRICS",
     CONVERT_CHINESE = "CONVERT_CHINESE",
     STARTER_BACKGROUNDS = "STARTER_BACKGROUNDS",
+    IMAGE_COLOR = "IMAGE_COLOR",
     RECORDER = "RECORDER",
     RESTORE = "RESTORE",
     SYSTEM_OPEN = "SYSTEM_OPEN",
@@ -273,6 +274,7 @@ export interface MainSendPayloads {
     [Main.SEARCH_LYRICS]: { artist: string; title: string }
     [Main.CONVERT_CHINESE]: { text: string; conversion: ChineseConversion }
     [Main.STARTER_BACKGROUNDS]: { download?: boolean }
+    [Main.IMAGE_COLOR]: { path: string }
     [Main.RESTORE]?: { path: string }
     [Main.RECORDER]: { blob: ArrayBuffer; name: string; path?: string }
     [Main.SYSTEM_OPEN]: string
@@ -404,6 +406,7 @@ export interface MainReturnPayloads {
     [Main.SEARCH_LYRICS]: Promise<LyricSearchResult[]>
     [Main.CONVERT_CHINESE]: Promise<string>
     [Main.STARTER_BACKGROUNDS]: Promise<StarterBackgrounds>
+    [Main.IMAGE_COLOR]: { r: number; g: number; b: number } | null
     [Main.GET_SIMILAR]: { path: string; name: string }[]
     [Main.RESTORE_CLOUD_BACKUP]: Promise<{ success: boolean; error?: string }>
     [Main.MEDIA_FOLDER_COPY]: Promise<boolean>

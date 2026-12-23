@@ -31,6 +31,7 @@ export interface Show {
         activeLayout: ID
         // resolution?: Resolution
         template: null | ID
+        textPlacement?: "top" | "middle" | "bottom" // vertical placement of lyrics, overrides the template
         customAction?: string // special custom trigger
         customFonts?: CustomFont[]
     }

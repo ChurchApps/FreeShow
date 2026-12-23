@@ -5,12 +5,14 @@ import { translateText } from "../utils/language"
 import { convertBebliaBible } from "./bebliaBible"
 import { convertOpenSongBible } from "./opensong"
 import { convertOSISBible } from "./osisBible"
+import { convertUSFXBible } from "./usfxBible"
 import { convertZefaniaBible } from "./zefaniaBible"
 
 const bibleTypes = {
     freeshow: { name: "FreeShow", func: importFSB },
     zefania: { name: "Zefania", func: convertZefaniaBible },
     osis: { name: "OSIS", func: convertOSISBible },
+    usfx: { name: "USFX", func: convertUSFXBible },
     beblia: { name: "Beblia", func: convertBebliaBible },
     opensong: { name: "OpenSong", func: convertOpenSongBible }
 }

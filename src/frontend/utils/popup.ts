@@ -80,6 +80,7 @@ import SelectShow from "../components/main/popups/SelectShow.svelte"
 import SelectStageLayout from "../components/main/popups/SelectStageLayout.svelte"
 import SelectStyle from "../components/main/popups/SelectStyle.svelte"
 import SelectTemplate from "../components/main/popups/SelectTemplate.svelte"
+import ScriptureShow from "../components/main/popups/ScriptureShow.svelte"
 import SetTime from "../components/main/popups/SetTime.svelte"
 import Shortcuts from "../components/main/popups/Shortcuts.svelte"
 import SlideMidi from "../components/main/popups/SlideMidi.svelte"
@@ -107,6 +108,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     delete_show: DeleteShow,
     select_show: SelectShow,
     select_template: SelectTemplate,
+    scripture_show: ScriptureShow,
     select_overlay: SelectOverlay,
     select_style: SelectStyle,
     select_stage_layout: SelectStageLayout,

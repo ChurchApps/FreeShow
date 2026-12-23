@@ -14,6 +14,7 @@ import { VIRTUAL_BREAK_CHAR } from "../show/slides"
 import { activePopup, activeProject, activeShow, alertMessage, categories, dictionary, drawerTabsData, formatNewShow, groups, showsCache, special, splitLines, templates } from "../stores"
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
+import { setTextPlacement, type TextPlacement } from "./textPlacement"
 import { createTitleSlide, getCredits, TITLE_TEMPLATE_ID } from "./titleSlide"
 import { applySongOrder, getAvailableCodes, SONG_ORDER_CODES } from "./songOrder"
 import { findPatterns } from "./txtAutoSections"
@@ -49,8 +50,8 @@ export function convertTexts(files: { content: string; name?: string; extension?
     }, 50)
 }
 
-/** look of a new show, "template" & "background" are optional */
-export type NewShowLook = { template?: string; background?: string; titleSlide?: boolean; license?: string }
+/** look of a new show, "template", "background" & "textPlacement" are optional (the template decides if not set) */
+export type NewShowLook = { template?: string; background?: string; titleSlide?: boolean; license?: string; textPlacement?: TextPlacement | "" }
 
 // , onlySlides: boolean = false, { existingSlides } = { existingSlides: {} }
 function parseSongText(text: string) {
@@ -240,6 +241,13 @@ function getLookTemplate(show: Show, look: NewShowLook) {
 function applyLook(show: Show, layoutId: string, look: NewShowLook) {
     show.settings.template = getLookTemplate(show, look)
     const settings = get(templates)[show.settings.template]?.settings || {}
+
+    // stored on the show, as the template is applied again each time it's opened
+    if (look.textPlacement) {
+        const placement = look.textPlacement
+        show.settings.textPlacement = placement
+        Object.values(show.slides).forEach((slide) => (slide.items = setTextPlacement(slide.items, placement)))
+    }
 
     // the template might add its own first slide
     const hasFirstSlide = settings.createFirstSlide && get(templates)[settings.firstSlideTemplate || ""]

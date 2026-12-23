@@ -10,6 +10,7 @@ import type { Item, Show } from "../../../../types/Show"
 import { ShowObj } from "../../../classes/Show"
 import { defaultBibleBookNames } from "../../../converters/bebliaBible"
 import { createCategory } from "../../../converters/importHelpers"
+import { wrapText } from "../../../converters/textWidth"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
 import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
@@ -23,6 +24,7 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { applyScriptureShowLook, getScriptureShowLook, type ScriptureShowLook } from "./scriptureLook"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -714,18 +716,10 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
             }
         }
 
-        const words = text.split(/\s+/)
-        for (const word of words) {
-            if (!word) continue
-            if (currentLineLength === 0) {
-                currentLineLength = word.length
-            } else if (currentLineLength + 1 + word.length <= charsPerLine) {
-                currentLineLength += 1 + word.length
-            } else {
-                lines++
-                currentLineLength = word.length
-            }
-        }
+        // Chinese etc. has no spaces & each character is about twice as wide as a Latin letter
+        const { newLines, width } = wrapText(text, charsPerLine, currentLineLength)
+        lines += newLines
+        currentLineLength = width
     }
 
     return lines
@@ -1832,7 +1826,7 @@ export async function createScriptureShow() {
     history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index: selectedIndex } }, location: { page: "show", id: "show" } })
 }
 
-export async function getScriptureShow(biblesContent: BibleContent[] | null) {
+export async function getScriptureShow(biblesContent: BibleContent[] | null, look: ScriptureShowLook = getScriptureShowLook()) {
     if (!biblesContent?.length || !biblesContent[0]) return null
 
     const templateId = getScriptureTemplateId()
@@ -1962,6 +1956,10 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
         }
     }
 
+    // the template might add its own first slide
+    const titleSlide = look.titleSlide && !firstSlideTemplateId
+    await applyScriptureShowLook(show, { look: { ...look, titleSlide }, title: bibleShowName, subtitle: versions, templateColor: backgroundColor })
+
     return show
 }
 
@@ -1985,7 +1983,7 @@ function fixHTMLTags(items: Item[]) {
     return items
 }
 
-function getScriptureTemplateId() {
+export function getScriptureTemplateId() {
     const scriptureTemplate = get(scriptureSettings).template || "scripture"
 
     const onlyOneNormalOutput = getAllNormalOutputs().length === 1

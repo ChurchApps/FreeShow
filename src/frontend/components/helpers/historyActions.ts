@@ -4,6 +4,7 @@ import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { breakLongLines, removeItemValues } from "../../show/slides"
 import { activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
+import { setTextPlacement } from "../../converters/textPlacement"
 import { TITLE_TEMPLATE_ID } from "../../converters/titleSlide"
 import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
@@ -790,6 +791,10 @@ function handleTemplate(obj, data, initializing) {
                     })
                     .reverse()
             }
+
+            // keep the placement chosen for the lyrics, but not on title slides or slides with their own template
+            const isTitleSlide = appliedFirstOverride && !!template?.settings?.createFirstSlide
+            if (templateMode !== "slide" && !isTitleSlide) newItems = setTextPlacement(newItems, show.settings?.textPlacement)
 
             show.slides[id].items = clone(newItems)
             if (!show.slides[id].settings) show.slides[id].settings = {}

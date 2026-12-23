@@ -393,6 +393,7 @@ export function removeTemplatesFromShow(showId: string, slideId?: string, enable
     // remove show template
     if (enableHistory) {
         const settings = { ...clone(_show(showId).get("settings") || {}), template: null }
+        delete settings.textPlacement
         history({ id: "UPDATE", newData: { data: settings, key: "settings" }, oldData: { id: showId }, location: { page: "none", id: "show_key" } })
     } else {
         _show(showId).set({ key: "settings.template", value: null })

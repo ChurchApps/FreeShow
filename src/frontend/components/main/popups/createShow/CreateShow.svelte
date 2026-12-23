@@ -3,6 +3,7 @@
     import type { ChineseConversion } from "../../../../../electron/utils/chineseConvert"
     import { Main } from "../../../../../types/IPC/Main"
     import { ShowObj } from "../../../../classes/Show"
+    import { getTextPlacement, type TextPlacement } from "../../../../converters/textPlacement"
     import { findKnownCCLI, getMetaValue, getSongSelectUrl, hasCCLIBlock, hasSongMetadata, parseCCLINumber, setMetaValue } from "../../../../converters/titleSlide"
     import { convertText, getQuickExample, getSongOrderPreview, trimNameFromString, type NewShowLook } from "../../../../converters/txt"
     import { mediaExtensions } from "../../../../values/extensions"
@@ -22,6 +23,7 @@
     import MaterialFilePicker from "../../../inputs/MaterialFilePicker.svelte"
     import MaterialPopupButton from "../../../inputs/MaterialPopupButton.svelte"
     import MaterialDropdown from "../../../inputs/MaterialDropdown.svelte"
+    import MaterialMultiButtons from "../../../inputs/MaterialMultiButtons.svelte"
     import MaterialMultiChoice from "../../../inputs/MaterialMultiChoice.svelte"
     import MaterialNumberInput from "../../../inputs/MaterialNumberInput.svelte"
     import MaterialTextarea from "../../../inputs/MaterialTextarea.svelte"
@@ -193,6 +195,19 @@
     $: templateId = categoryTemplate || ($templates[look.template || ""] ? look.template || "" : "")
     $: categoryBackground = $templates[categoryTemplate]?.settings?.backgroundPath || ""
 
+    // the template decides the text placement until another is chosen
+    const placementOptions = [
+        { value: "top", label: "edit.align_start", icon: "alignTop" },
+        { value: "middle", label: "edit.align_center", icon: "alignMiddle" },
+        { value: "bottom", label: "edit.align_end", icon: "alignBottom" }
+    ]
+    const defaultTemplateId: string = new ShowObj().settings.template || ""
+    $: templatePlacement = getTextPlacement($templates[templateId || defaultTemplateId]?.items)
+    $: textPlacement = look.textPlacement || templatePlacement
+    function setPlacement(placement: TextPlacement) {
+        setLook("textPlacement", placement === templatePlacement ? "" : placement)
+    }
+
     // enabled by default when it's a song with metadata
     $: titleSlide = look.titleSlide ?? hasSongMetadata(values.text)
 
@@ -356,6 +371,7 @@
         {#if !categoryBackground}
             <BackgroundStrip value={look.background} on:change={(e) => setLook("background", e.detail)} />
         {/if}
+        <MaterialMultiButtons label="create_show.text_placement" value={textPlacement} options={placementOptions} on:click={(e) => setPlacement(e.detail)} />
         <MaterialNumberInput label="create_show.split_lines" value={$splitLines} max={100} on:change={(e) => splitLines.set(e.detail)} hideWhenZero />
         <MaterialToggleSwitch label="create_show.title_slide" title="create_show.title_slide_tip" checked={titleSlide} on:change={(e) => setLook("titleSlide", e.detail)} />
         {#if titleSlide}

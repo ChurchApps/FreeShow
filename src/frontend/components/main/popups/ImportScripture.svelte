@@ -171,7 +171,7 @@
     <ul style="list-style: inside;">
         <li>
             <span style="font-size: 0.9em;font-weight: bold;">XML</span>
-            <span style="font-size: 0.8em;opacity: 0.8;margin-left: 10px;">Zefania/OSIS/Beblia/OpenSong</span>
+            <span style="font-size: 0.8em;opacity: 0.8;margin-left: 10px;">Zefania/OSIS/USFX/Beblia/OpenSong</span>
         </li>
         <li>
             <span style="font-size: 0.9em;font-weight: bold;">JSON</span>
