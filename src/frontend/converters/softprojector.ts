@@ -77,6 +77,29 @@ export function convertSoftProjector(data: any) {
     }
 }
 
+// same section titles as SoftProjector, "&" is used for additional parts of a section
+const sectionTitles = /^&?(Verse|Куплет|Strophe|Verš|Chorus|Sbor|Refrain|Припев|Приспів|Refrén|Slide|Слайд|Dia|Snímek|Insert|Вставка|Einfügung|Vložka|Intro|Вступление|Einleitung|Úvod|Ending|Окончание|Закінчення|Ende|Závěr)(?!\p{L})/u
+
+// a new section starts at a title, not at every empty line
+function getSections(lyrics: string) {
+    const sections: { groupName: string; lines: string[] }[] = []
+
+    const allLines = lyrics.trim().split("\n")
+    allLines.forEach((line, i) => {
+        const isTitle = sectionTitles.test(line) || (!allLines[i - 1]?.trim() && !!getGlobalGroup(line))
+        if (isTitle || !sections.length) sections.push({ groupName: isTitle ? line.replace("&", "") : "", lines: [] })
+        if (!isTitle) sections[sections.length - 1].lines.push(line)
+    })
+
+    // remove empty lines between sections
+    sections.forEach(({ lines }) => {
+        while (lines.length && !lines[0].trim()) lines.shift()
+        while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
+    })
+
+    return sections
+}
+
 function createSlides(song: Song) {
     const lyrics = song.song_text || ""
 
@@ -85,11 +108,7 @@ function createSlides(song: Song) {
 
     if (!lyrics) return { slides, layout }
 
-    const slideLines = lyrics.split("\n\n")
-    slideLines.forEach((slideLine) => {
-        const lines = slideLine.split("\n")
-        const groupName = lines.shift() || ""
-
+    getSections(lyrics).forEach(({ groupName, lines }) => {
         const id: string = uid()
         layout.push({ id })
 
