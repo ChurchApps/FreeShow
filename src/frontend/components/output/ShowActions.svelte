@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Output } from "../../../types/Output"
     import type { LayoutRef } from "../../../types/Show"
-    import { activeEdit, activePage, activePopup, activeShow, outLocked, playerVideos, popupData, showsCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activePopup, activeShow, focusMode, outLocked, playerVideos, popupData, showsCache } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { refreshOut, setOutput } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
@@ -44,12 +44,14 @@
     // $: activeMediaId = currentOutput?.out?.background
     // $: mediaActive = activeMediaId && activeMediaId === currentMedia
 
+    $: activeItem = $focusMode && $activeFocus?.id ? $activeFocus : $activeShow
+
     // website
-    $: currentWebsite = !isEdit && $activeShow?.type === "player" && $playerVideos[$activeShow.id]?.type === "website" ? $activeShow.id : ""
+    $: currentWebsite = !isEdit && activeItem?.type === "player" && $playerVideos[activeItem.id]?.type === "website" ? activeItem.id : ""
     $: websiteActive = !!(currentWebsite && currentOutput?.out?.background?.id === currentWebsite)
 
     // slide
-    $: currentShow = ($activeShow?.type || "show") === "show" ? $activeShow : null
+    $: currentShow = (activeItem?.type || "show") === "show" ? activeItem : null
     $: showActive = outSlide?.id && outSlide.id === currentShow?.id && outSlide.layout === $showsCache[currentShow?.id || ""]?.settings?.activeLayout
     $: slideActive = showActive && (isEdit ? outSlide?.index === $activeEdit.slide : true)
 
