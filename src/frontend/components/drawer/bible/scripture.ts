@@ -714,16 +714,17 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
             }
         }
 
-        const words = text.split(/\s+/)
-        for (const word of words) {
-            if (!word) continue
+        const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+        for (const { segment, isWordLike } of segmenter.segment(text)) {
+            if (!isWordLike && !segment.trim()) continue
+            const tokenWidth = segment.length
             if (currentLineLength === 0) {
-                currentLineLength = word.length
-            } else if (currentLineLength + 1 + word.length <= charsPerLine) {
-                currentLineLength += 1 + word.length
+                currentLineLength = tokenWidth
+            } else if (currentLineLength + 1 + tokenWidth <= charsPerLine) {
+                currentLineLength += 1 + tokenWidth
             } else {
                 lines++
-                currentLineLength = word.length
+                currentLineLength = tokenWidth
             }
         }
     }
