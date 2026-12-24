@@ -70,7 +70,8 @@
         if (timeout) {
             clearTimeout(timeout)
             timeout = null
-            firstActive = !background2?.path
+            if (loading) clearInactive(firstActive)
+            else firstActive = !background2
         }
         if (loading) loading = false
 
@@ -182,6 +183,7 @@
     function clearInactive(isFirst: boolean) {
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         clearOldTimeout = null
+        firstFadingOut = !isFirst
         if (isFirst) {
             background2 = null
             animation2 = ""
