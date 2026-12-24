@@ -41,49 +41,47 @@ describe("getStackedAlpha", () => {
 
 describe("createCrossfades", () => {
     const fade = { type: "fade", duration: 800, easing: "sine" } as const
-    const together = { startsTogether: true }
 
     beforeEach(() => void vi.useFakeTimers())
     afterEach(() => void vi.useRealTimers())
 
     it("adds the layers together until the fade has ended", () => {
         const crossfades = createCrossfades()
-        crossfades.start("background", fade, fade, together)
+        crossfades.start("background", fade)
         vi.advanceTimersByTime(800)
         expect(get(crossfades).background).toBe(true)
         vi.advanceTimersByTime(100)
         expect(get(crossfades).background).toBe(false)
     })
 
-    it("does not add the layers together when a fade is interrupted", () => {
+    it("keeps going until the last fade has ended when a fade is interrupted", () => {
         const crossfades = createCrossfades()
-        crossfades.start("background", fade, fade, together)
+        crossfades.start("background", fade)
         vi.advanceTimersByTime(400)
-        crossfades.start("background", fade, fade, together)
-        expect(get(crossfades).background).toBe(false)
-
-        vi.advanceTimersByTime(900)
-        crossfades.start("background", fade, fade, together)
+        crossfades.start("background", fade)
+        vi.advanceTimersByTime(800)
         expect(get(crossfades).background).toBe(true)
+        vi.advanceTimersByTime(100)
+        expect(get(crossfades).background).toBe(false)
     })
 
-    it("leaves nothing running after it is cleared", () => {
+    it("keeps its state and stops updating when cancelled", () => {
         const crossfades = createCrossfades()
-        crossfades.start("background", fade, fade, together)
-        crossfades.clear()
+        crossfades.start("background", fade)
+        crossfades.cancel()
 
         const updates = vi.fn()
         crossfades.subscribe(updates)
         vi.advanceTimersByTime(1000)
         expect(updates).toHaveBeenCalledTimes(1)
-        expect(updates).toHaveBeenCalledWith({})
+        expect(updates).toHaveBeenCalledWith({ background: true })
     })
 
-    it("tracks each key on its own", () => {
+    it("stops one crossfade without affecting the others", () => {
         const crossfades = createCrossfades()
-        crossfades.start("0", fade, fade, together)
-        crossfades.start("1", fade, { ...fade, duration: 400 }, together)
-        crossfades.start("2", fade, fade, { startsTogether: false })
-        expect(get(crossfades)).toEqual({ "0": true, "1": false, "2": false })
+        crossfades.start("0", fade)
+        crossfades.start("1", fade)
+        crossfades.stop("0")
+        expect(get(crossfades)).toEqual({ "0": false, "1": true })
     })
 })

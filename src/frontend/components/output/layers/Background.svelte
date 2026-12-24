@@ -26,6 +26,12 @@
     let firstActive = true
     let background1: any = null
     let background2: any = null
+    let mountId1 = 0
+    let mountId2 = 0
+    let latestMountId = 0
+    let introState1: IntroState = "auto"
+    let introState2: IntroState = "auto"
+    const crossfades = createCrossfades()
     let firstFadingOut = false
     let currentlyLoadingFirst = false
 
@@ -37,10 +43,6 @@
     let clearOldTimeout: NodeJS.Timeout | null = null
     let tooRapid: NodeJS.Timeout | null = null
     let tryAgain = false
-    function getBackgroundId(background: OutBackground | null) {
-        return background?.path || background?.id
-    }
-
     $: if (data) createBackground()
     function createBackground() {
         // prevent svelte bug creating multiple items if creating new while old clears
@@ -56,7 +58,7 @@
             }, duration / 2)
         }
 
-        const loadingBackground = loading ? (currentlyLoadingFirst ? background1 : background2) : null
+        const loadingBackground = loading ? getSlot(currentlyLoadingFirst).background : null
         const isAlreadyLoading = !!loadingBackground && getBackgroundId(loadingBackground) === getBackgroundId(data)
         if (isAlreadyLoading) {
             if (currentlyLoadingFirst) background1 = clone(data)
@@ -69,7 +71,7 @@
             clearTimeout(timeout)
             timeout = null
             if (loading) clearInactive(firstActive)
-            else firstActive = !background2?.path
+            else firstActive = !background2
         }
         if (loading) loading = false
 
@@ -86,7 +88,7 @@
         let newData = clone(data)
 
         // update existing background, if same
-        let activeId = getBackgroundId(firstActive ? background1 : background2)
+        let activeId = getBackgroundId(getSlot(firstActive).background)
         if (activeId === getBackgroundId(data)) {
             if (firstActive) {
                 background1 = newData
@@ -116,24 +118,27 @@
             currentlyLoadingFirst = loadingFirst
             firstFadingOut = !loadingFirst
 
-            const outgoingTransition = loadingFirst ? transition2 : transition1
-            const isReplacing = !!(loadingFirst ? background2 : background1)
-            const introState = isReplacing && isCrossfade(getTransitionPhase(outgoingTransition, "out"), getTransitionPhase(transition, "in")) ? "waiting" : "auto"
+            const outgoing = getSlot(!loadingFirst)
+            const shouldCrossfade = !!outgoing.background && isCrossfade(getTransitionPhase(outgoing.transition, "out"), getTransitionPhase(transition, "in"))
+            const introState = shouldCrossfade ? "waiting" : "auto"
+            const mountId = ++latestMountId
 
             if (loadingFirst) {
                 background1 = newData
                 transition1 = clone(transition)
                 introState1 = introState
+                mountId1 = mountId
             } else {
                 background2 = newData
                 transition2 = clone(transition)
                 introState2 = introState
+                mountId2 = mountId
             }
 
             // max loading time fallback
             const maxLoadTimeout = Math.max(2000, duration)
             timeout = setTimeout(() => {
-                if (loading) loaded(loadingFirst)
+                loaded(mountId)
             }, maxLoadTimeout)
         }
 
@@ -142,9 +147,10 @@
         else mountNew()
     }
 
-    function loaded(isFirst: boolean) {
-        if (!loading || currentlyLoadingFirst !== isFirst) return // media loaded, but probably fading out
+    function loaded(mountId: number) {
+        if (!loading || mountId !== latestMountId) return // media loaded, but probably fading out
 
+        const isFirst = currentlyLoadingFirst
         loading = false
         firstActive = isFirst
         startCrossfade(isFirst)
@@ -153,25 +159,25 @@
         clearOldTimeout = setTimeout(() => clearInactive(isFirst))
     }
 
-    let introState1: IntroState = "auto"
-    let introState2: IntroState = "auto"
-    const crossfades = createCrossfades()
-    function startCrossfade(isFirst: boolean) {
-        const outgoingBackground = isFirst ? background2 : background1
-        if (!outgoingBackground) return
-
-        const outgoing = isFirst ? transition2 : transition1
-        const incoming = isFirst ? transition1 : transition2
-        const introWasHeld = (isFirst ? introState1 : introState2) === "waiting"
-        crossfades.start("background", getTransitionPhase(outgoing, "out"), getTransitionPhase(incoming, "in"), { startsTogether: introWasHeld })
-
-        if (!introWasHeld) return
-        if (isFirst) introState1 = "ready"
-        else introState2 = "ready"
+    function getBackgroundId(background: OutBackground | null) {
+        return background?.path || background?.id
     }
 
-    function outroStarted(isFirst: boolean) {
-        if (firstActive === isFirst) crossfades.clear()
+    function getSlot(isFirst: boolean) {
+        if (isFirst) return { background: background1, transition: transition1, introState: introState1 }
+        return { background: background2, transition: transition2, introState: introState2 }
+    }
+
+    function startCrossfade(isFirst: boolean) {
+        const incoming = getSlot(isFirst)
+        if (incoming.introState !== "waiting") {
+            crossfades.stop("background")
+            return
+        }
+
+        if (isFirst) introState1 = "ready"
+        else introState2 = "ready"
+        crossfades.start("background", getTransitionPhase(incoming.transition, "in"))
     }
 
     function clearInactive(isFirst: boolean) {
@@ -190,7 +196,7 @@
         if (timeout) clearTimeout(timeout)
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         if (tooRapid) clearTimeout(tooRapid)
-        crossfades.clear()
+        crossfades.cancel()
         if (animationTimeout) clearTimeout(animationTimeout)
     })
 
@@ -231,16 +237,16 @@
 
 <div class="media" {style}>
     <CrossfadeGroup active={$crossfades.background}>
-        {#if background1}
+        {#each background1 ? [mountId1] : [] as mountId (mountId)}
             <div class="media" class:hidden={!firstActive && (loading || noTransition)}>
-                <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} introState={introState1} on:loaded={() => loaded(true)} on:outrostart={() => outroStarted(true)} />
+                <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} introState={introState1} on:loaded={() => loaded(mountId)} />
             </div>
-        {/if}
-        {#if background2}
+        {/each}
+        {#each background2 ? [mountId2] : [] as mountId (mountId)}
             <div class="media" class:hidden={firstActive && (loading || noTransition)}>
-                <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} introState={introState2} on:loaded={() => loaded(false)} on:outrostart={() => outroStarted(false)} />
+                <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} introState={introState2} on:loaded={() => loaded(mountId)} />
             </div>
-        {/if}
+        {/each}
     </CrossfadeGroup>
 </div>
 

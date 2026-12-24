@@ -68,17 +68,18 @@ function toRgb(color: string): [number, number, number] {
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0]
 }
 
+function getLayerAlpha(slot: MediaSlot, slotAbove: MediaSlot | undefined) {
+    const alpha = opacityOf(slot.el)
+    const crossfadeGroup = slot.el.closest("[data-crossfading]")
+    if (!slotAbove || !crossfadeGroup || crossfadeGroup !== slotAbove.el.closest("[data-crossfading]")) return alpha
+    return getStackedAlpha(alpha, opacityOf(slotAbove.el))
+}
+
 /** sends this output's layers bottom to top when they changed */
 export function report(outputId: string) {
     const ordered = [...slots].filter((s) => s.outputId === outputId && s.el.isConnected).sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     // layers at opacity 0 are reported too, so a source exists before it fades in
-    const opacities = ordered.map((slot) => opacityOf(slot.el))
-    const layers = ordered.map((slot, index) => {
-        const crossfade = slot.el.closest("[data-crossfading]")
-        const isCrossfadingWithNext = !!crossfade && crossfade === ordered[index + 1]?.el.closest("[data-crossfading]")
-        const alpha = isCrossfadingWithNext ? getStackedAlpha(opacities[index], opacities[index + 1]) : opacities[index]
-        return { path: slot.path, mediaStyle: slot.mediaStyle, startAt: slot.startAt, clock: slot.clock, alpha: Math.round(alpha * 1000) / 1000 }
-    })
+    const layers = ordered.map((slot, index) => ({ path: slot.path, mediaStyle: slot.mediaStyle, startAt: slot.startAt, clock: slot.clock, alpha: Math.round(getLayerAlpha(slot, ordered[index + 1]) * 1000) / 1000 }))
     const fill = toRgb(fills[outputId] || "black")
     const message = JSON.stringify({ layers, fill })
     if (lastSent[outputId] === message) return

@@ -24,32 +24,30 @@ export function getStackedAlpha(alpha: number, alphaAbove: number) {
 }
 
 export function createCrossfades() {
-    const { subscribe, set, update } = writable<{ [key: string]: boolean }>({})
+    const { subscribe, update } = writable<{ [key: string]: boolean }>({})
     const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-    function setAdditive(key: string, isAdditive: boolean) {
-        update((crossfades) => ({ ...crossfades, [key]: isAdditive }))
-    }
-
-    function start(key: string, outgoing: FadeTiming, incoming: FadeTiming, { startsTogether }: { startsTogether: boolean }) {
-        const isInterrupting = timers.has(key)
+    function start(key: string, fade: FadeTiming) {
         clearTimeout(timers.get(key))
 
-        const longestDuration = Math.max(getFadeTiming(outgoing).duration, getFadeTiming(incoming).duration)
-        const timer = setTimeout(() => {
-            timers.delete(key)
-            setAdditive(key, false)
-        }, longestDuration + FADE_END_MARGIN_MS)
-        timers.set(key, timer)
-
-        setAdditive(key, startsTogether && !isInterrupting && isCrossfade(outgoing, incoming))
+        const { duration, delay } = getFadeTiming(fade)
+        timers.set(
+            key,
+            setTimeout(() => stop(key), delay + duration + FADE_END_MARGIN_MS)
+        )
+        update((crossfades) => ({ ...crossfades, [key]: true }))
     }
 
-    function clear() {
+    function stop(key: string) {
+        clearTimeout(timers.get(key))
+        timers.delete(key)
+        update((crossfades) => ({ ...crossfades, [key]: false }))
+    }
+
+    function cancel() {
         timers.forEach((timer) => clearTimeout(timer))
         timers.clear()
-        set({})
     }
 
-    return { subscribe, start, clear }
+    return { subscribe, start, stop, cancel }
 }
