@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
+    import { isCrossfade } from "../../../utils/crossfade"
     import { clone } from "../../helpers/array"
     import BackgroundMedia from "./BackgroundMedia.svelte"
 
@@ -99,12 +100,18 @@
             currentlyLoadingFirst = loadingFirst
             firstFadingOut = !loadingFirst
 
+            const outgoingTransition = loadingFirst ? transition2 : transition1
+            const isReplacing = !!(loadingFirst ? background2 : background1)
+            const introState = isReplacing && isCrossfade(outgoingTransition.out || outgoingTransition, transition.in || transition) ? "waiting" : "auto"
+
             if (loadingFirst) {
                 background1 = newData
                 transition1 = clone(transition)
+                introState1 = introState
             } else {
                 background2 = newData
                 transition2 = clone(transition)
+                introState2 = introState
             }
 
             // max loading time fallback
@@ -124,9 +131,38 @@
 
         loading = false
         firstActive = isFirst
+        startCrossfade(isFirst)
 
         // allow firstActive to trigger first
         clearOldTimeout = setTimeout(() => clearInactive(isFirst))
+    }
+
+    let introState1: "auto" | "waiting" | "ready" = "auto"
+    let introState2: "auto" | "waiting" | "ready" = "auto"
+    let crossfading = false
+    let crossfadeTimeout: NodeJS.Timeout | null = null
+    function startCrossfade(isFirst: boolean) {
+        if ((isFirst ? introState1 : introState2) !== "waiting") {
+            crossfading = false
+            return
+        }
+
+        if (isFirst) introState1 = "ready"
+        else introState2 = "ready"
+
+        crossfading = !crossfadeTimeout
+        if (crossfadeTimeout) clearTimeout(crossfadeTimeout)
+
+        const incomingTransition = isFirst ? transition1 : transition2
+        const fadeDuration = (incomingTransition.in || incomingTransition).duration ?? 500
+        crossfadeTimeout = setTimeout(() => {
+            crossfadeTimeout = null
+            crossfading = false
+        }, fadeDuration + 100)
+    }
+
+    function outroStarted(isFirst: boolean) {
+        if (firstActive === isFirst) crossfading = false
     }
 
     function clearInactive(isFirst: boolean) {
@@ -145,6 +181,7 @@
         if (timeout) clearTimeout(timeout)
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         if (tooRapid) clearTimeout(tooRapid)
+        if (crossfadeTimeout) clearTimeout(crossfadeTimeout)
         if (animationTimeout) clearTimeout(animationTimeout)
     })
 
@@ -183,15 +220,15 @@
     }
 </script>
 
-<div class="media" {style}>
+<div class="media" class:crossfading {style}>
     {#if background1}
         <div class="media" class:hidden={!firstActive && (loading || noTransition)}>
-            <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} on:loaded={() => loaded(true)} />
+            <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} introState={introState1} on:loaded={() => loaded(true)} on:outrostart={() => outroStarted(true)} />
         </div>
     {/if}
     {#if background2}
         <div class="media" class:hidden={firstActive && (loading || noTransition)}>
-            <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} on:loaded={() => loaded(false)} />
+            <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} introState={introState2} on:loaded={() => loaded(false)} on:outrostart={() => outroStarted(false)} />
         </div>
     {/if}
 </div>
@@ -208,5 +245,12 @@
         width: 100%;
         height: 100%;
         transform: translate(-50%, -50%);
+    }
+
+    .crossfading {
+        isolation: isolate;
+    }
+    .crossfading > .media {
+        mix-blend-mode: plus-lighter;
     }
 </style>

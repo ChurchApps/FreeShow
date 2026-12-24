@@ -1,6 +1,7 @@
 import { writable } from "svelte/store"
 import { OUTPUT } from "../../../../types/Channels"
 import type { MediaStyle } from "../../../../types/Main"
+import { getStackedAlpha } from "../../../utils/crossfade"
 import { receive, send } from "../../../utils/request"
 
 // Reports the background videos the capture worker composites under a page: sources, order and opacity.
@@ -71,7 +72,13 @@ function toRgb(color: string): [number, number, number] {
 export function report(outputId: string) {
     const ordered = [...slots].filter((s) => s.outputId === outputId && s.el.isConnected).sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     // layers at opacity 0 are reported too, so a source exists before it fades in
-    const layers = ordered.map((s) => ({ path: s.path, mediaStyle: s.mediaStyle, startAt: s.startAt, clock: s.clock, alpha: Math.round(opacityOf(s.el) * 1000) / 1000 }))
+    const opacities = ordered.map((slot) => opacityOf(slot.el))
+    const layers = ordered.map((slot, index) => {
+        const crossfade = slot.el.closest(".crossfading")
+        const isCrossfadingWithNext = !!crossfade && crossfade === ordered[index + 1]?.el.closest(".crossfading")
+        const alpha = isCrossfadingWithNext ? getStackedAlpha(opacities[index], opacities[index + 1]) : opacities[index]
+        return { path: slot.path, mediaStyle: slot.mediaStyle, startAt: slot.startAt, clock: slot.clock, alpha: Math.round(alpha * 1000) / 1000 }
+    })
     const fill = toRgb(fills[outputId] || "black")
     const message = JSON.stringify({ layers, fill })
     if (lastSent[outputId] === message) return

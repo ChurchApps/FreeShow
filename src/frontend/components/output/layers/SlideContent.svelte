@@ -3,6 +3,7 @@
     import type { Item, OutSlide, SlideData, TimelineAction } from "../../../../types/Show"
     import { scriptureSettings, showsCache, slideTimelineSpeedMultiplier, templates } from "../../../stores"
     import { waitUntilValueIsDefined } from "../../../utils/common"
+    import { isCrossfade } from "../../../utils/crossfade"
     import { shouldItemBeShown } from "../../edit/scripts/itemHelpers"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
@@ -165,9 +166,41 @@
             currentSlide: clone(currentSlide),
             lines: clone(lines),
             currentStyle: clone(currentStyle),
-            currentStyleHash
+            currentStyleHash,
+            transition: clone(transition)
         }
     }
+
+    let itemCrossfades: { [index: number]: { additive: boolean; timeout: NodeJS.Timeout } } = {}
+    function startCrossfades() {
+        currentSlide.items.forEach((newItem: Item, index: number) => {
+            const oldItem = currentItems[index]
+            if (!oldItem || itemBoxesAreEqual(oldItem, newItem)) return
+
+            const outgoing = oldItem.actions?.transition || current.transition || transition
+            const incoming = newItem.actions?.transition || transition
+            const outro = outgoing.between || outgoing
+            const intro = incoming.between || incoming
+            const hasTimer = !!(oldItem.actions?.hideTimer || newItem.actions?.showTimer)
+
+            const running = itemCrossfades[index]
+            if (running) clearTimeout(running.timeout)
+
+            const fadeDuration = Math.max(outro.duration ?? 500, intro.duration ?? 500)
+            const timeout = setTimeout(() => {
+                delete itemCrossfades[index]
+                itemCrossfades = itemCrossfades
+            }, fadeDuration + 100)
+            itemCrossfades[index] = { additive: !running && !hasTimer && isCrossfade(outro, intro), timeout }
+        })
+    }
+
+    $: if (isClearing) stopCrossfades()
+    function stopCrossfades() {
+        Object.values(itemCrossfades).forEach((crossfade) => clearTimeout(crossfade.timeout))
+        itemCrossfades = {}
+    }
+    onDestroy(stopCrossfades)
 
     // kick off hidden textbox renders that warm the autosize cache before we flip "show" on
     function scheduleAutoSizePrecompute(items: Item[]) {
@@ -352,6 +385,7 @@
         // wait for between to update out transition
         timeout = setTimeout(() => {
             if (gen !== updateGeneration) return
+            startCrossfades()
             show = false
 
             // wait for previous items to start fading out (svelte will keep them until the transition is done!)
@@ -511,46 +545,48 @@
             <!-- Keep outer item/box mounted across slides when its base properties match; transition inner text content if only lines changed -->
             {@const itemBox = getItemBase(item) || item}
             {@const boxChanged = !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
-            {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
-                {#if !boxChanged || show}
-                    <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
-                        <Textbox
-                            backdropFilter={current.slideData?.["backdrop-filter"] || ""}
-                            chords={item.chords?.enabled}
-                            animationStyle={animationData.style || {}}
-                            item={timelineItems.get(`${current.outSlide?.id}-${current.outSlide?.layout}-${current.outSlide?.index}`)?.[index] || item}
-                            transition={boxTransition}
-                            textTransition={show || !boxChanged
-                                ? {
-                                      show,
-                                      renderVersion,
-                                      transitionEnabled,
-                                      transitioningBetween,
-                                      isClearing,
-                                      incomingNeedsAutoSize,
-                                      globalTransition: transition,
-                                      lines: { [current.outSlide?.id || currentLineId || ""]: getLineState(current.lines, current.outSlide, currentLineId) },
-                                      currentLineId: current.outSlide?.id || currentLineId
-                                  }
-                                : null}
-                            {ratio}
-                            {outputId}
-                            ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin }}
-                            linesStart={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesStart" : "start"]}
-                            linesEnd={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesEnd" : "end"]}
-                            clickRevealed={!!getLineState(current.lines, current.outSlide, currentLineId)?.clickRevealed}
-                            outputStyle={current.currentStyle}
-                            {mirror}
-                            {preview}
-                            slideIndex={current.outSlide?.index}
-                            {styleIdOverride}
-                            autoSizeKey={createAutoSizeKey(item, index)}
-                            itemIndex={index}
-                            updateDynamicValues={!isClearing}
-                        />
-                    </SlideItemTransition>
-                {/if}
-            {/key}
+            <div class="itemLayer" class:crossfading={itemCrossfades[index]?.additive}>
+                {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
+                    {#if !boxChanged || show}
+                        <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
+                            <Textbox
+                                backdropFilter={current.slideData?.["backdrop-filter"] || ""}
+                                chords={item.chords?.enabled}
+                                animationStyle={animationData.style || {}}
+                                item={timelineItems.get(`${current.outSlide?.id}-${current.outSlide?.layout}-${current.outSlide?.index}`)?.[index] || item}
+                                transition={boxTransition}
+                                textTransition={show || !boxChanged
+                                    ? {
+                                          show,
+                                          renderVersion,
+                                          transitionEnabled,
+                                          transitioningBetween,
+                                          isClearing,
+                                          incomingNeedsAutoSize,
+                                          globalTransition: transition,
+                                          lines: { [current.outSlide?.id || currentLineId || ""]: getLineState(current.lines, current.outSlide, currentLineId) },
+                                          currentLineId: current.outSlide?.id || currentLineId
+                                      }
+                                    : null}
+                                {ratio}
+                                {outputId}
+                                ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin }}
+                                linesStart={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesStart" : "start"]}
+                                linesEnd={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesEnd" : "end"]}
+                                clickRevealed={!!getLineState(current.lines, current.outSlide, currentLineId)?.clickRevealed}
+                                outputStyle={current.currentStyle}
+                                {mirror}
+                                {preview}
+                                slideIndex={current.outSlide?.index}
+                                {styleIdOverride}
+                                autoSizeKey={createAutoSizeKey(item, index)}
+                                itemIndex={index}
+                                updateDynamicValues={!isClearing}
+                            />
+                        </SlideItemTransition>
+                    {/if}
+                {/key}
+            </div>
         {/if}
     {/if}
 {/each}
@@ -580,6 +616,21 @@
 {/if}
 
 <style>
+    .itemLayer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+    .itemLayer.crossfading {
+        isolation: isolate;
+    }
+    .itemLayer.crossfading > :global(.transitioner) {
+        mix-blend-mode: plus-lighter;
+    }
+
     /* park precompute textboxes far off-screen so they never flash during transitions */
     .autosize-precompute {
         position: absolute;

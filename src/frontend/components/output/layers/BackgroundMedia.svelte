@@ -24,6 +24,7 @@
     export let currentStyle: Styles | null = null
     export let animationStyle = ""
     export let mirror = false
+    export let introState: "auto" | "waiting" | "ready" = "auto"
 
     $: id = data.path || data.id || ""
 
@@ -39,7 +40,7 @@
     $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
 </script>
 
-<OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} on:outrostart={() => (fadingOut = true)}>
+<OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} {introState} on:outrostart={() => (fadingOut = true)} on:outrostart>
     {#if type === "media"}
         <!-- on:ended={videoEnded} -->
         <Media {outputId} path={id} {data} {animationStyle} {mirror} {mediaStyle} {fadingOut} {layerable} on:loaded />
