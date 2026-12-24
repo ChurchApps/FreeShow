@@ -183,6 +183,7 @@
     function clearInactive(isFirst: boolean) {
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         clearOldTimeout = null
+        firstFadingOut = !isFirst
         if (isFirst) {
             background2 = null
             animation2 = ""
