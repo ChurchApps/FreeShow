@@ -8,6 +8,7 @@ import { CaptureHelper } from "../../capture/CaptureHelper"
 import { PreviewStream } from "../../capture/PreviewStream"
 import { SenderCapture } from "../../capture/SenderCapture"
 import { StreamReceiverHost } from "../../capture/StreamReceiverHost"
+import { ndiFormat } from "../../ndi/ndiColors"
 import { NdiSender } from "../../ndi/NdiSender"
 import { setDataNDI } from "../../ndi/talk"
 import { OmtSender } from "../../omt/OmtSender"
@@ -1070,8 +1071,10 @@ export class OutputLifecycle {
                 const s = o?.sendSize || o?.intendedBounds
                 return s?.width && s?.height ? { width: s.width, height: s.height } : { width, height }
             }
-            const memberFormat = (m: string) => (OutputHelper.getOutput(m)?.transparent === true ? 2 : 1)
-            const fmt = memberFormat(id)
+            const packedFormat = (m: string) => (OutputHelper.getOutput(m)?.transparent === true ? 2 : 1)
+            // NDI expects other colors than the main readback can give, so it gets a target
+            const memberFormat = (m: string) => (addon.cardFormats && NdiSender.NDI[m]?.sender && !OmtSender.OMT[m]?.sender ? ndiFormat(memberSize(m), packedFormat(m) === 2) : packedFormat(m))
+            const fmt = packedFormat(id)
             const targets: { width: number; height: number; format: number }[] = []
             const memberTarget: { [m: string]: number } = {}
             const memberFormats: { [m: string]: number } = {}
