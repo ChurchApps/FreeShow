@@ -31,7 +31,7 @@ export function createCrossfades() {
         update((crossfades) => ({ ...crossfades, [key]: isAdditive }))
     }
 
-    function start(key: string, outgoing: FadeTiming, incoming: FadeTiming, startsTogether = true) {
+    function start(key: string, outgoing: FadeTiming, incoming: FadeTiming, { startsTogether }: { startsTogether: boolean }) {
         const isInterrupting = timers.has(key)
         clearTimeout(timers.get(key))
 
@@ -45,14 +45,11 @@ export function createCrossfades() {
         setAdditive(key, startsTogether && !isInterrupting && isCrossfade(outgoing, incoming))
     }
 
-    function cancel() {
+    function clear() {
+        timers.forEach((timer) => clearTimeout(timer))
+        timers.clear()
         set({})
     }
 
-    function destroy() {
-        timers.forEach((timer) => clearTimeout(timer))
-        timers.clear()
-    }
-
-    return { subscribe, start, cancel, destroy }
+    return { subscribe, start, clear }
 }

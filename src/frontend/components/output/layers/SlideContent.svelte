@@ -4,6 +4,7 @@
     import { scriptureSettings, showsCache, slideTimelineSpeedMultiplier, templates } from "../../../stores"
     import { waitUntilValueIsDefined } from "../../../utils/common"
     import { createCrossfades } from "../../../utils/crossfade"
+    import { getTransitionPhase } from "../../../utils/transitions"
     import { shouldItemBeShown } from "../../edit/scripts/itemHelpers"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
@@ -149,6 +150,16 @@
         }
     }
 
+    let hasPendingUpdate = false
+    $: if (isClearing) settleBeforeClearing()
+    function settleBeforeClearing() {
+        crossfades.clear()
+        updateGeneration++
+        if (timeout) clearTimeout(timeout)
+        timeout = null
+        if (hasPendingUpdate) finishUpdate()
+    }
+
     $: if (currentSlideItems !== undefined || currentOutSlide || currentLines || currentStyleHash || refreshCounter) updateItems()
     let timeout: NodeJS.Timeout | null = null
     let updateGeneration = 0
@@ -179,6 +190,13 @@
         }
     }
 
+    function finishUpdate() {
+        setCurrentState()
+        show = true
+        transitioningBetween = false
+        hasPendingUpdate = false
+    }
+
     const crossfades = createCrossfades()
     function startCrossfades() {
         currentSlide.items.forEach((newItem: Item, index: number) => {
@@ -188,15 +206,14 @@
 
             const outgoing = oldItem.actions?.transition || current.transition || transition
             const incoming = newItem.actions?.transition || transition
-            const outro = (transitioningBetween ? outgoing.between : outgoing.out) || outgoing
-            const intro = (transitioningBetween ? incoming.between : incoming.in) || incoming
+            const outro = getTransitionPhase(outgoing, transitioningBetween ? "between" : "out")
+            const intro = getTransitionPhase(incoming, transitioningBetween ? "between" : "in")
             const hasItemTimer = !!(oldItem.actions?.hideTimer || newItem.actions?.showTimer)
-            crossfades.start(String(index), outro, intro, !hasItemTimer)
+            crossfades.start(String(index), outro, intro, { startsTogether: !hasItemTimer })
         })
     }
 
-    $: if (isClearing) crossfades.cancel()
-    onDestroy(crossfades.destroy)
+    onDestroy(crossfades.clear)
 
     // kick off hidden textbox renders that warm the autosize cache before we flip "show" on
     function scheduleAutoSizePrecompute(items: Item[]) {
@@ -254,10 +271,11 @@
 
     let isClearingToEmpty = false
     async function updateItems() {
-        let betweenClearingTransition = transition.between || transition
+        let betweenClearingTransition = getTransitionPhase(transition, "between")
         if (betweenClearingTransition?.type === "none") betweenClearingTransition.duration = 0
 
         if (!currentSlideItems?.length) {
+            hasPendingUpdate = false
             updateGeneration++
             if (timeout) clearTimeout(timeout)
             timeout = null
@@ -281,7 +299,9 @@
             return
         }
 
+        hasPendingUpdate = true
         if (isClearingToEmpty) await waitUntilValueIsDefined(() => !isClearingToEmpty, 10, betweenClearingTransition.duration)
+        if (isClearing) return
 
         const forceRemount = refreshCounter !== handledRefreshCounter
         if (forceRemount) handledRefreshCounter = refreshCounter
@@ -295,9 +315,7 @@
         if (!isDifferentSlide && !forceRemount) {
             if (timeout) clearTimeout(timeout)
             updateGeneration++
-            setCurrentState()
-            show = true
-            transitioningBetween = false
+            finishUpdate()
             return
         }
 
@@ -345,9 +363,7 @@
         // If all items are unchanged, skip the show/hide cycle entirely
         if (!hasTransitioningItems && currentSlide.items.length > 0) {
             // Just update the context without triggering transitions
-            setCurrentState()
-            show = true
-            transitioningBetween = false
+            finishUpdate()
             return
         }
 
@@ -359,9 +375,7 @@
             const applyInstantSwap = () => {
                 if (gen !== updateGeneration) return
                 remountPending = true
-                setCurrentState()
-                show = true
-                transitioningBetween = false
+                finishUpdate()
             }
 
             if (precomputePending.size) {
@@ -403,6 +417,7 @@
                         timeout = setTimeout(() => {
                             if (gen !== updateGeneration) return
                             transitioningBetween = false
+                            hasPendingUpdate = false
                         })
                     }
 

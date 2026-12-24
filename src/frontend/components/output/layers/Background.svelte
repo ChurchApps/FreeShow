@@ -3,6 +3,7 @@
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
     import { createCrossfades, isCrossfade, type IntroState } from "../../../utils/crossfade"
+    import { getTransitionPhase } from "../../../utils/transitions"
     import { clone } from "../../helpers/array"
     import CrossfadeGroup from "../transitions/CrossfadeGroup.svelte"
     import BackgroundMedia from "./BackgroundMedia.svelte"
@@ -36,6 +37,10 @@
     let clearOldTimeout: NodeJS.Timeout | null = null
     let tooRapid: NodeJS.Timeout | null = null
     let tryAgain = false
+    function getBackgroundId(background: OutBackground | null) {
+        return background?.path || background?.id
+    }
+
     $: if (data) createBackground()
     function createBackground() {
         // prevent svelte bug creating multiple items if creating new while old clears
@@ -52,7 +57,7 @@
         }
 
         const loadingBackground = loading ? (currentlyLoadingFirst ? background1 : background2) : null
-        const isAlreadyLoading = !!loadingBackground && (loadingBackground.path || loadingBackground.id) === (data.path || data.id)
+        const isAlreadyLoading = !!loadingBackground && getBackgroundId(loadingBackground) === getBackgroundId(data)
         if (isAlreadyLoading) {
             if (currentlyLoadingFirst) background1 = clone(data)
             else background2 = clone(data)
@@ -81,8 +86,8 @@
         let newData = clone(data)
 
         // update existing background, if same
-        let activeId = firstActive ? background1?.path || background1?.id : background2?.path || background2?.id
-        if (activeId === (data.path || data.id)) {
+        let activeId = getBackgroundId(firstActive ? background1 : background2)
+        if (activeId === getBackgroundId(data)) {
             if (firstActive) {
                 background1 = newData
                 transition1 = clone(transition)
@@ -99,6 +104,7 @@
             background1 = newData
             background2 = null
             transition1 = clone(transition)
+            introState1 = "auto"
             firstActive = true
             loading = false
             return
@@ -112,7 +118,7 @@
 
             const outgoingTransition = loadingFirst ? transition2 : transition1
             const isReplacing = !!(loadingFirst ? background2 : background1)
-            const introState = isReplacing && isCrossfade(outgoingTransition.out || outgoingTransition, transition.in || transition) ? "waiting" : "auto"
+            const introState = isReplacing && isCrossfade(getTransitionPhase(outgoingTransition, "out"), getTransitionPhase(transition, "in")) ? "waiting" : "auto"
 
             if (loadingFirst) {
                 background1 = newData
@@ -157,7 +163,7 @@
         const outgoing = isFirst ? transition2 : transition1
         const incoming = isFirst ? transition1 : transition2
         const introWasHeld = (isFirst ? introState1 : introState2) === "waiting"
-        crossfades.start("background", outgoing.out || outgoing, incoming.in || incoming, introWasHeld)
+        crossfades.start("background", getTransitionPhase(outgoing, "out"), getTransitionPhase(incoming, "in"), { startsTogether: introWasHeld })
 
         if (!introWasHeld) return
         if (isFirst) introState1 = "ready"
@@ -165,7 +171,7 @@
     }
 
     function outroStarted(isFirst: boolean) {
-        if (firstActive === isFirst) crossfades.cancel()
+        if (firstActive === isFirst) crossfades.clear()
     }
 
     function clearInactive(isFirst: boolean) {
@@ -184,7 +190,7 @@
         if (timeout) clearTimeout(timeout)
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         if (tooRapid) clearTimeout(tooRapid)
-        crossfades.destroy()
+        crossfades.clear()
         if (animationTimeout) clearTimeout(animationTimeout)
     })
 

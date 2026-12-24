@@ -2,6 +2,7 @@
     import { uid } from "uid"
     import type { Item, Transition } from "../../../../types/Show"
     import { currentWindow } from "../../../stores"
+    import { getTransitionPhase } from "../../../utils/transitions"
     import { clone } from "../../helpers/array"
     import OutputTransition from "./OutputTransition.svelte"
     // import { onMount } from "svelte"
@@ -26,7 +27,7 @@
     $: clearingOutTransition = getClearingOutTransition(globalTransition, item)
     function getClearingOutTransition(global: Transition, currentItem: Item): Transition {
         const transition = currentItem?.actions?.transition || global || ({} as Transition)
-        const out = clone(transition.out || transition) as Transition
+        const out = clone(getTransitionPhase(transition, "out")) as Transition
 
         if (out.type === "none") out.duration = 0
 
@@ -69,9 +70,9 @@
         let transition = itemTransition || globalTransition
         if (transition?.type === "none") transition.duration = 0
 
-        let inTransition = clone(transition.in || transition)
-        let outTransition = clone(transition.out || transition)
-        let transitionBetween = clone(transition.between || transition)
+        let inTransition = clone(getTransitionPhase(transition, "in"))
+        let outTransition = clone(getTransitionPhase(transition, "out"))
+        let transitionBetween = clone(getTransitionPhase(transition, "between"))
         if (transitioningBetween) inTransition = clone(transitionBetween)
 
         let inDelay = 0
