@@ -2,8 +2,9 @@
     import { onDestroy } from "svelte"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
-    import { isCrossfade } from "../../../utils/crossfade"
+    import { createCrossfades, isCrossfade, type IntroState } from "../../../utils/crossfade"
     import { clone } from "../../helpers/array"
+    import CrossfadeGroup from "../transitions/CrossfadeGroup.svelte"
     import BackgroundMedia from "./BackgroundMedia.svelte"
 
     export let data: OutBackground
@@ -50,11 +51,20 @@
             }, duration / 2)
         }
 
+        const loadingBackground = loading ? (currentlyLoadingFirst ? background1 : background2) : null
+        const isAlreadyLoading = !!loadingBackground && (loadingBackground.path || loadingBackground.id) === (data.path || data.id)
+        if (isAlreadyLoading) {
+            if (currentlyLoadingFirst) background1 = clone(data)
+            else background2 = clone(data)
+            return
+        }
+
         if (clearOldTimeout) clearInactive(firstActive)
         if (timeout) {
             clearTimeout(timeout)
             timeout = null
-            firstActive = !background2?.path
+            if (loading) clearInactive(firstActive)
+            else firstActive = !background2?.path
         }
         if (loading) loading = false
 
@@ -137,32 +147,25 @@
         clearOldTimeout = setTimeout(() => clearInactive(isFirst))
     }
 
-    let introState1: "auto" | "waiting" | "ready" = "auto"
-    let introState2: "auto" | "waiting" | "ready" = "auto"
-    let crossfading = false
-    let crossfadeTimeout: NodeJS.Timeout | null = null
+    let introState1: IntroState = "auto"
+    let introState2: IntroState = "auto"
+    const crossfades = createCrossfades()
     function startCrossfade(isFirst: boolean) {
-        if ((isFirst ? introState1 : introState2) !== "waiting") {
-            crossfading = false
-            return
-        }
+        const outgoingBackground = isFirst ? background2 : background1
+        if (!outgoingBackground) return
 
+        const outgoing = isFirst ? transition2 : transition1
+        const incoming = isFirst ? transition1 : transition2
+        const introWasHeld = (isFirst ? introState1 : introState2) === "waiting"
+        crossfades.start("background", outgoing.out || outgoing, incoming.in || incoming, introWasHeld)
+
+        if (!introWasHeld) return
         if (isFirst) introState1 = "ready"
         else introState2 = "ready"
-
-        crossfading = !crossfadeTimeout
-        if (crossfadeTimeout) clearTimeout(crossfadeTimeout)
-
-        const incomingTransition = isFirst ? transition1 : transition2
-        const fadeDuration = (incomingTransition.in || incomingTransition).duration ?? 500
-        crossfadeTimeout = setTimeout(() => {
-            crossfadeTimeout = null
-            crossfading = false
-        }, fadeDuration + 100)
     }
 
     function outroStarted(isFirst: boolean) {
-        if (firstActive === isFirst) crossfading = false
+        if (firstActive === isFirst) crossfades.cancel()
     }
 
     function clearInactive(isFirst: boolean) {
@@ -181,7 +184,7 @@
         if (timeout) clearTimeout(timeout)
         if (clearOldTimeout) clearTimeout(clearOldTimeout)
         if (tooRapid) clearTimeout(tooRapid)
-        if (crossfadeTimeout) clearTimeout(crossfadeTimeout)
+        crossfades.destroy()
         if (animationTimeout) clearTimeout(animationTimeout)
     })
 
@@ -220,17 +223,19 @@
     }
 </script>
 
-<div class="media" class:crossfading {style}>
-    {#if background1}
-        <div class="media" class:hidden={!firstActive && (loading || noTransition)}>
-            <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} introState={introState1} on:loaded={() => loaded(true)} on:outrostart={() => outroStarted(true)} />
-        </div>
-    {/if}
-    {#if background2}
-        <div class="media" class:hidden={firstActive && (loading || noTransition)}>
-            <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} introState={introState2} on:loaded={() => loaded(false)} on:outrostart={() => outroStarted(false)} />
-        </div>
-    {/if}
+<div class="media" {style}>
+    <CrossfadeGroup active={$crossfades.background}>
+        {#if background1}
+            <div class="media" class:hidden={!firstActive && (loading || noTransition)}>
+                <BackgroundMedia data={background1Data} fadingOut={firstFadingOut} {outputId} transition={transition1} {currentStyle} animationStyle={animation1} {mirror} introState={introState1} on:loaded={() => loaded(true)} on:outrostart={() => outroStarted(true)} />
+            </div>
+        {/if}
+        {#if background2}
+            <div class="media" class:hidden={firstActive && (loading || noTransition)}>
+                <BackgroundMedia data={background2Data} fadingOut={!firstFadingOut} {outputId} transition={transition2} {currentStyle} animationStyle={animation2} {mirror} introState={introState2} on:loaded={() => loaded(false)} on:outrostart={() => outroStarted(false)} />
+            </div>
+        {/if}
+    </CrossfadeGroup>
 </div>
 
 <style>
@@ -245,12 +250,5 @@
         width: 100%;
         height: 100%;
         transform: translate(-50%, -50%);
-    }
-
-    .crossfading {
-        isolation: isolate;
-    }
-    .crossfading > .media {
-        mix-blend-mode: plus-lighter;
     }
 </style>

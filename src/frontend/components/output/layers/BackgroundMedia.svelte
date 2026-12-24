@@ -3,6 +3,7 @@
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
     import { media, outputs, playerVideos, special } from "../../../stores"
+    import type { IntroState } from "../../../utils/crossfade"
     import BmdStream from "../../drawer/live/BMDStream.svelte"
     import NdiStream from "../../drawer/live/NDIStream.svelte"
     import OmtStream from "../../drawer/live/OMTStream.svelte"
@@ -24,7 +25,7 @@
     export let currentStyle: Styles | null = null
     export let animationStyle = ""
     export let mirror = false
-    export let introState: "auto" | "waiting" | "ready" = "auto"
+    export let introState: IntroState = "auto"
 
     $: id = data.path || data.id || ""
 

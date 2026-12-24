@@ -3,7 +3,7 @@
     import type { Item, OutSlide, SlideData, TimelineAction } from "../../../../types/Show"
     import { scriptureSettings, showsCache, slideTimelineSpeedMultiplier, templates } from "../../../stores"
     import { waitUntilValueIsDefined } from "../../../utils/common"
-    import { isCrossfade } from "../../../utils/crossfade"
+    import { createCrossfades } from "../../../utils/crossfade"
     import { shouldItemBeShown } from "../../edit/scripts/itemHelpers"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
@@ -11,6 +11,7 @@
     import { getStyleTemplate, itemNeedsAutoSize, slideHasAutoSizeItem } from "../../helpers/output"
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
+    import CrossfadeGroup from "../transitions/CrossfadeGroup.svelte"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
 
     export let outputId: string
@@ -158,7 +159,14 @@
 
     let onPrecomputeDone: (() => void) | null = null
 
+    let remountPending = false
+
     function setCurrentState() {
+        if (remountPending) {
+            renderVersion++
+            remountPending = false
+        }
+
         currentItems = clone(currentSlide.items || [])
         current = {
             outSlide: clone(outSlide),
@@ -171,36 +179,24 @@
         }
     }
 
-    let itemCrossfades: { [index: number]: { additive: boolean; timeout: NodeJS.Timeout } } = {}
+    const crossfades = createCrossfades()
     function startCrossfades() {
         currentSlide.items.forEach((newItem: Item, index: number) => {
             const oldItem = currentItems[index]
-            if (!oldItem || itemBoxesAreEqual(oldItem, newItem)) return
+            const isReplaced = remountPending || !itemBoxesAreEqual(oldItem, newItem)
+            if (!oldItem || !isReplaced) return
 
             const outgoing = oldItem.actions?.transition || current.transition || transition
             const incoming = newItem.actions?.transition || transition
-            const outro = outgoing.between || outgoing
-            const intro = incoming.between || incoming
-            const hasTimer = !!(oldItem.actions?.hideTimer || newItem.actions?.showTimer)
-
-            const running = itemCrossfades[index]
-            if (running) clearTimeout(running.timeout)
-
-            const fadeDuration = Math.max(outro.duration ?? 500, intro.duration ?? 500)
-            const timeout = setTimeout(() => {
-                delete itemCrossfades[index]
-                itemCrossfades = itemCrossfades
-            }, fadeDuration + 100)
-            itemCrossfades[index] = { additive: !running && !hasTimer && isCrossfade(outro, intro), timeout }
+            const outro = (transitioningBetween ? outgoing.between : outgoing.out) || outgoing
+            const intro = (transitioningBetween ? incoming.between : incoming.in) || incoming
+            const hasItemTimer = !!(oldItem.actions?.hideTimer || newItem.actions?.showTimer)
+            crossfades.start(String(index), outro, intro, !hasItemTimer)
         })
     }
 
-    $: if (isClearing) stopCrossfades()
-    function stopCrossfades() {
-        Object.values(itemCrossfades).forEach((crossfade) => clearTimeout(crossfade.timeout))
-        itemCrossfades = {}
-    }
-    onDestroy(stopCrossfades)
+    $: if (isClearing) crossfades.cancel()
+    onDestroy(crossfades.destroy)
 
     // kick off hidden textbox renders that warm the autosize cache before we flip "show" on
     function scheduleAutoSizePrecompute(items: Item[]) {
@@ -337,7 +333,7 @@
         const isZeroFadeInOffset = currentTransition?.fadeInOffset === 0
         const isContentIdentical = !hasStyleChange && currentSlide.items.length === currentItems.length && currentSlide.items.every((newItem: Item, i: number) => itemsAreEqual(currentItems[i], newItem))
         const forceRefreshItems = (isSameSlideRefresh || hasStyleChange || forceRemount) && !(isZeroFadeInOffset && isContentIdentical)
-        if (forceRefreshItems) renderVersion++
+        if (forceRefreshItems) remountPending = true
 
         const hasTransitioningItems = (forceRefreshItems || currentSlide.items.length !== currentItems.length || currentSlide.items.some((newItem: Item, i: number) => !itemBoxesAreEqual(currentItems[i], newItem) || hasLinesContent(newItem) || hasLinesContent(currentItems[i]))) && !(isZeroFadeInOffset && isContentIdentical)
 
@@ -362,7 +358,7 @@
 
             const applyInstantSwap = () => {
                 if (gen !== updateGeneration) return
-                renderVersion++
+                remountPending = true
                 setCurrentState()
                 show = true
                 transitioningBetween = false
@@ -545,7 +541,7 @@
             <!-- Keep outer item/box mounted across slides when its base properties match; transition inner text content if only lines changed -->
             {@const itemBox = getItemBase(item) || item}
             {@const boxChanged = !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
-            <div class="itemLayer" class:crossfading={itemCrossfades[index]?.additive}>
+            <CrossfadeGroup active={$crossfades[index]}>
                 {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
                     {#if !boxChanged || show}
                         <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
@@ -586,7 +582,7 @@
                         </SlideItemTransition>
                     {/if}
                 {/key}
-            </div>
+            </CrossfadeGroup>
         {/if}
     {/if}
 {/each}
@@ -616,21 +612,6 @@
 {/if}
 
 <style>
-    .itemLayer {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-    }
-    .itemLayer.crossfading {
-        isolation: isolate;
-    }
-    .itemLayer.crossfading > :global(.transitioner) {
-        mix-blend-mode: plus-lighter;
-    }
-
     /* park precompute textboxes far off-screen so they never flash during transitions */
     .autosize-precompute {
         position: absolute;

@@ -74,8 +74,8 @@ export function report(outputId: string) {
     // layers at opacity 0 are reported too, so a source exists before it fades in
     const opacities = ordered.map((slot) => opacityOf(slot.el))
     const layers = ordered.map((slot, index) => {
-        const crossfade = slot.el.closest(".crossfading")
-        const isCrossfadingWithNext = !!crossfade && crossfade === ordered[index + 1]?.el.closest(".crossfading")
+        const crossfade = slot.el.closest("[data-crossfading]")
+        const isCrossfadingWithNext = !!crossfade && crossfade === ordered[index + 1]?.el.closest("[data-crossfading]")
         const alpha = isCrossfadingWithNext ? getStackedAlpha(opacities[index], opacities[index + 1]) : opacities[index]
         return { path: slot.path, mediaStyle: slot.mediaStyle, startAt: slot.startAt, clock: slot.clock, alpha: Math.round(alpha * 1000) / 1000 }
     })

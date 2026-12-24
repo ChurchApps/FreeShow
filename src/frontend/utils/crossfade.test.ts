@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest"
-import { getStackedAlpha, isCrossfade } from "./crossfade"
+import { get } from "svelte/store"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { createCrossfades, getStackedAlpha, isCrossfade } from "./crossfade"
 
 describe("isCrossfade", () => {
     it("accepts fades with matching timing", () => {
@@ -35,5 +36,50 @@ describe("getStackedAlpha", () => {
     it("leaves a layer alone when nothing covers it or it is fully covered", () => {
         expect(getStackedAlpha(0.4, 0)).toBe(0.4)
         expect(getStackedAlpha(0, 1)).toBe(0)
+    })
+})
+
+describe("createCrossfades", () => {
+    const fade = { type: "fade", duration: 800, easing: "sine" } as const
+
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+
+    it("adds the layers together until the fade has ended", () => {
+        const crossfades = createCrossfades()
+        crossfades.start("background", fade, fade)
+        vi.advanceTimersByTime(800)
+        expect(get(crossfades).background).toBe(true)
+        vi.advanceTimersByTime(100)
+        expect(get(crossfades).background).toBe(false)
+    })
+
+    it("does not add the layers together when a fade is interrupted", () => {
+        const crossfades = createCrossfades()
+        crossfades.start("background", fade, fade)
+        vi.advanceTimersByTime(400)
+        crossfades.start("background", fade, fade)
+        expect(get(crossfades).background).toBe(false)
+
+        vi.advanceTimersByTime(900)
+        crossfades.start("background", fade, fade)
+        expect(get(crossfades).background).toBe(true)
+    })
+
+    it("still counts a cancelled fade as running", () => {
+        const crossfades = createCrossfades()
+        crossfades.start("background", fade, fade)
+        crossfades.cancel()
+        expect(get(crossfades).background).toBeFalsy()
+        crossfades.start("background", fade, fade)
+        expect(get(crossfades).background).toBe(false)
+    })
+
+    it("tracks each key on its own", () => {
+        const crossfades = createCrossfades()
+        crossfades.start("0", fade, fade)
+        crossfades.start("1", fade, { ...fade, duration: 400 })
+        crossfades.start("2", fade, fade, false)
+        expect(get(crossfades)).toEqual({ "0": true, "1": false, "2": false })
     })
 })

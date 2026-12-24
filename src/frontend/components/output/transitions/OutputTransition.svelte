@@ -2,12 +2,13 @@
     import { onDestroy } from "svelte"
     import { create_in_transition } from "svelte/internal"
     import type { Transition } from "../../../../types/Show"
+    import type { IntroState } from "../../../utils/crossfade"
     import { custom } from "../../../utils/transitions"
 
     export let transition: Transition | undefined = undefined
     export let inTransition: Transition | null = null
     export let outTransition: Transition | null = null
-    export let introState: "auto" | "waiting" | "ready" = "auto"
+    export let introState: IntroState = "auto"
 
     $: disableTransition = (inTransition?.type || transition?.type) === "none" || (!inTransition?.duration && !transition?.duration)
 
