@@ -23,6 +23,7 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { getScriptureVerseNumberStyle, getScriptureVerseNumberStyles } from "../../helpers/scriptureValues"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -871,41 +872,25 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
     }
 
     // extra styles
-    let verseNumberSize = 50 // get(scriptureSettings).numberSize || 50 // %
-    let verseNumberStyle = `color: ${get(scriptureSettings).numberColor || "#919191"};text-shadow: none;`
-    let verseNumberStyles: string[] = []
+    const { verseNumberStyles, baseStyle } = getScriptureVerseNumberStyles(slides)
+    const numberColor = get(scriptureSettings).numberColor || "#919191"
     let redJesusStyle = `color: ${get(scriptureSettings).jesusColor || "#FF4136"};`
     let undertitleStyle = ""
-    let baseStyle = ""
 
-    // find any text object with {scripture_number} / {scripture_red_jesus} and get the style
+    // find any text object with {scripture_red_jesus} / {scripture_undertitle} and get the style
     slides.forEach((items) => {
         items.forEach((item) => {
             item.lines?.forEach((line) => {
                 line.text?.forEach((textObj) => {
-                    for (let i = 0; i <= 4; i++) {
-                        const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = textObj.style || ""
-                    }
                     if (textObj.value?.includes("{scripture_red_jesus}")) {
                         const textStyle = textObj.style || ""
                         if (textStyle) redJesusStyle = textStyle
                     }
                     if (textObj.value?.includes("{scripture_undertitle}")) undertitleStyle = textObj.style || ""
-                    if (textObj.value?.includes("{scripture_text}")) {
-                        const textStyle = textObj.style || ""
-                        if (textStyle && (item.textFit || "none") === "none") baseStyle = textStyle
-                    }
                 })
             })
         })
     })
-
-    // extract text size from baseStyle & verseNumberStyle & calculate percentage difference
-    let verseNumberFontSize = (verseNumberStyles[0] || verseNumberStyle).match(/font-size:\s*(\d+)px/)
-    let baseFontSize = baseStyle.match(/font-size:\s*(\d+)px/)
-    let percentageDiff = verseNumberFontSize && baseFontSize ? Number(verseNumberFontSize[1]) / Number(baseFontSize[1]) : 1
-    if (Number(baseFontSize?.[1])) verseNumberSize = Number(baseFontSize?.[1]) * percentageDiff
 
     // slide > translation > verse
     let scriptureVerseContent: { number: string; text: string; verseId: string }[][][] = []
@@ -1125,8 +1110,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
 
                                 // Verse number
                                 if (verseNumbers && verse.number) {
-                                    const size = verseNumberSize * (i === 0 ? 1.2 : 1)
-                                    const numberStyle = `;${verseNumberStyles[bibleIndex + 1] || verseNumberStyles[0] || verseNumberStyle}font-size: ${size}px;margin-right: 0.3em;`
+                                    const numberStyle = getScriptureVerseNumberStyle(verseNumberStyles, bibleIndex + 1, baseStyle, i, numberColor)
                                     newLineText.push({
                                         ...keyTextObj,
                                         value: verse.number,

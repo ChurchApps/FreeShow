@@ -66,6 +66,7 @@ import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
+import { replaceScriptureValues } from "./scriptureValues"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
 import { getLayoutRef } from "./show"
@@ -1600,109 +1601,9 @@ export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], add
     // add behind existing items (any textboxes previously on top not in use will not be replaced by any underneath)
     newSlideItems = [...remainingTemplateItems, ...newSlideItems, ...(sortedTemplateItems.text || [])]
 
-    newSlideItems = replaceScriptureValues(newSlideItems, originalTemplateItems, customDynamicValues)
+    newSlideItems = replaceScriptureValues(newSlideItems, originalTemplateItems, customDynamicValues, get(scriptureSettings).numberColor || "#919191")
 
     return newSlideItems // .reverse()
-}
-
-// WIP duplicate of getScriptureSlidesNew section in scripture.ts
-function replaceScriptureValues(items: Item[], templateItems: Item[], customDynamicValues: { [key: string]: string | [string, string][] } = {}) {
-    if (Object.keys(customDynamicValues).length) {
-        // extra styles
-        let verseNumberSize = 50 // get(scriptureSettings).numberSize || 50 // %
-        let verseNumberStyle = `color: ${get(scriptureSettings).numberColor || "#919191"};text-shadow: none;`
-        let verseNumberStyles: string[] = []
-        let baseStyle = ""
-
-        // find any text object with {scripture_number} and get the style
-        templateItems.forEach((item) => {
-            item.lines?.forEach((line) => {
-                line.text?.forEach((textObj) => {
-                    for (let i = 0; i <= 4; i++) {
-                        const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = textObj.style || ""
-                    }
-                    if (textObj.value?.includes("{scripture_text}")) {
-                        const textStyle = textObj.style || ""
-                        if (textStyle && (item.textFit || "none") === "none") baseStyle = textStyle
-                    }
-                })
-            })
-        })
-
-        // set custom dynamic values (scripture)
-        let slideString = JSON.stringify(items)
-        Object.keys(customDynamicValues).forEach((key) => {
-            const value = customDynamicValues[key]
-            if (typeof value === "string") {
-                const escapedValue = JSON.stringify(value).slice(1, -1)
-                slideString = slideString.replace(new RegExp(`{${key}}`, "g"), escapedValue)
-            }
-        })
-
-        // remove style only values
-        for (let i = 0; i <= 4; i++) {
-            const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-            slideString = slideString.replaceAll(`${numberValue} `, "").replaceAll(numberValue, "")
-        }
-
-        items = JSON.parse(slideString)
-
-        Object.keys(customDynamicValues).forEach((key) => {
-            const value = customDynamicValues[key]
-            if (Array.isArray(value)) {
-                // verse content [number, text]
-                items.forEach((item) => {
-                    item.lines?.forEach((line) => {
-                        const newTexts: { value: string; style: string; sourceDynamicKey?: string; customType?: string }[] = []
-                        let insertAtPos = -1
-
-                        // remove empty values (if {scripture_text})
-                        if (line.text?.reduce((value, text) => (value += text.value), "")?.includes("_text}")) {
-                            line.text = (line.text || []).filter((text) => text.value?.trim())
-                        }
-
-                        line.text?.forEach((text, i) => {
-                            if (text.value?.includes(`{${key}}`)) {
-                                insertAtPos = i
-                                text.value = "" // remove original text
-                                const style = text.style || ""
-
-                                const bibleIndex = parseInt(key.replace(/\D/g, "")) || 0
-
-                                value.forEach(([number, verseText], index) => {
-                                    if (number && number !== "0") {
-                                        const size = verseNumberSize * (i === 0 ? 1.2 : 1)
-                                        const numberStyle = `;${verseNumberStyles[bibleIndex] || verseNumberStyles[0] || verseNumberStyle}font-size: ${size}px;margin-right: 0.3em;`
-                                        newTexts.push({ value: number, style: style + numberStyle, customType: "disableTemplate" })
-                                    }
-
-                                    // Add trailing space if there is a next item on the slide
-                                    const nextItem = (value as [string, string][])[index + 1]
-                                    const needsSpace = !!nextItem && !verseText.endsWith(" ") && !verseText.endsWith("\n") && !verseText.endsWith(">")
-                                    let val = needsSpace ? verseText + " " : verseText
-                                    newTexts.push({ value: val, sourceDynamicKey: key + ":" + index, style: style + ";" + baseStyle })
-                                })
-                            }
-                        })
-
-                        if (insertAtPos > -1) {
-                            line.text = [...line.text.slice(0, insertAtPos), ...newTexts, ...line.text.slice(insertAtPos + 1)]
-                        }
-                    })
-                })
-            }
-        })
-
-        // remove empty values
-        items.forEach((item) => {
-            item.lines?.forEach((line) => {
-                line.text = Array.isArray(line.text) ? line.text.filter((text) => text.value) : []
-            })
-        })
-    }
-
-    return items
 }
 
 export function updateSlideFromTemplate(slide: Slide, template: Template, isFirst = false, removeOverflow = false, firstTemplateId?: string) {
