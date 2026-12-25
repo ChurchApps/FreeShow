@@ -211,8 +211,27 @@ function getSong(song: any, content: any) {
 
 // XML
 
+// marks chords from a tag, so they are never mistaken for text in brackets
+const CHORD_TAG = "chord:"
+
+// <chord name="D7"/> | <chord root="D" structure="dom7" bass="F#"/>
+function convertChordTags(xml: string) {
+    return xml.replaceAll("</chord>", "").replace(/<chord\b([^>]*)>/g, (_tag, attributes: string) => {
+        const getValue = (key: string) => attributes.match(new RegExp(`(?:^|\\s)${key}\\s*=\\s*["']([^"']*)`))?.[1] || ""
+
+        let chord = getValue("name") || getValue("root")
+        if (!chord) return ""
+
+        // "min7" = "m7", "dom7" = "7"
+        chord += getValue("structure").replace("halfdim7", "m7b5").replace("power", "5").replace("min", "m").replace("dom", "")
+        if (getValue("bass")) chord += "/" + getValue("bass")
+
+        return `[${CHORD_TAG}${chord}]`
+    })
+}
+
 function XMLtoObject(xml: string) {
-    const song = xml2json(xml).song || {}
+    const song = xml2json(convertChordTags(xml)).song || {}
 
     let lyrics = song.lyrics || {}
     const properties = song.properties || {}
@@ -260,16 +279,18 @@ function XMLtoObject(xml: string) {
         if (!Array.isArray(currentSongAuthors)) currentSongAuthors = [currentSongAuthors]
 
         let authors: any[] = []
-        authors = currentSongAuthors.filter(Boolean).map((author) => ({ name: author["#text"] || "", type: author["@type"] || "words" }))
+        authors = currentSongAuthors.filter(Boolean).map((author) => ({ name: typeof author === "string" ? author : author["#text"] || "", type: author["@type"] || "words" }))
 
         return authors
     }
 
     function formatVerseOrder(verseOrder: string) {
         const hasNumber = /\d+$/
+        const verses = [song.lyrics?.verse || []].flat()
         verseOrder = verseOrder.split(" ").map(format).join(" ")
         function format(id) {
-            if (!hasNumber.test(id)) id += "1"
+            // "c" is a valid verse name, so only add a number if that verse does not exist
+            if (!hasNumber.test(id) && !verses.find((a) => a?.["@name"] === id)) id += "1"
             return id
         }
 
@@ -310,6 +331,8 @@ function XMLtoObject(xml: string) {
         lines = lines.replaceAll("&#8232;", "")
         // remove custom "force splits" (might return an empty line, resulting in a new slide)
         lines = lines.replaceAll("[--}{--]", "")
+        // remove file indentation
+        lines = lines.replace(/\s*\n\s*/g, "\n").trim()
         // find line breaks
         lines = lines.replaceAll('xmlns="http://openlyrics.info/namespace/2009/song"', "").replaceAll("<br/>", "\n").replaceAll("<br />", "\n")
 
@@ -334,10 +357,12 @@ function extractChordLines(lines: string) {
                 const chordText = t.slice(0, chordStart)
                 newText += chordText
 
-                const chord = t.slice(chordStart + 1)
+                let chord = t.slice(chordStart + 1)
                 if (!chord) return
+                const isTag = chord.startsWith(CHORD_TAG)
+                if (isTag) chord = chord.slice(CHORD_TAG.length)
                 // only: [Gm], not: [info] [x4]
-                if (chord.length > 5 || chord.includes("x")) newText += `[${chord}]`
+                if (!isTag && (chord.length > 5 || chord.includes("x"))) newText += `[${chord}]`
                 else {
                     const chordId = uid(5)
                     lineChords.push({ id: chordId, pos: newText.length, key: chord })
