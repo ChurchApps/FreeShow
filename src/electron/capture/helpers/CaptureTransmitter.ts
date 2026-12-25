@@ -67,7 +67,8 @@ export class CaptureTransmitter {
         const only = keys[0]
         if (only === "ndi") {
             const transparent = OutputHelper.getOutput(captureId)?.transparent === true
-            return transparent ? 2 : 1
+            // opaque pictures are converted by the sender, in the colors NDI expects
+            return transparent ? 2 : 0
         }
         if (only === "omt") return OutputHelper.getOutput(captureId)?.transparent === true ? 2 : 1
         if (only === "blackmagic" && size && BlackmagicSender.canAcceptRawUyvy(captureId, size)) return 1
