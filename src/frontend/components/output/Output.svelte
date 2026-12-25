@@ -374,6 +374,8 @@
     let previousRefreshVersion = -1
     let pendingSlideRemounts = 0
     let isSlideClearing = false
+    let slideMountId = 0
+    $: slideMounts = actualSlide && !isPresentation(actualSlide) ? [{ mountId: slideMountId, outSlide: actualSlide }] : []
     let slideTimeout: NodeJS.Timeout | null = null
     $: {
         if (previousRefreshVersion >= 0 && refreshVersion !== previousRefreshVersion) {
@@ -382,14 +384,21 @@
         previousRefreshVersion = refreshVersion
     }
 
+    function isPresentation(outSlide: OutSlide) {
+        return outSlide.type === "pdf" || outSlide.type === "ppt"
+    }
+
     function updateSlide() {
         // update clearing variable before setting slide value (used for conditions to not show up again while clearing)
         const slideActive = layers.includes("slide") && !sceneHideLayers
-        isSlideClearing = !slide || !slideActive
+        const shouldClear = !slide || !slideActive || isPresentation(slide)
+        if (shouldClear) isSlideClearing = true
 
         if (slideTimeout) clearTimeout(slideTimeout)
         slideTimeout = setTimeout(
             () => {
+                if (isSlideClearing && !shouldClear) slideMountId++
+                isSlideClearing = shouldClear
                 actualSlide = slideActive ? clone(slide) : null
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)
@@ -448,14 +457,16 @@
                 <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
             {/if}
         </span>
-    {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+    {/if}
+
+    {#each slideMounts as { mountId, outSlide } (mountId)}
+        <SlideContent {outputId} {outSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
 
         <!-- metadata -->
         <!-- {#if !layers.includes("!metadata")} -->
         <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
         <!-- {/if} -->
-    {/if}
+    {/each}
 
     <!-- effects -->
     {#if effectsOverSlide && !layers.includes("!effects")}

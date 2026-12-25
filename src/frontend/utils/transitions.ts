@@ -1,5 +1,5 @@
 import { blur, crossfade, fade, fly, scale } from "svelte/transition"
-import type { TransitionType } from "./../../types/Show"
+import type { Transition, TransitionType } from "./../../types/Show"
 // import { quintInOut } from "svelte/easing"
 import { backInOut, bounceInOut, circInOut, cubicInOut, elasticInOut, linear, sineInOut } from "svelte/easing"
 import type { API_transition } from "../components/actions/api"
@@ -70,8 +70,14 @@ export const easings: any[] = [
     // { value: "quint", label: "easings.quint", function: quintInOut },
 ]
 
+export const transitionDefaults: { type: TransitionType; duration: number; easing: string; delay: number } = { type: "fade", duration: 500, easing: "sine", delay: 0 }
+
+export function getTransitionPhase(transition: Transition, phase: "in" | "out" | "between") {
+    return transition[phase] || transition
+}
+
 // : Transition
-export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any) {
+export function custom(node: any, { type = transitionDefaults.type, duration = transitionDefaults.duration, easing = transitionDefaults.easing, delay = transitionDefaults.delay, custom: customData = {} }: any) {
     const customTransition = { ...transitions[type as TransitionType](node, customData), duration: type === "none" ? 0 : duration, easing: easings.find((a) => a.value === easing)?.function || linear, delay }
     // if (type === "crossfade") customTransition.key = "a"
     return customTransition
