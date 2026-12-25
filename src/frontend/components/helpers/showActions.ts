@@ -1124,7 +1124,8 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
         // if (projectIndex < 0) projectIndex = get(activeShow)?.index ?? -2
         const projectRef = { id: get(activeProject) || "", index: projectIndex }
 
-        const audioPath = playingAudioIds[playingAudioIds.length - 1] // get newest
+        // playlist keys include the index suffix ("path::index"); metadata is stored by file path
+        const audioPath = AudioPlayer.getPath(playingAudioIds[playingAudioIds.length - 1]) // get newest
 
         // custom - only from external source (Companion)
         // or used to set variable value: https://github.com/ChurchApps/FreeShow/issues/1720
