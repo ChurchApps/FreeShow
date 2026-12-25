@@ -4,7 +4,7 @@ import type { Chords, Item, Line, Show, Slide, SlideData } from "../../../types/
 import { VIRTUAL_BREAK_CHAR } from "../../show/slides"
 import { activeShow } from "../../stores"
 import { createChord } from "../edit/scripts/chords"
-import { getItemText, getSlideText } from "../edit/scripts/textStyle"
+import { getItemText } from "../edit/scripts/textStyle"
 import { clone, keysToID, removeDuplicates } from "../helpers/array"
 import { history } from "../helpers/history"
 import { isEmpty } from "../helpers/output"
@@ -28,7 +28,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
         oldSlides.push(slide)
         if (slide.children) {
             // add "missing" text content to parent slide with children text content
-            if (!getSlideText(oldSlides[oldSlides.length - 1]).length && slide.children.find((id) => getSlideText(show.slides?.[id]))) {
+            if (!getTextboxes(oldSlides[oldSlides.length - 1].items).length && slide.children.find((id) => getTextboxes(show.slides?.[id]?.items || []).length)) {
                 oldSlides[oldSlides.length - 1].items.push({ ...clone(defaultItem), lines: [getLine(" ", [])] })
                 newSlides[slide.id!] = clone(oldSlides[oldSlides.length - 1])
             }
@@ -288,7 +288,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
                 if (newItems.length) {
                     items = items.concat(newItems)
                     // remove empty items
-                    items = items.filter((item) => (item.type || "text") !== "text" || getItemText(item).length)
+                    items = items.filter((item) => (item.type || "text") !== "text" || !isEmptyTextbox(item))
                 }
             }
         }
@@ -449,7 +449,17 @@ function groupSlides(slides: Slide[], itemIndex = 0) {
         if (!textItems.length) return
 
         // Create chord-position-agnostic fingerprint for slide matching when chords are moved
-        const textContent = textItems.reduce((value, item) => (value += getItemText(item)), "")
+        // without lyrics the chords and their spacing are the content, but not the padding added by the text editor
+        const chordOrder: string[][] = []
+        const textContent = textItems
+            .flatMap((item) => item.lines || [])
+            .reduce((value, line) => {
+                const lineText = line.text?.map((a) => a.value).join("") || ""
+                if (!line.chords?.length || lineText.trim()) return value + lineText
+                const sorted = [...line.chords].sort((a, b) => a.pos - b.pos)
+                chordOrder.push(sorted.map((a) => `${a.pos - sorted[0].pos}:${a.key}`))
+                return value
+            }, "")
         const chords = new Set<string>()
         textItems.forEach((item) => {
             item.lines?.forEach((line) => {
@@ -458,7 +468,7 @@ function groupSlides(slides: Slide[], itemIndex = 0) {
                 })
             })
         })
-        const fullOldSlideText = textContent + Array.from(chords).sort().join("")
+        const fullOldSlideText = textContent + Array.from(chords).sort().join("") + (chordOrder.length ? JSON.stringify(chordOrder) : "")
 
         if (!fullOldSlideText) return
 
@@ -478,8 +488,7 @@ export function getTextboxesIndexes(items: Item[]): number[] {
 
         // add if special (otherwise it's removed on change)
         // let special = isEmptyOrSpecial(item)
-        const empty = isEmpty(item)
-        if (empty) return
+        if (isEmptyTextbox(item)) return
 
         indexes.push(i)
     })
@@ -487,10 +496,15 @@ export function getTextboxesIndexes(items: Item[]): number[] {
     return indexes
 }
 
+// chords without lyrics (intro, instrumental) are content too
+function isEmptyTextbox(item: Item) {
+    return isEmpty(item) && !item.lines?.some((line) => line.chords?.length)
+}
+
 function removeEmptyTextboxes(items: Item[]) {
     return items.filter((item) => {
         if ((item.type || "text") !== "text") return true
-        return getItemText(item).length
+        return !isEmptyTextbox(item)
     })
 }
 
