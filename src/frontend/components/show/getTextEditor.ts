@@ -1,5 +1,4 @@
 import type { Item } from "../../../types/Show"
-import { getSlideText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
 import { getLayoutRef } from "../helpers/show"
 import { _show } from "../helpers/shows"
@@ -21,9 +20,9 @@ export function getPlainEditorText(showId = "", allowEmpty = false, itemIndex = 
         if (!slide) return
 
         const slideData: any = { id, items: slide.items, text: "", ref: refSlide }
-        let data = getItems(slide.items, itemIndex)
+        let data = getItems(slide.items, itemIndex, slide.group === null)
 
-        if (slide.group !== null && (data.hasTextboxItem || allowEmpty || slide.children?.find((childId) => getSlideText(slides[childId]).length))) {
+        if (slide.group !== null && (data.hasTextboxItem || allowEmpty || slide.children?.find((childId) => getTextboxes(slides[childId]?.items || []).length))) {
             const groupId = "[" + (replaceValues(slide.group, true) || "—") + "]"
             text += groupId + "\n"
             slideData.text += groupId + "\n"
@@ -44,7 +43,7 @@ export function getPlainEditorText(showId = "", allowEmpty = false, itemIndex = 
     return text.trim()
 }
 
-function getItems(items: Item[], itemIndex = 0) {
+function getItems(items: Item[], itemIndex = 0, isChild = false) {
     let text = ""
     let plainText = ""
     // let selectedItem: Item = getFirstNormalTextbox(items)
@@ -65,7 +64,7 @@ function getItems(items: Item[], itemIndex = 0) {
             plainText += textboxId + "\n"
         }
 
-        const filteredLines = (Array.isArray(item.lines) ? item.lines.filter((line) => Array.isArray(line.text) && line.text.filter((lineText) => lineText.value.length).length) : []) || []
+        const filteredLines = (Array.isArray(item.lines) ? item.lines.filter((line) => Array.isArray(line.text) && (line.chords?.length || line.text.some((lineText) => lineText.value.length))) : []) || []
         filteredLines.forEach((line, lineIndex) => {
             let tempText = ""
             line.text?.forEach((txt) => {
@@ -82,6 +81,9 @@ function getItems(items: Item[], itemIndex = 0) {
                 while (!tempText[chord.pos]) tempText += " "
                 tempText = tempText.slice(0, chord.pos) + `[${chord.key}]` + tempText.slice(chord.pos)
             })
+
+            // a lone chord starting a child slide would be read back as a group name
+            if (isChild && lineIndex === 0 && /^\[[^\]]*\]\s*$/.test(tempText)) tempText = " " + tempText
 
             if (tempText.length) {
                 text += tempText + "\n"
