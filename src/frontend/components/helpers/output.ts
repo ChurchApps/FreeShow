@@ -318,6 +318,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
 
                 if (sameSlideOutput && previousSlide.line === outData.line) {
                     a[id].out!.refresh = Number(a[id].out!.refresh || 0) + 1
+                    a[id].out!.reselect = a[id].out!.refresh
                 }
             }
 
@@ -783,7 +784,7 @@ export function isOutCleared(key: string | null = null, updater: Outputs = get(o
         const keys: string[] = key ? [key] : Object.keys(output.out || {})
         cleared = !keys.some((type: string) => {
             if (!output.out?.[type]) return
-            if (key === null && (type === "scene" || type === "refresh")) return false
+            if (key === null && (type === "scene" || type === "refresh" || type === "reselect")) return false
 
             if (type === "overlays") {
                 if (!Array.isArray(output.out.overlays)) return false

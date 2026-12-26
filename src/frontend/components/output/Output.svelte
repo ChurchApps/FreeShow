@@ -373,10 +373,13 @@
     let slideRemountCounter = 0
     let previousRefreshVersion = -1
     let pendingSlideRemounts = 0
+    let isReselect = false
     let isSlideClearing = false
     let slideTimeout: NodeJS.Timeout | null = null
     $: {
         if (previousRefreshVersion >= 0 && refreshVersion !== previousRefreshVersion) {
+            // a manual refresh should always remount
+            isReselect = out.reselect === refreshVersion && (!pendingSlideRemounts || isReselect)
             pendingSlideRemounts++
         }
         previousRefreshVersion = refreshVersion
@@ -449,7 +452,7 @@
             {/if}
         </span>
     {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} {isReselect} />
 
         <!-- metadata -->
         <!-- {#if !layers.includes("!metadata")} -->

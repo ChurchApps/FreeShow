@@ -31,6 +31,7 @@
     export let transitionEnabled = false
     export let styleIdOverride = ""
     export let refreshCounter = 0
+    export let isReselect = false
 
     let origin = ""
     $: if (outSlide.id) updateShow()
@@ -223,6 +224,19 @@
         return slideHasAutoSizeItem(customTemplate)
     }
 
+    // plain text that is already displayed does not need to fade out & in again when the same slide is selected
+    function isUnchangedText() {
+        if (isClearing || current.currentStyleHash !== currentStyleHash || currentSlide?.timeline?.actions?.length) return false
+        if (current.outSlide?.id !== outSlide?.id || current.outSlide?.layout !== outSlide?.layout || current.outSlide?.index !== outSlide?.index) return false
+        if (JSON.stringify(current.lines) !== JSON.stringify(lines)) return false
+
+        const getContent = (items: Item[]) => JSON.stringify(items.map(({ autoFontSize: _auto, ...item }) => item))
+        return currentSlide.items.every(isPlainText) && getContent(currentItems) === getContent(currentSlide.items)
+    }
+    function isPlainText(item: Item) {
+        return (item.type || "text") === "text" && !item.actions?.showTimer && !item.actions?.hideTimer && !item.clickReveal && !item.lineReveal && (item.scrolling?.type || "none") === "none"
+    }
+
     let isClearingToEmpty = false
     async function updateItems() {
         let betweenClearingTransition = transition.between || transition
@@ -256,6 +270,7 @@
 
         const forceRemount = refreshCounter !== handledRefreshCounter
         if (forceRemount) handledRefreshCounter = refreshCounter
+        if (forceRemount && isReselect && isUnchangedText()) return
 
         const isTempSlide = outSlide?.id === "temp" || outSlide?.id === "tempText"
         const isSilentIndexUpdate = !!outSlide?.silentIndexUpdate && current.currentSlide?.id === currentSlide?.id && current.outSlide?.id === outSlide?.id

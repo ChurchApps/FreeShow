@@ -77,6 +77,7 @@ export interface StreamStats {
 
 export interface OutData {
     refresh?: number
+    reselect?: number // the refresh version that was caused by selecting the active slide again
     background?: null | OutBackground
     slide?: null | OutSlide
     effects?: string[]
