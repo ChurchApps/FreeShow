@@ -23,6 +23,7 @@ import { MediaLayers } from "./MediaLayers"
 import { setOutputAlwaysOnTop, useOutputPanel } from "./OutputAlwaysOnTop"
 import { OutputPresenter } from "./OutputPresenter"
 import { OutputVisibility } from "./OutputVisibility"
+import { fillsDisplayWithPanel } from "./panelDisplay"
 import { RenderGroups } from "./RenderGroups"
 
 // Tracks timing stages for off-main GPU readback and transmission (in ms)
@@ -1634,6 +1635,18 @@ export class OutputLifecycle {
 
         const locked = output.boundsLocked === true || output.invisible === true
         const movable = OutputHelper.Bounds.moveEnabled && !locked
+
+        // Linux desktops push normal windows out from under their panel, only a fullscreen window can cover it (and it has to be resizable)
+        const fullscreen = process.platform === "linux" && !movable && output.window.isVisible() && fillsDisplayWithPanel(output.intendedBounds || output.window.getBounds(), screen.getAllDisplays())
+        if (fullscreen) {
+            output.window.setMinimumSize(0, 0)
+            output.window.setMaximumSize(99999, 99999)
+            output.window.setResizable(true)
+            output.window.setMovable(false)
+            output.window.setFullScreen(true)
+            return
+        }
+        if (process.platform === "linux" && output.window.isFullScreen()) output.window.setFullScreen(false)
 
         output.window.setResizable(movable)
         output.window.setMovable(movable)
