@@ -715,17 +715,23 @@ export function getActiveOutputs(updater: Outputs = get(outputs), hasToBeActive 
     return enabledIds
 }
 
+// the default color follows the accent color of the theme, any other color has been chosen for the output
+export function getOutputColor(output: Output | undefined) {
+    if (output?.color?.toUpperCase() !== defaultOutput.color) return output?.color || ""
+    return get(themes)[get(theme)]?.colors?.secondary || output.color
+}
+
 export function findMatchingOut(id: string, updater: Outputs = get(outputs)): string | null {
     let match: string | null = null
 
     getActiveOutputs(updater, false, true, true).forEach((outputId: string) => {
         const output = updater[outputId]
         if (match === null && output.enabled) {
-            if (output.out?.slide?.id === id) match = output.color
-            else if ((output.out?.background?.path || output.out?.background?.id) === id) match = output.color
-            else if (output.out?.overlays?.includes(id)) match = output.color
-            else if (output.out?.effects?.includes(id)) match = output.color
-            else if (output.out?.scene?.id === id) match = output.color
+            if (output.out?.slide?.id === id) match = getOutputColor(output)
+            else if ((output.out?.background?.path || output.out?.background?.id) === id) match = getOutputColor(output)
+            else if (output.out?.overlays?.includes(id)) match = getOutputColor(output)
+            else if (output.out?.effects?.includes(id)) match = getOutputColor(output)
+            else if (output.out?.scene?.id === id) match = getOutputColor(output)
         }
     })
 
@@ -1157,7 +1163,6 @@ export function addOutput(onlyFirst = false, styleId = "", enabled = true, name 
     outputs.update((output) => {
         const id = uid()
         outputId = id
-        if (get(themes)[get(theme)]?.colors?.secondary) defaultOutput.color = get(themes)[get(theme)].colors.secondary!
         output[id] = clone(defaultOutput)
         if (styleId) output[id].style = styleId
         if (name) output[id].name = name

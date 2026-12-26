@@ -8,7 +8,7 @@
     import { loadCustomFonts } from "../helpers/fonts"
     import { history } from "../helpers/history"
     import { encodeFilePath, getExtension } from "../helpers/media"
-    import { getActiveOutputs, refreshOut, setOutput } from "../helpers/output"
+    import { getActiveOutputs, getOutputColor, refreshOut, setOutput } from "../helpers/output"
     import { getCachedShow } from "../helpers/show"
     import { checkActionTrigger, getFewestOutputLines, getFewestOutputLinesReveal, getItemWithMostLines, updateOut } from "../helpers/showActions"
     import { _show } from "../helpers/shows"
@@ -331,7 +331,7 @@
             }
 
             activeSlides[outSlide.index] = {
-                color: $outputs[a].color,
+                color: getOutputColor($outputs[a]),
                 line: lineIndex,
                 maxLines,
                 cached: !currentOutput.out?.slide,

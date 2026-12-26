@@ -9,7 +9,7 @@
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
     import { encodeFilePath, getFileName, locateMediaFile, removeExtension } from "../../helpers/media"
-    import { getActiveOutputs, setOutput, startFolderTimer } from "../../helpers/output"
+    import { getActiveOutputs, getOutputColor, setOutput, startFolderTimer } from "../../helpers/output"
     import T from "../../helpers/T.svelte"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -40,7 +40,7 @@
     else active = -1
 
     // WIP multiple outputs
-    $: output = { color: $outputs[activeOutput].color }
+    $: output = { color: getOutputColor($outputs[activeOutput]) }
 
     function outputPdf(e: any, page: number) {
         if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return

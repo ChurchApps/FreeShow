@@ -11,7 +11,7 @@
     import { send } from "../../../utils/request"
     import Icon from "../../helpers/Icon.svelte"
     import { clone, keysToID, sortByName, sortObject } from "../../helpers/array"
-    import { addOutput, checkFFmpeg, enableStageOutput, refreshOut } from "../../helpers/output"
+    import { addOutput, checkFFmpeg, enableStageOutput, getOutputColor, refreshOut } from "../../helpers/output"
     import Tabs from "../../input/Tabs.svelte"
     import HiddenInput from "../../inputs/HiddenInput.svelte"
 
@@ -185,7 +185,7 @@
     </div>
 
     {#if tab.color}
-        <div class="color" style="--color: {tab.color};"></div>
+        <div class="color" style="--color: {getOutputColor(tab)};"></div>
     {/if}
 </Tabs>
 
