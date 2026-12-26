@@ -1,20 +1,18 @@
 <script lang="ts">
     import { fade } from "svelte/transition"
-    import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeShow, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, showNotesActive, shows, showsCache, special, styles, templates } from "../../stores"
+    import { activePopup, activeProject, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, showNotesActive, shows, showsCache, special, styles, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
-    import { clone, keysToID, sortByName } from "../helpers/array"
-    import { duplicate } from "../helpers/clipboard"
-    import { history } from "../helpers/history"
+    import { keysToID, sortByName } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { allOutputsHasStyleTemplate, getFirstActiveOutput } from "../helpers/output"
     import { removeTemplatesFromShow } from "../helpers/show"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
+    import { addLayout, setActiveLayout } from "./layouts"
 
     export let showId: string
     export let hideOptions = false
@@ -94,63 +92,6 @@
     $: sortedLayouts = sortByName(keysToID(layouts || {}))
     $: multipleLayouts = sortedLayouts.length > 1
 
-    function setLayout(layoutId: string) {
-        if (!$showsCache[showId]) return
-
-        let layoutInfo: any = clone(sortedLayouts.find((layout) => layout.id === layoutId))
-        if (layoutInfo?.id) delete layoutInfo.id
-
-        showsCache.update((a) => {
-            if (a[showId]) {
-                if (!a[showId].settings) a[showId].settings = { activeLayout: "", template: null }
-                a[showId].settings.activeLayout = layoutId
-            }
-            return a
-        })
-
-        // set active layout in project
-        if (sortedLayouts?.length < 2) return
-        const showIndex = projectIndex !== undefined ? projectIndex : $activeShow?.index
-        if (($focusMode || $activeShow?.type === undefined || $activeShow?.type === "show") && showIndex !== undefined && projectId && project?.shows?.[showIndex]) {
-            store.update((a) => {
-                if (a[projectId!]?.shows?.[showIndex]) {
-                    a[projectId!].shows[showIndex].layout = layoutId
-                    a[projectId!].shows[showIndex].layoutInfo = layoutInfo
-                }
-                return a
-            })
-        }
-    }
-
-    function addLayout(e: any = null) {
-        const layoutId = uid()
-        const name = e === null ? "" : e.detail
-
-        if (!name) {
-            setTimeout(() => {
-                selected.set({ id: "layout", data: [{ id: layoutId }] })
-                activePopup.set("rename")
-            })
-        }
-
-        const ctrlKey = false // e.detail.ctrl
-        if (!ctrlKey) {
-            duplicate({ id: "layout", data: [{ name, newId: layoutId }] })
-            return
-        }
-
-        // create empty
-        history({ id: "UPDATE", newData: { key: "layouts", subkey: layoutId }, oldData: { id: showId }, location: { page: "show", id: "show_layout" } })
-
-        // set name
-        showsCache.update((a) => {
-            if (a[showId]?.layouts?.[layoutId]) {
-                a[showId].layouts[layoutId] = { ...a[showId].layouts[layoutId], name }
-            }
-            return a
-        })
-    }
-
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group !== null && currentShow?.slides?.[a.id]?.group !== ".")
 
@@ -187,7 +128,7 @@
                 <Icon id="next" style="opacity: 0.8;transform: translateY(2px);" size={1.2} white />
 
                 {#if activeLayoutData}
-                    <MaterialDropdown label="show.arrangement" options={sortedLayouts.map((layout) => ({ value: layout.id, label: layout.name }))} value={activeLayout} class="context #layout" on:change={(e) => setLayout(e.detail)} addNew={disabledLayouts ? "" : "show.new_arrangement"} on:new={addLayout} inline />
+                    <MaterialDropdown label="show.arrangement" options={sortedLayouts.map((layout) => ({ value: layout.id, label: layout.name }))} value={activeLayout} class="context #layout" on:change={(e) => setActiveLayout(showId, e.detail, projectIndex)} addNew={disabledLayouts ? "" : "show.new_arrangement"} on:new={(e) => addLayout(e.detail)} inline />
                 {/if}
             {:else if !disabledLayouts && !hasReference && !$focusMode}
                 <MaterialButton on:click={() => addLayout()} style="margin-left: 3px;padding: 3px 4px 2px 4px;" title="show.new_arrangement" center>
