@@ -73,7 +73,7 @@ import { sendInitialOutputData } from "./listeners"
 import { receive, send } from "./request"
 import { closeApp, save } from "./save"
 import { client } from "./sendData"
-import { previewShortcuts } from "./shortcuts"
+import { previewShortcuts, runPreviewKeybind } from "./shortcuts"
 import { restartOutputs } from "./updateSettings"
 
 let mainReceiversInitialized = false
@@ -153,7 +153,9 @@ const receiveOUTPUTasMAIN: any = {
         alertMessage.set(data)
         activePopup.set("alert")
     },
-    MAIN_SHORTCUT: (data: { key: string }) => {
+    MAIN_SHORTCUT: (data: any) => {
+        const event = { key: data.key, code: data.code, ctrlKey: !!data.ctrlKey, metaKey: !!data.metaKey, altKey: !!data.altKey, shiftKey: !!data.shiftKey, preventDefault: () => "" } as unknown as KeyboardEvent
+        if (runPreviewKeybind(event)) return
         if (previewShortcuts[data.key]) {
             previewShortcuts[data.key]({ ...data, preventDefault: () => "" })
         }

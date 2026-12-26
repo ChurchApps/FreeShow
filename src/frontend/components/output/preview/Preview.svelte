@@ -2,7 +2,7 @@
     import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
-    import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
+    import { getNormalizedKey, previewShortcuts, runPreviewKeybind } from "../../../utils/shortcuts"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
     import { getSlideText } from "../../edit/scripts/textStyle"
@@ -42,14 +42,13 @@
         if ($contextActive) return
         if ($guideActive || $activePopup === "assign_shortcut") return
 
-        const ctrlShortcut = e.ctrlKey || e.metaKey ? previewCtrlShortcuts[getNormalizedKey(e)] : null
-        if (ctrlShortcut) {
-            e.preventDefault()
-            ctrlShortcut()
-        }
-
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
-        if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return
+        const targetIsTyping = !!(e.target?.closest?.("input") || e.target?.closest?.(".edit"))
+        const isPlainTypingKey = targetIsTyping && !functionKey.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey
+
+        if (!isPlainTypingKey && runPreviewKeybind(e)) return
+
+        if (targetIsTyping && !functionKey.test(e.key)) return
 
         // start action with custom shortcut key
         // /^[A-Z]{1}$/i.test(e.key) &&

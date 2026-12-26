@@ -5,7 +5,7 @@
     import { copySlideLayoutProperties, splitCustomDynamicValues } from "../../../show/slides"
     import { activeEdit, activeShow, activeStage, activeTriggerFunction, isOptimizedMode, overlays, redoHistory, refreshListBoxes, refreshTextBoxes, showsCache, stageShows, templates } from "../../../stores"
     import { newToast } from "../../../utils/common"
-    import { getNormalizedKey, isFormattingKey } from "../../../utils/shortcuts"
+    import { matchesKeybind } from "../../../utils/shortcuts"
     import T from "../../helpers/T.svelte"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
@@ -490,7 +490,7 @@
 
         new Array(...textElem.children).forEach((line: any, i) => {
             const sourceLine = plain ? attrIndex(line, "data-line-index", i) : i
-            let align: string = plain ? (typeof item.lines?.[sourceLine]?.align === "string" ? (item.lines?.[sourceLine]?.align as string) : "") : line.getAttribute("style") || ""
+            let align: string = plain ? (typeof item.lines?.[sourceLine]?.align === "string" ? item.lines?.[sourceLine]?.align : "") : line.getAttribute("style") || ""
             align = align.replaceAll(lineStyleBg, "").replaceAll(lineStyleRadius, "") + ";"
             pos++
             currentStyle += align + lineStyleBg + lineStyleRadius
@@ -682,14 +682,18 @@
         return text.trim()
     }
 
-    const formattingShortcuts: Record<string, { key: string; value: string }> = {
-        b: { key: "font-weight", value: "bold" },
-        i: { key: "font-style", value: "italic" },
-        u: { key: "text-decoration", value: "underline" }
+    const formattingShortcuts: { id: string; key: string; value: string }[] = [
+        { id: "edit._title_bold", key: "font-weight", value: "bold" },
+        { id: "edit._title_italic", key: "font-style", value: "italic" },
+        { id: "edit._title_underline", key: "text-decoration", value: "underline" }
+    ]
+
+    function getFormattingShortcut(e: KeyboardEvent) {
+        return formattingShortcuts.find((shortcut) => matchesKeybind(e, shortcut.id) || (e.shiftKey && matchesKeybind(e, shortcut.id, true)))
     }
 
     function applyFormattingShortcut(e: KeyboardEvent) {
-        const shortcut = formattingShortcuts[getNormalizedKey(e).toLowerCase()]
+        const shortcut = getFormattingShortcut(e)
         if (!shortcut || !item?.lines?.length || !textElem) return
 
         const liveSelection = getSelectionRange()
@@ -719,15 +723,15 @@
             recentKeyboardLineMutationAt = Date.now()
         }
 
-        if (e.ctrlKey || e.metaKey) {
-            if (isFormattingKey(e)) {
-                e.preventDefault()
-                applyFormattingShortcut(e)
-                return
-            }
+        const isPlainTypingKey = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
+
+        if (!isPlainTypingKey && getFormattingShortcut(e)) {
+            e.preventDefault()
+            applyFormattingShortcut(e)
+            return
         }
 
-        if (getNormalizedKey(e).toLowerCase() === "v" && (e.ctrlKey || e.metaKey)) {
+        if (!isPlainTypingKey && (matchesKeybind(e, "actions.paste") || (e.shiftKey && matchesKeybind(e, "actions.paste", true)))) {
             e.preventDefault()
             EditboxPaste.handlePaste(e, getPasteContext(), e.shiftKey)
         }

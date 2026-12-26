@@ -32,34 +32,294 @@ import { send } from "./request"
 import { save } from "./save"
 import { isTypingTarget } from "./shortcutsHelper"
 
-const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
+// ----- KEYBINDS -----
 
-const ctrlKeys = {
-    a: () => selectAll(),
-    c: () => copy(),
-    f: () => (shouldOpenReplace() ? activePopup.set("find_replace") : null),
-    v: () => paste(),
-    // give time for drawer to not toggle
-    d: () => setTimeout(() => duplicate(get(selected))),
-    x: () => cut(),
-    e: () => activePopup.set("export"),
-    i: (e: KeyboardEvent) => (e.altKey ? importFromClipboard() : activePopup.set("import")),
-    n: () => createNew(),
-    h: () => (get(activeDrawerTab) === "scripture" ? "" : activePopup.set("history")),
-    m: () =>
-        audioChannelsData.update((a) => {
-            const main = a.main || {}
-            a.main = { ...main, isMuted: !main.isMuted }
-            return a
-        }),
-    o: () => toggleOutputs(),
-    s: () => save(),
-    t: () => togglePanels(),
-    y: () => redo(),
-    z: () => undo(),
-    "?": () => activePopup.set("shortcuts")
+export type KeybindLayoutItem = { separator: string } | { id: string; hint?: string; hideOnDarwin?: boolean; fixed?: boolean }
+
+export const keybindLayout: KeybindLayoutItem[] = [
+    { id: "actions.selectAll" },
+    { id: "edit._title_bold" },
+    { id: "actions.copy" },
+    { id: "actions.duplicate" },
+    { id: "actions.toggle_drawer" },
+    { id: "actions.export" },
+    { id: "main.search" },
+    { id: "actions.find_replace" },
+    { id: "main.quick_search" },
+    { id: "popup.history" },
+    { id: "edit._title_italic" },
+    { id: "actions.import" },
+    { id: "preview._lock" },
+    { id: "actions.mute" },
+    { id: "new.create" },
+    { id: "actions.toggle_output_windows" },
+    { id: "preview._update" },
+    { id: "actions.save" },
+    { id: "actions.toggle_panels" },
+    { id: "edit._title_underline" },
+    { id: "actions.paste" },
+    { id: "actions.cut" },
+    { id: "actions.redo" },
+    { id: "actions.undo" },
+    { id: "popup.shortcuts" },
+    { separator: "shift" },
+    { id: "actions.focus_mode" },
+    { id: "show.change_view" },
+    { separator: "ctrl_alt" },
+    { id: "Show Import from Clipboard" },
+    { separator: "alt" },
+    { id: "actions.cut_in_half" },
+    { separator: "clear" },
+    { id: "actions.remove_selection" },
+    { id: "clear.all" },
+    { id: "clear.background" },
+    { id: "actions.rename" },
+    { id: "clear.slide" },
+    { id: "clear.overlays" },
+    { id: "clear.audio" },
+    { id: "actions.fullscreen", hideOnDarwin: true },
+    { separator: "num" },
+    { id: "actions.change_tab", hint: "num", fixed: true },
+    { id: "actions.change_drawer_tab", hint: "ctrl + num", fixed: true },
+    { id: "actions.change_slide", hint: "← / →", fixed: true },
+    { id: "actions.change_project_item", hint: "↑ / ↓", fixed: true },
+    { id: "actions.change_drawer_item", hint: "ctrl + ← / →", fixed: true },
+    { id: "actions.change_drawer_category", hint: "ctrl + ↑ / ↓", fixed: true },
+    { separator: "tabs.search_tip" },
+    { id: "context.addToProject", fixed: true },
+    { id: "media.play", fixed: true }
+]
+
+const defaultKeybinds: Record<string, string> = {
+    "actions.selectAll": "ctrl+a",
+    "edit._title_bold": "ctrl+b",
+    "actions.copy": "ctrl+c",
+    "actions.duplicate": "ctrl+d",
+    "actions.toggle_drawer": "ctrl+d",
+    "actions.export": "ctrl+e",
+    "main.search": "ctrl+f",
+    "actions.find_replace": "ctrl+f",
+    "main.quick_search": "ctrl+g",
+    "popup.history": "ctrl+h",
+    "edit._title_italic": "ctrl+i",
+    "actions.import": "ctrl+i",
+    "preview._lock": "ctrl+l",
+    "actions.mute": "ctrl+m",
+    "new.create": "ctrl+n",
+    "actions.toggle_output_windows": "ctrl+o",
+    "preview._update": "ctrl+r",
+    "actions.save": "ctrl+s",
+    "actions.toggle_panels": "ctrl+t",
+    "edit._title_underline": "ctrl+u",
+    "actions.paste": "ctrl+v",
+    "actions.cut": "ctrl+x",
+    "actions.redo": "ctrl+y",
+    "actions.undo": "ctrl+z",
+    "popup.shortcuts": "ctrl+?",
+    "actions.focus_mode": "ctrl+shift+f",
+    "show.change_view": "ctrl+shift+v",
+    "Show Import from Clipboard": "ctrl+alt+i",
+    "actions.cut_in_half": "alt+enter",
+    "actions.remove_selection": "esc",
+    "clear.all": "esc",
+    "clear.background": "f1",
+    "actions.rename": "f2",
+    "clear.slide": "f2",
+    "clear.overlays": "f3",
+    "clear.audio": "f4",
+    "actions.fullscreen": "f11",
+    "context.addToProject": "enter",
+    "media.play": "ctrl+enter"
 }
 
+// default shortcuts not listed in the keybind window
+const hiddenKeybinds: Record<string, string> = {
+    "actions.next_timer": "ctrl+shift+d",
+    "actions.text_edit": "ctrl+shift+t",
+    "new.show": "ctrl+shift+n"
+}
+
+const keybindAliases: Record<string, string[]> = {
+    "actions.redo": ["ctrl+shift+z"],
+    "main.quick_search": ["f8"]
+}
+
+// context-specific actions that intentionally share a binding
+const sharedKeybindPairs = new Set(
+    [
+        ["actions.duplicate", "actions.toggle_drawer"],
+        ["main.search", "actions.find_replace"],
+        ["edit._title_italic", "actions.import"],
+        ["actions.rename", "clear.slide"],
+        ["actions.remove_selection", "clear.all"]
+    ].map((pair) => [...pair].sort().join("|"))
+)
+
+function isSharedKeybindPair(a: string, b: string): boolean {
+    return sharedKeybindPairs.has([a, b].sort().join("|"))
+}
+
+const keybindModifiers = ["ctrl", "shift", "alt"]
+
+export function isEditableKeybind(id: string): boolean {
+    return keybindLayout.some((item) => "id" in item && item.id === id && !item.fixed)
+}
+
+export function getDefaultKeybind(id: string): string {
+    return normalizeKeybind(defaultKeybinds[id] || hiddenKeybinds[id] || "")
+}
+
+function getCustomKeybind(id: string): string {
+    const custom = get(special)?.keybinds?.[id]
+    return typeof custom === "string" ? normalizeKeybind(custom) : ""
+}
+
+export function getKeybind(id: string): string {
+    return getCustomKeybind(id) || getDefaultKeybind(id)
+}
+
+function splitKeybind(binding: string) {
+    const parts = binding.trim().toLowerCase().split("+")
+    const key = parts.pop() || ""
+    return { modifiers: parts, key }
+}
+
+function normalizeKeybind(binding: string): string {
+    if (!binding) return ""
+    const { modifiers, key } = splitKeybind(binding)
+    if (!key) return ""
+    const normalizedModifiers = keybindModifiers.filter((modifier) => modifiers.includes(modifier))
+    modifiers.forEach((modifier) => {
+        if (modifier && !normalizedModifiers.includes(modifier)) normalizedModifiers.push(modifier)
+    })
+    return [...normalizedModifiers, key].join("+")
+}
+
+export function setCustomKeybinds(custom: Record<string, string>) {
+    special.update((settings) => {
+        const keybinds: Record<string, string> = {}
+        Object.entries(custom || {}).forEach(([id, binding]) => {
+            if (!isEditableKeybind(id)) return
+            const normalized = normalizeKeybind(binding)
+            if (!normalized || normalized === getDefaultKeybind(id)) return
+            keybinds[id] = normalized
+        })
+
+        if (Object.keys(keybinds).length) settings.keybinds = keybinds
+        else delete settings.keybinds
+        return settings
+    })
+}
+
+function isModifierKey(e: KeyboardEvent): boolean {
+    return ["Control", "Meta", "Shift", "Alt", "AltGraph", "CapsLock", "OS", "Super", "Dead", "Process", "Unidentified"].includes(e.key) || !e.key
+}
+
+export function eventToKeybind(e: KeyboardEvent, ignoreShift = false): string | null {
+    if (isModifierKey(e)) return null
+
+    const normalized = getNormalizedKey(e) || e.key
+    let key = normalized.toLowerCase()
+    if (key === " ") key = "space"
+    else if (key === "escape") key = "esc"
+    else if (key === "+") key = "plus"
+    if (!key) return null
+
+    const modifiers: string[] = []
+    if (e.ctrlKey || e.metaKey) modifiers.push("ctrl")
+    // shifted symbols (like ? or !) already contain the shift state in the key itself
+    const isSymbol = normalized.length === 1 && !/[a-zA-Z0-9\s]/.test(normalized)
+    if (e.shiftKey && !isSymbol && !ignoreShift) modifiers.push("shift")
+    if (e.altKey) modifiers.push("alt")
+
+    return [...modifiers, key].join("+")
+}
+
+export function matchesKeybind(e: KeyboardEvent, id: string, ignoreShift = false): boolean {
+    const pressed = eventToKeybind(e, ignoreShift)
+    if (!pressed) return false
+
+    if (getKeybind(id) === pressed) return true
+    if (!getCustomKeybind(id)) return (keybindAliases[id] || []).some((alias) => normalizeKeybind(alias) === pressed)
+    return false
+}
+
+function formatKeyLabel(key: string): string {
+    if (key === "plus") return "+"
+    if (/^f\d+$/.test(key)) return key.toUpperCase()
+    if (key.length === 1) return key.toUpperCase()
+
+    const labels: Record<string, string> = { esc: "Esc", enter: "Enter", space: "Space", tab: "Tab", backspace: "Backspace", delete: "Delete", arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End", insert: "Insert", capslock: "CapsLock" }
+    return labels[key] || key.charAt(0).toUpperCase() + key.slice(1)
+}
+
+export function formatKeybind(binding: string, platform = ""): string {
+    const normalized = normalizeKeybind(binding)
+    if (!normalized) return ""
+
+    const { modifiers, key } = splitKeybind(normalized)
+    const labels = modifiers.map((modifier) => {
+        if (modifier === "ctrl") return platform === "darwin" ? "Cmd" : "Ctrl"
+        if (modifier === "alt") return platform === "darwin" ? "Option" : "Alt"
+        if (modifier === "shift") return "Shift"
+        return modifier.charAt(0).toUpperCase() + modifier.slice(1)
+    })
+    labels.push(formatKeyLabel(key))
+    return labels.join(" + ")
+}
+
+export function formatKeybindHint(hint: string, platform = ""): string {
+    return hint.replace(/\b(ctrl|alt|num|enter)\b/g, (part) => {
+        if (part === "ctrl") return platform === "darwin" ? "Cmd" : "Ctrl"
+        if (part === "alt") return platform === "darwin" ? "Option" : "Alt"
+        if (part === "num") return "Num"
+        return "Enter"
+    })
+}
+
+export function getKeybindConflicts(bindings: Record<string, string>): Set<string> {
+    const conflicts = new Set<string>()
+    const allBindings: Record<string, string> = { ...bindings }
+    Object.entries(hiddenKeybinds).forEach(([id, binding]) => {
+        if (!(id in allBindings)) allBindings[id] = binding
+    })
+
+    const ids = Object.keys(allBindings).filter((id) => !!allBindings[id])
+    const normalized: Record<string, string> = {}
+    ids.forEach((id) => (normalized[id] = normalizeKeybind(allBindings[id])))
+
+    for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+            const a = ids[i]
+            const b = ids[j]
+            if (!normalized[a] || normalized[a] !== normalized[b]) continue
+            // context-specific actions intentionally share a binding
+            if (isSharedKeybindPair(a, b)) continue
+            conflicts.add(a)
+            conflicts.add(b)
+        }
+    }
+
+    // check aliases (like Ctrl+Shift+Z for redo) while the action still uses its default binding
+    ids.forEach((id) => {
+        if (normalized[id] !== getDefaultKeybind(id)) return
+        ;(keybindAliases[id] || []).forEach((alias) => {
+            const normalizedAlias = normalizeKeybind(alias)
+            ids.forEach((other) => {
+                if (other !== id && normalized[other] === normalizedAlias) {
+                    conflicts.add(id)
+                    conflicts.add(other)
+                }
+            })
+        })
+    })
+
+    return conflicts
+}
+
+const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
+
+// shortcuts not listed in the keybind window
 const shiftCtrlKeys = {
     d: () => (get(activePage) === "show" && get(activeShow) && (get(activeShow)?.type || "show") === "show" ? activePopup.set("next_timer") : ""),
     // t: () => activePopup.set("translate"),
@@ -75,20 +335,136 @@ const shiftCtrlKeys = {
         editMode.set("text_edit")
         activePage.set("edit")
     },
-    f: () => menuClick("focus_mode"),
-    n: () => activePopup.set("show"),
-    v: () => changeSlidesView(),
-    z: () => redo()
+    n: () => activePopup.set("show")
 }
 
-const altKeys = {
+const typingAllowedKeybinds = ["actions.selectAll", "actions.export", "actions.import", "actions.save", "new.create", "actions.toggle_output_windows", "actions.cut"]
+const typingAllowedKeybindsDarwin = ["actions.copy", "actions.paste", "actions.undo", "actions.redo"]
+
+function isKeybindAllowedWhileTyping(id: string, e: KeyboardEvent): boolean {
+    if (!e.ctrlKey && !e.metaKey) return false
+    if (typingAllowedKeybinds.includes(id)) return true
+    return get(os).platform === "darwin" && typingAllowedKeybindsDarwin.includes(id)
+}
+
+const keybindHandlers: Record<string, (e: KeyboardEvent) => boolean | void> = {
+    "actions.selectAll": () => {
+        selectAll()
+    },
+    "actions.copy": () => {
+        copy()
+    },
+    // give time for drawer to not toggle
+    "actions.duplicate": () => {
+        setTimeout(() => duplicate(get(selected)))
+    },
+    "actions.export": () => {
+        activePopup.set("export")
+    },
+    "popup.history": () => {
+        if (get(activeDrawerTab) !== "scripture") activePopup.set("history")
+    },
+    "actions.import": () => {
+        activePopup.set("import")
+    },
+    "actions.mute": () => {
+        audioChannelsData.update((a) => {
+            const main = a.main || {}
+            a.main = { ...main, isMuted: !main.isMuted }
+            return a
+        })
+    },
+    "new.create": () => {
+        createNew()
+    },
+    "actions.toggle_output_windows": () => {
+        toggleOutputs()
+    },
+    "actions.save": () => {
+        save()
+    },
+    "actions.toggle_panels": () => {
+        togglePanels()
+    },
+    "actions.paste": () => {
+        paste()
+    },
+    "actions.cut": () => {
+        cut()
+    },
+    "actions.redo": () => {
+        redo()
+    },
+    "actions.undo": () => {
+        undo()
+    },
+    "popup.shortcuts": () => {
+        activePopup.set("shortcuts")
+    },
+    "actions.focus_mode": () => {
+        menuClick("focus_mode")
+    },
+    "show.change_view": () => {
+        changeSlidesView()
+    },
+    "Show Import from Clipboard": () => {
+        importFromClipboard()
+    },
     // when the caret is inside a list view textbox, EditboxLines splits at the caret instead
-    Enter: () => (get(activePage) === "show" && !document.activeElement?.closest(".quickEdit") ? menuClick("cut_in_half", true, null, null, null, get(selected)) : null)
+    "actions.cut_in_half": () => {
+        if (get(activePage) === "show" && !document.activeElement?.closest(".quickEdit")) menuClick("cut_in_half", true, null, null, null, get(selected))
+    },
+    "actions.remove_selection": () => {
+        if (!get(selected).id) return false
+        selected.set({ id: null, data: [] })
+        return
+    },
+    // give time so it don't clear slide
+    "actions.rename": () => {
+        if (!get(focusMode)) setTimeout(() => menuClick("rename", true, null, null, null, get(selected)))
+    },
+    // default menu "togglefullscreen" role not working in production on Windows/Linux
+    "actions.fullscreen": () => {
+        if (get(os).platform !== "darwin") sendMain(Main.FULLSCREEN)
+    }
+}
+
+const formattingKeybinds = ["edit._title_bold", "edit._title_italic", "edit._title_underline"]
+
+function handleKeybindAction(e: KeyboardEvent, isEditingText: boolean): boolean {
+    if (e.defaultPrevented) return false
+
+    const activeElem = document.activeElement as HTMLElement | null
+    const isTyping = isTypingTarget(activeElem)
+
+    // let the text editor handle formatting while editing
+    if (isEditingText && formattingKeybinds.some((id) => matchesKeybind(e, id))) return false
+
+    if (!isTyping && matchesKeybind(e, "actions.find_replace")) {
+        if (!shouldOpenReplace()) return false
+        activePopup.set("find_replace")
+        e.preventDefault()
+        return true
+    }
+
+    for (const id of Object.keys(keybindHandlers)) {
+        if (!matchesKeybind(e, id)) continue
+        if (id === "actions.remove_selection" && e.key === "Escape") continue
+        if ((id === "actions.import" || id === "Show Import from Clipboard") && activeElem?.closest(".editItem")) continue
+        if (isTyping && !isKeybindAllowedWhileTyping(id, e)) continue
+
+        const result = keybindHandlers[id](e)
+        if (result === false) continue
+        e.preventDefault()
+        return true
+    }
+
+    return false
 }
 
 export const disablePopupClose = ["initialize", "cloud_method"]
 const keys = {
-    Escape: () => {
+    Escape: (e: KeyboardEvent) => {
         // hide quick search
         if (get(quickSearchActive)) {
             quickSearchActive.set(false)
@@ -106,12 +482,13 @@ const keys = {
         }
 
         const popupId = get(activePopup)
+        const removeSelection = matchesKeybind(e, "actions.remove_selection")
 
         // blur focused elements
         if (document.activeElement !== document.body) {
             ;(document.activeElement as HTMLElement).blur()
 
-            if (!popupId && get(selected).id) setTimeout(() => selected.set({ id: null, data: [] }))
+            if (!popupId && get(selected).id && removeSelection) setTimeout(() => selected.set({ id: null, data: [] }))
             return
         }
 
@@ -121,7 +498,7 @@ const keys = {
         // give time so output don't clear also
         setTimeout(() => {
             if (popupId) activePopup.set(null)
-            else if (get(selected).id) selected.set({ id: null, data: [] })
+            else if (get(selected).id && removeSelection) selected.set({ id: null, data: [] })
         }, 20)
     },
     Enter: () => {
@@ -134,11 +511,7 @@ const keys = {
         }
     },
     Delete: () => (get(contextActive) ? null : deleteAction(get(selected), "remove")),
-    Backspace: () => keys.Delete(),
-    // give time so it don't clear slide
-    F2: () => (get(focusMode) ? null : setTimeout(() => menuClick("rename", true, null, null, null, get(selected)))),
-    // default menu "togglefullscreen" role not working in production on Windows/Linux
-    F11: () => (get(os).platform !== "darwin" ? sendMain(Main.FULLSCREEN) : null)
+    Backspace: () => keys.Delete()
 }
 
 export function shouldOpenReplace() {
@@ -156,7 +529,7 @@ export function keydown(e: KeyboardEvent) {
 
         // allow custom shortcuts through main display (could be useful in some cases when you need output over the main app)
         const allowThroughWindow = ["Escape", "ArrowRight", "ArrowLeft", " ", "PageDown", "PageUp", "Home", "End", ".", "F1", "F2", "F3", "F4", "F5"]
-        if (allowThroughWindow.includes(e.key)) send(OUTPUT, ["MAIN_SHORTCUT"], { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey })
+        if (allowThroughWindow.includes(e.key) || matchesPreviewKeybind(e)) send(OUTPUT, ["MAIN_SHORTCUT"], { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey })
 
         return
     }
@@ -175,6 +548,11 @@ export function keydown(e: KeyboardEvent) {
         return !!anchorElem?.closest(".edit")
     }
 
+    const editingText = isEditingText()
+    // Let text formatting shortcuts be handled by edit tools when a text box is active.
+    if (editingText && formattingKeybinds.some((id) => matchesKeybind(e, id))) return
+    if (handleKeybindAction(e, editingText)) return
+
     if (e.ctrlKey || e.metaKey) {
         const drawerMenus = Object.keys(drawerTabs) as DrawerTabIds[]
         if (document.activeElement === document.body && Object.keys(drawerMenus).includes((Number(e.key) - 1).toString())) {
@@ -189,59 +567,24 @@ export function keydown(e: KeyboardEvent) {
 
         // Use normalized key for shortcuts with Ctrl/Cmd to support all keyboard layouts
         let key = getNormalizedKey(e)
-        // Handle shift+Z for redo
-        if (key === "z" && e.shiftKey) key = "Z"
-
-        // Let text formatting shortcuts be handled by edit tools when a text box is active.
-        if (isFormattingKey(e) && isEditingText()) return
 
         // use default input shortcuts on supported devices
         const exeption = ["e", "i", "n", "o", "s", "a", "x"]
         const passthrough = get(os).platform === "darwin" ? [...exeption, "c", "v", "z", "Z", "y"] : exeption
-
-        const activeElem = document.activeElement
-        if (key === "i" && activeElem?.closest(".editItem")) return
-        const isTyping = isTypingTarget(activeElem)
+        const isTyping = isTypingTarget(document.activeElement)
         if (isTyping && !passthrough.includes(key)) return
-        if (key === "v" && e.defaultPrevented) return
 
         key = key.toLowerCase()
 
         if (e.shiftKey && shiftCtrlKeys[key]) {
             e.preventDefault()
             shiftCtrlKeys[key](e)
-            return
-        }
-
-        const preventDefaults = isTyping ? ["z", "y", "x", "v"] : ["z", "y"]
-        const invokeCtrlShortcut = (k: string) => {
-            if (!k) return false
-
-            const handler = ctrlKeys[k]
-            if (!handler) return false
-            handler(e)
-
-            if (preventDefaults.includes(k)) e.preventDefault()
-
-            return true
-        }
-
-        if (invokeCtrlShortcut(key)) return
-
-        // fallback for macOS/Option-produced dead keys: try physical key code mapping
-        const phys = keyCodeMap[e.code]
-        if (phys) invokeCtrlShortcut(phys)
-        return
-    }
-
-    if (e.altKey) {
-        if (altKeys[e.key]) {
-            // if (document.activeElement?.classList.contains("edit") || document.activeElement?.tagName === "INPUT") return
-            e.preventDefault()
-            altKeys[e.key](e)
         }
         return
     }
+
+    // Alt combinations are either handled by a keybind above or should not trigger plain key actions
+    if (e.altKey) return
 
     // Enter to submit popup
     if (get(activePopup) && e.key === "Enter" && !e.repeat && triggerPopupSubmit(e)) {
@@ -320,13 +663,6 @@ export function getNormalizedKey(e: KeyboardEvent): string {
     return keyCodeMap[e.code]
 }
 
-const formattingKeys = ["b", "i", "u"]
-export function isFormattingKey(e: KeyboardEvent): boolean {
-    if (!e.ctrlKey && !e.metaKey) return false
-    const key = getNormalizedKey(e).toLowerCase()
-    return formattingKeys.includes(key)
-}
-
 // Ignore shortcut triggers while an IME is composing (e.g. Enter to confirm candidate)
 export function initImeGuards() {
     window.addEventListener("keydown", (e) => (isComposing(e) ? e.stopImmediatePropagation() : null), true)
@@ -340,31 +676,30 @@ function isComposing(e: KeyboardEvent): boolean {
 
 /// // PREVIEW /////
 
-export const previewCtrlShortcuts = {
-    l: () => outLocked.set(!get(outLocked)),
-    r: () => {
-        if (!get(outLocked)) refreshOut()
-    }
-}
-
 let lastF2Time = 0
 
-export const previewShortcuts = {
-    // presenter controller keys
-    Escape: () => {
+const previewKeybinds: Record<string, (e?: any) => boolean | void> = {
+    "preview._lock": () => {
+        outLocked.set(!get(outLocked))
+        return true
+    },
+    "preview._update": () => {
+        if (!get(outLocked)) refreshOut()
+        return true
+    },
+    "clear.all": () => {
         // WIP if (allCleared) fullscreen = false
 
         setTimeout(clearAll)
+        return true
     },
-    ".": () => {
-        if (!presentationControllersKeysDisabled()) clearAll()
-    },
-    F1: () => {
-        if (get(outLocked)) return
+    "clear.background": () => {
+        if (get(outLocked)) return false
         clearBackground()
         timelineRecordingAction.set({ id: "clear_background" })
+        return true
     },
-    F2: (e?: any) => {
+    "clear.slide": (e?: any) => {
         if (e?.repeat) return false
         // return if "rename" is selected
         if (get(outLocked) || (get(selected).id && get(selected).id !== "scripture" && !get(focusMode))) return false
@@ -378,16 +713,40 @@ export const previewShortcuts = {
         timelineRecordingAction.set({ id: "clear_slide" })
         return true
     },
-    F3: () => {
-        if (get(outLocked)) return
+    "clear.overlays": () => {
+        if (get(outLocked)) return false
         setOutput("overlays", [])
         setOutput("effects", [])
         timelineRecordingAction.set({ id: "clear_overlays" })
+        return true
     },
-    F4: () => {
-        if (get(outLocked)) return
+    "clear.audio": () => {
+        if (get(outLocked)) return false
         clearAudio("", { clearPlaylist: true, clearMicrophones: true, commonClear: true })
         timelineRecordingAction.set({ id: "clear_audio" })
+        return true
+    }
+}
+
+export function matchesPreviewKeybind(e: KeyboardEvent): boolean {
+    return Object.keys(previewKeybinds).some((id) => matchesKeybind(e, id))
+}
+
+export function runPreviewKeybind(e: KeyboardEvent): boolean {
+    for (const id of Object.keys(previewKeybinds)) {
+        if (!matchesKeybind(e, id)) continue
+
+        const result = previewKeybinds[id](e)
+        if (result !== false) e.preventDefault()
+        return true
+    }
+    return false
+}
+
+export const previewShortcuts = {
+    // presenter controller keys
+    ".": () => {
+        if (!presentationControllersKeysDisabled()) clearAll()
     },
     F5: () => {
         if (!presentationControllersKeysDisabled()) OutputHelper.advanceOutputs()
@@ -503,7 +862,7 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
 
     if (api) {
         // get playing audio
-        let audioId = AudioPlayer.getAllPlaying(false)[0]
+        const audioId = AudioPlayer.getAllPlaying(false)[0]
         if (audioId) item = { id: audioId, type: "audio" }
         else if (currentlyPlaying) item = { id: currentlyPlaying, type: backgroundType === "player" ? "player" : "video" }
     }

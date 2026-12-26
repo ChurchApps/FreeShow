@@ -6,7 +6,7 @@
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
-    import { getNormalizedKey, shouldOpenReplace } from "../../utils/shortcuts"
+    import { getKeybind, matchesKeybind, shouldOpenReplace } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { drawerTabs } from "../../values/tabs"
     import Content from "../drawer/Content.svelte"
@@ -160,12 +160,14 @@
     let firstMatch: null | any = null
     let searchElem: HTMLInputElement | undefined
     async function keydown(e: KeyboardEvent) {
-        if (e.shiftKey || e.altKey) return
+        const mainSearch = matchesKeybind(e, "main.search")
+        const toggleDrawer = matchesKeybind(e, "actions.toggle_drawer")
+        if ((e.shiftKey || e.altKey) && !mainSearch && !toggleDrawer) return
 
-        const ctrlKey = e.ctrlKey || e.metaKey ? getNormalizedKey(e) : ""
-
-        if (ctrlKey === "f") {
-            if ($activePopup === "show" || shouldOpenReplace()) return
+        if (mainSearch) {
+            if (isTypingTarget(document.activeElement) && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return
+            const sharesReplace = shouldOpenReplace() && getKeybind("actions.find_replace") === getKeybind("main.search")
+            if ($activePopup === "show" || sharesReplace) return
             focusSearch()
 
             // auto change to "Shows" tab, when closed on a "Media" tab, as commonly people don't change back after adding backgrounds
@@ -176,8 +178,10 @@
                 activeDrawerTab.set("shows")
                 setDrawerTabData("shows", "all")
             }
-        } else if (ctrlKey === "d" && !isTypingTarget(document.activeElement)) {
-            if (!$selected?.id && !$activeEdit.items.length) click(null)
+        } else if (toggleDrawer && !isTypingTarget(document.activeElement)) {
+            // when sharing the default shortcut with duplicate, only toggle when nothing is selected
+            const sharesDuplicate = getKeybind("actions.duplicate") === getKeybind("actions.toggle_drawer")
+            if (!sharesDuplicate || (!$selected?.id && !$activeEdit.items.length)) click(null)
         } else if (e.key === "Enter") {
             if (document.activeElement !== searchElem || !searchValue.trim().length || !firstMatch) return
             if ($activeDrawerTab !== "shows") return

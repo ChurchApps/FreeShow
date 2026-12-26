@@ -8,7 +8,7 @@
     import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { escapeRegExp, wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
-    import { getNormalizedKey } from "../../../utils/shortcuts"
+    import { getNormalizedKey, matchesKeybind } from "../../../utils/shortcuts"
     import { clone } from "../../helpers/array"
     import { brightenDarkColor, fadeColor } from "../../helpers/color"
     import { setDrawerTabData } from "../../helpers/historyHelpers"
@@ -899,14 +899,8 @@
             return
         }
 
-        if (!e.ctrlKey && !e.metaKey) return
-
-        const ctrlKey = e.shiftKey || e.altKey ? "" : getNormalizedKey(e)
-
-        // Ctrl+N Converts to show (shortcuts.ts)
-
         // Refresh
-        if (ctrlKey === "r") {
+        if (matchesKeybind(e, "preview._update")) {
             if (!isActiveInOutput) return
             e.preventDefault()
             playScripture()
@@ -914,11 +908,17 @@
         }
 
         // Toggle History
-        if (ctrlKey === "h") {
+        if (matchesKeybind(e, "popup.history")) {
             e.preventDefault()
             historyOpened = !historyOpened
             return
         }
+
+        if (!e.ctrlKey && !e.metaKey) return
+
+        const ctrlKey = e.shiftKey || e.altKey ? "" : getNormalizedKey(e)
+
+        // Ctrl+N Converts to show (shortcuts.ts)
 
         // toggle Bible content search
         if (ctrlKey === "b") {
