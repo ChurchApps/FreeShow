@@ -1,6 +1,7 @@
 import { isAudioEnabled } from "../../audio/processAudio"
 import { BlackmagicBridge as BlackmagicSender } from "../../blackmagic/BlackmagicBridge"
 import { OutputHelper } from "../../output/OutputHelper"
+import { OutputFade } from "../../output/helpers/OutputFade"
 import { getRtmpEncoderSetting } from "../../streaming/encoderDetection"
 import { OutputRecording } from "../../streaming/OutputRecording"
 import { EncoderBridge } from "../../streaming/RtmpBridge"
@@ -45,6 +46,8 @@ export class CaptureLifecycle {
         const isMacRecorderOnly = process.platform === "darwin" && this.isRecorderOnly(captureOptions.options)
         if (!isMacRecorderOnly) OutputHelper.Lifecycle.createCaptureSurface(id)
         captureOptions.window = OutputHelper.renderWindow(output) || output.window
+
+        OutputFade.reset(id)
 
         this.activeCaptures.add(id)
         CaptureHelper.updateFramerate(id)

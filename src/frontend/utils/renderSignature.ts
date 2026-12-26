@@ -24,7 +24,8 @@ const CONTROL = new Set([
     "IDENTIFY_SCREENS",
     "FOCUS",
     "RENDER_SIGNATURES",
-    "RENDER_BUSY"
+    "RENDER_BUSY",
+    "FADE_DONE"
 ])
 
 // output fields no page draws from; any other field counts, so a new field splits outputs

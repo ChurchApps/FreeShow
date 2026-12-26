@@ -6,6 +6,7 @@ import type { Output } from "../../../types/Output"
 import { OutputHelper } from "../OutputHelper"
 import { setOutputAlwaysOnTop } from "./OutputAlwaysOnTop"
 import { OutputBounds } from "./OutputBounds"
+import { OutputFade } from "./OutputFade"
 
 export class OutputVisibility {
     static async toggleOutputs(data: { outputs: (Output & { id: string })[]; state: boolean; force?: boolean; autoStartup?: boolean; autoPosition?: boolean }) {
@@ -60,14 +61,16 @@ export class OutputVisibility {
         const invalidWindowPosition = windowCoveringMain && (autoPosition || autoStartup || this.isAlwaysOnTop(window))
 
         if (state === true && !invalidWindowPosition) {
-            this.showWindow(window, output.alwaysOnTop !== false)
+            OutputFade.fadeIn(output.id, window, () => this.showWindow(window, output.alwaysOnTop !== false))
 
             OutputHelper.Bounds.updateBounds({ id: output.id, bounds })
             return true
         } else {
-            this.hideWindow(window, output)
-            // returning to capture-only: render at the configured resolution (DPI-corrected)
-            OutputBounds.updateBounds({ id: output.id, bounds: output.bounds })
+            OutputFade.fadeOut(output.id, window, () => {
+                this.hideWindow(window, output)
+                // returning to capture-only: render at the configured resolution (DPI-corrected)
+                OutputBounds.updateBounds({ id: output.id, bounds: output.bounds })
+            })
 
             if (state === true && !autoStartup) toApp(MAIN, { channel: "ALERT", data: "error.display" })
             return false
