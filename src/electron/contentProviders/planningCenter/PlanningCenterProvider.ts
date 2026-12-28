@@ -55,7 +55,12 @@ export class PlanningCenterProvider extends ContentProvider<PCOScopes, PCOAuthDa
         return pcoRequest(data)
     }
 
-    async loadServices(data?: { syncFolderIds?: string[]; songOrigin?: string }): Promise<void> {
+    async loadServices(data?: { syncFolderIds?: string[]; songOrigin?: string; connectOnly?: boolean }): Promise<void> {
+        if (data?.connectOnly) {
+            await this.connect("services")
+            return
+        }
+
         return pcoLoadServices(data?.syncFolderIds, data?.songOrigin)
     }
 

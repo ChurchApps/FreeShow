@@ -97,6 +97,7 @@ import {
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
+import { choosePcoFolders } from "../utils/pcoFolders"
 import { startPcoPlanChangeWatcher } from "../utils/pcoPlanSync"
 import { confirmCustom } from "../utils/popup"
 import { getProviderItemLink, hashProviderProjectItem, hashProviderShow, mergeProviderProjectItems, setProviderItemLink, syncProviderItemLinks } from "../utils/providerItemLinks"
@@ -368,6 +369,8 @@ export const mainResponses: MainResponses = {
             c[data.providerId] = true
             return c
         })
+
+        if (data.providerId === "planningcenter" && get(contentProviderData).planningcenter?.chooseFolders) choosePcoFolders()
 
         if (data.isFirstConnection) {
             newToast("main.finished")

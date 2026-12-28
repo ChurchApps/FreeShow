@@ -6,8 +6,8 @@
     export let lowercase = false
     export let replace: string[] = []
 
-    const hasPeriod = id?.includes(".")
-    const periodIndex = id?.indexOf(".")
+    $: hasPeriod = id?.includes(".")
+    $: periodIndex = id?.indexOf(".")
     $: category = hasPeriod ? id.slice(0, periodIndex).replace("$:", "") : ""
     $: key = hasPeriod ? id.slice(periodIndex + 1, id.length).replace(":$", "") : ""
 
