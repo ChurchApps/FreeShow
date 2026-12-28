@@ -234,9 +234,9 @@ export const mainResponses: MainResponses = {
     [ToMain.RESTORE2]: ({ finished, starting }) => {
         if (!finished) {
             if (get(activePopup) !== "initialize") activePopup.set(null)
+            if (starting) newToast("settings.restore_started")
             return
         }
-        if (starting) return newToast("settings.restore_started")
 
         // close opened
         activeEdit.set({ items: [] })
