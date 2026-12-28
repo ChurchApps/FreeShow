@@ -49,6 +49,14 @@
             }, duration / 2)
         }
 
+        // the same media sent again while it loads: keep waiting, or the old one is never removed
+        const loadingBackground = !loading ? null : currentlyLoadingFirst ? background1 : background2
+        if (loadingBackground && (loadingBackground.path || loadingBackground.id) === (data.path || data.id)) {
+            if (currentlyLoadingFirst) background1 = clone(data)
+            else background2 = clone(data)
+            return
+        }
+
         if (clearOldTimeout) clearInactive(firstActive)
         if (timeout) {
             clearTimeout(timeout)
