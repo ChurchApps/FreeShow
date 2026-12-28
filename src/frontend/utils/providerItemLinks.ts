@@ -131,8 +131,11 @@ function hashStr(str: string): string {
 
 export function hashProviderShow(show: Partial<Show> | null | undefined): string {
     if (!show) return ""
-    const { timestamps: _, layouts: __, slides, ...rest } = show as any
-    return hashStr(JSON.stringify({ ...rest, slides: Object.values(slides || {}) }))
+    const { timestamps: _, layouts: __, slides, settings, ...rest } = show as any
+    // layout and chord ids are generated on every sync, so they must not affect the hash
+    const { activeLayout: ___, ...stableSettings } = settings || {}
+    const withoutChordIds = (key: string, value: any) => (key === "chords" && Array.isArray(value) ? value.map(({ id: _id, ...chord }) => chord) : value)
+    return hashStr(JSON.stringify({ ...rest, settings: stableSettings, slides: Object.values(slides || {}) }, withoutChordIds))
 }
 
 export function hashProviderProjectItem(item: Partial<ProjectShowRef> | null | undefined): string {
