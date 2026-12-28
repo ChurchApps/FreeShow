@@ -11,11 +11,12 @@ import { swichProjectItem } from "./showActions"
 import { _show } from "./shows"
 
 // check if name exists and add number
-export function checkName(name = "", showId = "") {
+// "newShows" are shows about to be added, that are not in the store yet
+export function checkName(name = "", showId = "", newShows: { id: string; show: { name: string } }[] = []) {
     if (!name || typeof name !== "string") name = translateText("main.unnamed")
     name = formatToFileName(name)
 
-    const showsList = Object.entries(get(shows) || {})
+    const showsList: [string, { name?: string }][] = [...Object.entries(get(shows) || {}), ...newShows.map((a) => [a.id, a.show] as [string, { name?: string }])]
 
     // strip trailing space + digits from the name if it exists, so "x 2" becomes "x", and then likely "x 3" instead of "x 2 2"
     const hasConflict = showsList.some(([id, a]) => (!showId || id !== showId) && a.name?.toLowerCase() === name.toLowerCase())
