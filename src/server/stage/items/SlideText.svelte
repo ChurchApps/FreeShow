@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { canShowStyledStageItem } from "../../../shared/stage"
     import type { Item, Line, OutSlide } from "../../../types/Show"
     import { getStyleResolution } from "../../common/util/getStyleResolution"
     import { clone } from "../../common/util/helpers"
@@ -98,7 +99,7 @@
         <Main let:width let:height>
             <Zoomed background={slideBackgroundColor} show={{ settings: { resolution: slideResolution } }} dynamicResolution={false} style={getStyleResolution(slideResolution, width, height, "fit")} center>
                 {#each items as item, i}
-                    {#if !itemNumber || itemNumber - 1 === i}
+                    {#if (!itemNumber || itemNumber - 1 === i) && canShowStyledStageItem(item, stageItem?.includeMedia)}
                         <Textbox showId={currentSlide.id} {item} originalStyle customStyle={textStyle} {chords} {stageItem} maxLines={Number(slideOffset !== 0 && stageItem.lineCount)} autoSize={item.textFit !== "none" && autoSize} fontSize={0} {autoStage} {clickRevealed} {revealed} />
                     {/if}
                 {/each}
