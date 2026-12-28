@@ -288,7 +288,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
                 if (newItems.length) {
                     items = items.concat(newItems)
                     // remove empty items
-                    items = items.filter((item) => (item.type || "text") !== "text" || getItemText(item).length)
+                    items = items.filter((item) => (item.type || "text") !== "text" || getItemText(item).length || hasChords(item))
                 }
             }
         }
@@ -470,6 +470,10 @@ function groupSlides(slides: Slide[], itemIndex = 0) {
     return slideGroups
 }
 
+function hasChords(item: Item): boolean {
+    return !!item?.lines?.some((line) => line.chords?.length)
+}
+
 export function getTextboxesIndexes(items: Item[]): number[] {
     const indexes: number[] = []
 
@@ -478,7 +482,7 @@ export function getTextboxesIndexes(items: Item[]): number[] {
 
         // add if special (otherwise it's removed on change)
         // let special = isEmptyOrSpecial(item)
-        const empty = isEmpty(item)
+        const empty = isEmpty(item) && !hasChords(item)
         if (empty) return
 
         indexes.push(i)
@@ -490,7 +494,7 @@ export function getTextboxesIndexes(items: Item[]): number[] {
 function removeEmptyTextboxes(items: Item[]) {
     return items.filter((item) => {
         if ((item.type || "text") !== "text") return true
-        return getItemText(item).length
+        return getItemText(item).length || hasChords(item)
     })
 }
 

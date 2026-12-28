@@ -65,7 +65,7 @@ function getItems(items: Item[], itemIndex = 0) {
             plainText += textboxId + "\n"
         }
 
-        const filteredLines = (Array.isArray(item.lines) ? item.lines.filter((line) => Array.isArray(line.text) && line.text.filter((lineText) => lineText.value.length).length) : []) || []
+        const filteredLines = (Array.isArray(item.lines) ? item.lines.filter((line) => (Array.isArray(line.text) && line.text.filter((lineText) => lineText.value.length).length) || line.chords?.length) : []) || []
         filteredLines.forEach((line, lineIndex) => {
             let tempText = ""
             line.text?.forEach((txt) => {
