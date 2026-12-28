@@ -1082,7 +1082,7 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
         }
 
         let outputId: string = getWindowOutputId()
-        const output = get(outputs)[outputId]
+        let output = get(outputs)[outputId]
 
         // set to normal output, if stage output, for video time
         const stageLayoutId = output?.stageOutput
@@ -1090,6 +1090,7 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
             const sourceOutputId = get(stageShows)[stageLayoutId]?.settings?.output
             const outputStores = isOutputWin ? get(allOutputs) : get(outputs)
             outputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
+            output = outputStores[outputId]
         }
 
         const outSlide: OutSlide | null = output?.out?.slide || null
