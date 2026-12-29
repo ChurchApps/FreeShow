@@ -5,7 +5,7 @@ import { midiInListen } from "../components/actions/midi"
 import { hidInListen } from "../components/actions/hid"
 import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
-import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateOpenedCachedShows, updateShowsList } from "../components/helpers/show"
+import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
 import {
     $,
     actions,
@@ -117,9 +117,8 @@ export function storeSubscriber() {
         // this is just for updating output slide pos I guess
         // sendData(REMOTE, { channel: "OUT" })
 
-        // cache shows data for faster show loading (if it's less than 100)
-        if (Object.keys(data).length < 100) updateCachedShows(data)
-        else updateOpenedCachedShows(data)
+        // cache shows data for faster show loading
+        updateCachedShows(data)
     })
 
     // show category metadata display

@@ -285,29 +285,21 @@ export function syncCachedShows(cacheData: Shows = get(showsCache)) {
     }
 }
 
-// update cached shows
+// update cached shows (only currently opened shows/layouts needs to be updated)
 export function updateCachedShows(newShowsData: Shows) {
-    const cachedShows = {}
-    Object.entries(newShowsData).forEach(([id, show]) => {
-        const customId = getShowCacheId(id, show)
-        cachedShows[customId] = updateCachedShow(id, show)
-    })
-    cachedShowsData.set(cachedShows)
-}
-
-// only update the opened shows (all of their cached layouts)
-export function updateOpenedCachedShows(newShowsData: Shows) {
     const openedIds = removeDuplicates([get(activeShow)?.id, get(activeEdit).showId, get(activeFocus).id]).filter((id): id is string => !!id && !!newShowsData[id])
     if (!openedIds.length) return
 
     const updated: { [key: string]: any } = {}
+    const cachedShows = get(cachedShowsData)
     openedIds.forEach((id) => {
         const show = newShowsData[id]
-        const layoutIds = Object.keys(show.layouts || {}).filter((layoutId) => get(cachedShowsData)[getShowCacheId(id, show, layoutId)])
-        removeDuplicates([show.settings?.activeLayout, ...layoutIds]).forEach((layoutId) => {
-            updated[getShowCacheId(id, show, layoutId)] = updateCachedShow(id, show, layoutId)
+        removeDuplicates([show.settings?.activeLayout, ...Object.keys(show.layouts || {})]).forEach((layoutId) => {
+            const cacheId = getShowCacheId(id, show, layoutId)
+            if (layoutId === show.settings?.activeLayout || cachedShows[cacheId]) updated[cacheId] = updateCachedShow(id, show, layoutId)
         })
     })
+
     cachedShowsData.update((a) => ({ ...a, ...updated }))
 }
 
