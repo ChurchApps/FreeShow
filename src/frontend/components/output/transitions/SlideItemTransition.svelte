@@ -12,6 +12,8 @@
     export let isClearing = false
     // outgoing items hold for auto size delay while incoming content calculates font size
     export let incomingNeedsAutoSize = true
+    export let enteringWithBox = false
+    export let leavingWithBox = false
     export let preview = false
     export let item: Item
     export let currentSlide: any = {}
@@ -119,6 +121,8 @@
         if (inDelay && (inTransition.type === "none" || inTransition?.duration === 0)) inTransition = { ...inTransition, type: "fade", duration: 1 }
         if (outDelay && (outTransition.type === "none" || outTransition?.duration === 0)) outTransition = { ...outTransition, type: "fade", duration: 1 }
 
+        if (enteringWithBox) inTransition = { ...inTransition, type: "none", duration: 0 }
+
         // console.log(inTransition, outTransition)
 
         // SET
@@ -158,7 +162,8 @@
 </script>
 
 {#each Object.entries(currentOut) as [id, transitioning] (id)}
-    {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
+    {@const activeOutTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
+    {@const outTransition = leavingWithBox ? null : activeOutTransition}
     <OutputTransition
         inTransition={transitionEnabled ? transitioning.inTransition : null}
         {outTransition}
