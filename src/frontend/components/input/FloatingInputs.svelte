@@ -17,7 +17,7 @@
     $: isOptimized = $isOptimizedMode
 </script>
 
-<!-- in:fade|global={{ duration: 80 }} -->
+<!-- in:fade={{ duration: 80 }} -->
 <div class="row {side}" class:isOptimized class:light class:onlyOne class:gradient class:round style="bottom: {bottom}px;{$$props.style || ''}" on:mousedown>
     {#if arrow}
         <MaterialButton style={open ? "" : "opacity: 0.6;"} class="expand" title={open ? "actions.close" : "create_show.more_options"} isActive={open} on:click={() => (open = !open)}>
@@ -27,7 +27,7 @@
         <div class="divider"></div>
 
         {#if open}
-            <!-- transition:slide|global={{ duration: 500, axis: "x" }} -->
+            <!-- transition:slide={{ duration: 500, axis: "x" }} -->
             <div class="menu">
                 <slot name="menu" />
             </div>

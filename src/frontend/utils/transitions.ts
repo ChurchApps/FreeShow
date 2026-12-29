@@ -71,13 +71,15 @@ export const easings: any[] = [
 ]
 
 // : Transition
-export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any) {
-    // Svelte 5 reuses the first result when an element fades out again, a function is called each time (to get the current opacity)
-    return () => {
+export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any, { direction = "both" }: { direction?: "in" | "out" | "both" } = {}) {
+    const getTransition = () => {
         const customTransition = { ...transitions[type as TransitionType](node, customData), duration: type === "none" ? 0 : duration, easing: easings.find((a) => a.value === easing)?.function || linear, delay }
         // if (type === "crossfade") customTransition.key = "a"
         return customTransition
     }
+
+    // Svelte 5 reuses the first result when an element fades out again, a function is called each time (to get the current opacity)
+    return direction === "both" ? getTransition() : getTransition
 }
 
 export function updateTransition(data: API_transition) {

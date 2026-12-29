@@ -626,7 +626,7 @@
         <!-- Books column -->
         <div class="books" bind:this={booksScrollElem} class:center={!books?.length}>
             {#if books?.length}
-                {#each books as book, i (book.number || i)}
+                {#each books as book, i (`${book.number}-${i}`)}
                     {@const id = book.number?.toString() || String(i + 1)}
                     {@const color = getColorCode(books, i)}
                     {@const isActive = activeBook === i}
@@ -656,7 +656,7 @@
             <!-- Chapters column -->
             <div class="chapters" bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
                 {#if chapters?.length}
-                    {#each chapters as chapter, i (chapter.number || i)}
+                    {#each chapters as chapter, i (`${chapter.number}-${i}`)}
                         {@const chapterNum = chapter.number?.toString() || String(i + 1)}
                         {@const isActive = activeChapter === i}
                         {@const isDisplayed = activeBook === displayedBookIndex && i === displayedChapterIndex}
@@ -681,7 +681,7 @@
             <!-- Verses column -->
             <div class="verses" bind:this={versesScrollElem} class:center={!verses?.length}>
                 {#if verses?.length}
-                    {#each verses as verse, i (verse.number || i)}
+                    {#each verses as verse, i (`${verse.number}-${i}`)}
                         {@const verseNumber = Number(verse.number) || i + 1}
                         {@const isActive = activeVerse === verseNumber}
                         {@const isDisplayed = activeBook === displayedBookIndex && activeChapter === displayedChapterIndex && verseNumber === displayedVerseNumber}
