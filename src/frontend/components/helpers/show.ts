@@ -161,7 +161,7 @@ export function getGroupName({ show, showId }: { show: Show | null; showId: stri
 
 // sort by order when just one layout
 function getSortedLayoutSlides(show: Show) {
-    let slides = keysToID(clone(show.slides || {}))
+    let slides = keysToID(show.slides || {})
     if (Object.keys(show.layouts || {}).length > 1) return slides
 
     const layoutSlides = (Object.values(show.layouts || {})[0]?.slides || []).filter(Boolean).map(({ id }) => id)
