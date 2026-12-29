@@ -100,6 +100,7 @@
     }
 
     main {
+        position: relative;
         display: flex;
         justify-content: space-between;
         background-color: var(--primary-darkest);
