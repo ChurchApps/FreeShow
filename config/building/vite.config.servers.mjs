@@ -2,6 +2,7 @@ import { defineConfig } from "vite"
 import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte"
 import { resolve } from "path"
 import { copyFileSync, mkdirSync, existsSync } from "fs"
+import { isIgnoredWarning } from "../../svelte.config.mjs"
 
 // Define server configurations
 export const servers = {
@@ -63,8 +64,8 @@ export function getServerViteConfig(serverId, production = process.env.NODE_ENV 
                     dev: !production
                 },
                 onwarn: (warning, handler) => {
-                    // disable A11y warnings
-                    if (warning.code.startsWith("a11y-")) return
+                    // disable A11y & Svelte 4 syntax deprecation warnings
+                    if (isIgnoredWarning(warning.code)) return
                     handler(warning)
                 }
             }),
@@ -73,6 +74,8 @@ export function getServerViteConfig(serverId, production = process.env.NODE_ENV 
         root: resolve(root, `src/server/${serverId}`),
         publicDir: production ? false : resolve(root, "public"),
         build: {
+            // the web pages can be opened on older devices, so keep the browser support from Vite 4
+            target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
             outDir: resolve(root, `build/electron/${serverId}`),
             emptyOutDir: true,
             lib: {
@@ -84,10 +87,11 @@ export function getServerViteConfig(serverId, production = process.env.NODE_ENV 
             rollupOptions: {
                 output: {
                     assetFileNames: (assetInfo) => {
-                        if (assetInfo.name.endsWith(".css")) {
+                        const name = assetInfo.names?.[0] ?? ""
+                        if (name.endsWith(".css")) {
                             return "styles.css"
                         }
-                        return assetInfo.name
+                        return name
                     }
                 }
             },

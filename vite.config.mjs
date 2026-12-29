@@ -11,8 +11,8 @@ export default defineConfig({
                 dev: !production
             },
             onwarn: (warning, handler) => {
-                // disable A11y warnings
-                if (warning.code.startsWith("a11y-")) return
+                // disable A11y warnings (Svelte 5 renamed the codes to a11y_*)
+                if (warning.code.startsWith("a11y_")) return
                 handler(warning)
             }
         })
@@ -32,10 +32,12 @@ export default defineConfig({
               rollupOptions: {
                   output: {
                       assetFileNames: (assetInfo) => {
-                          if (assetInfo.name.endsWith(".css")) {
+                          // Vite 8 / Rollup 4: asset name comes from names[]
+                          const name = assetInfo.names?.[0] ?? ""
+                          if (name.endsWith(".css")) {
                               return "bundle.css"
                           }
-                          return assetInfo.name
+                          return name
                       }
                   }
               }
