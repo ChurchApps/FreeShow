@@ -241,12 +241,20 @@
     $: currentLineId = slide?.id
     const updateLinesTime = $currentWindow === "output" ? 50 : 10
     let linesTimeout: NodeJS.Timeout | null = null
-    $: if (currentLineId) {
+    // "lines" should not be a dependency here, as every update would then schedule the next one forever
+    $: if (currentLineId) scheduleLinesUpdate(slide, currentStyle, $showsCache, $styles, $outputs, $allOutputs)
+    function scheduleLinesUpdate(..._updaters: any[]) {
         // don't update until all outputs has updated their "line" value
         if (linesTimeout) clearTimeout(linesTimeout)
         linesTimeout = setTimeout(() => {
-            lines[currentLineId] = getOutputLines(slide!, currentStyle.lines) // , currentSlide
-            if (slide?.index !== undefined) lines[`${currentLineId}_${slide.index}`] = lines[currentLineId]
+            if (!currentLineId) return
+
+            const newLines = getOutputLines(slide!, currentStyle.lines) // , currentSlide
+            const keys = slide?.index === undefined ? [currentLineId] : [currentLineId, `${currentLineId}_${slide.index}`]
+            const newLinesStr = JSON.stringify(newLines)
+            if (keys.every((key) => JSON.stringify(lines[key]) === newLinesStr)) return
+
+            keys.forEach((key) => (lines[key] = newLines))
         }, updateLinesTime)
     }
 
