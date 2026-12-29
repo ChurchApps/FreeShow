@@ -286,7 +286,7 @@
         opacity: 1;
     }
 
-    .buttons button {
+    .input-wrapper .buttons button {
         background: var(--primary-darkest);
         color: var(--text);
         border: none;

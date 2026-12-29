@@ -163,7 +163,7 @@
         z-index: 0;
     }
 
-    .input {
+    .textfield .input {
         position: relative;
         z-index: 1;
         width: 100%;
