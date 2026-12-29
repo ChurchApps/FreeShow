@@ -1,4 +1,4 @@
-import { get } from "svelte/store"
+﻿import { get } from "svelte/store"
 import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, STAGE } from "../../types/Channels"
 import type { ClientMessage } from "../../types/Socket"
 import { AudioMicrophone } from "../audio/audioMicrophone"
@@ -70,7 +70,6 @@ import { newToast } from "./common"
 import { syncDrive } from "./drive"
 import { setLanguage } from "./language"
 import { sendInitialOutputData } from "./listeners"
-import { fadeOutputPage } from "./outputFade"
 import { receive, send } from "./request"
 import { closeApp, save } from "./save"
 import { client } from "./sendData"
@@ -200,8 +199,6 @@ export const receiveOUTPUTasOUTPUT: any = {
     },
     // this window draws a capture's frames instead of rendering the content
     PRESENT: ({ active }: { id: string; active: boolean }) => presenting.set(!!active),
-    // the window is about to be shown or hidden
-    FADE: (data: { id: string; visible: boolean; delay?: number; instant?: boolean }) => fadeOutputPage(data),
     CLOSE_AD: () => closeAd.set(true),
     LANGUAGE: (a: any) => setLanguage(a),
     STYLES: (a: any) => styles.set(a),

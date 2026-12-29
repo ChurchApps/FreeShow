@@ -1,4 +1,4 @@
-import type { Output, Outputs } from "../../types/Output"
+﻿import type { Output, Outputs } from "../../types/Output"
 import { isOutputBound } from "../components/helpers/output"
 
 // Signature of what each output's page draws, from the messages as sent (not the stores, which can be ahead);
@@ -24,8 +24,7 @@ const CONTROL = new Set([
     "IDENTIFY_SCREENS",
     "FOCUS",
     "RENDER_SIGNATURES",
-    "RENDER_BUSY",
-    "FADE_DONE"
+    "RENDER_BUSY"
 ])
 
 // output fields no page draws from; any other field counts, so a new field splits outputs
