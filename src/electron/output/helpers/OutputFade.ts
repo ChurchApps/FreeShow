@@ -7,11 +7,10 @@ const STEP_MS = 16
 
 /** Fades a displayed output window via native opacity on Windows/macOS. */
 export class OutputFade {
-    private static timers = new Map<string, NodeJS.Timeout>()
-    private static hiding = new Set<string>()
+    private static active = new Map<string, { timer: NodeJS.Timeout; hiding: boolean }>()
 
     static isHiding(id: string) {
-        return this.hiding.has(id)
+        return !!this.active.get(id)?.hiding
     }
 
     static fadeIn(id: string, window: BrowserWindow, show: () => void) {
@@ -20,10 +19,7 @@ export class OutputFade {
             show()
             return
         }
-        if (window.isVisible() && !this.isHiding(id)) {
-            show()
-            return
-        }
+        if (window.isVisible() && !this.isHiding(id)) return show()
         this.animate(id, window, true, show)
     }
 
@@ -38,13 +34,14 @@ export class OutputFade {
     }
 
     static reset(id: string) {
-        this.cancel(id)
+        this.remove(id)
         const window = OutputHelper.getOutput(id)?.window
         if (window && !window.isDestroyed() && !isLinux) window.setOpacity(1)
     }
 
     static remove(id: string) {
-        this.cancel(id)
+        clearInterval(this.active.get(id)?.timer)
+        this.active.delete(id)
     }
 
     private static canFade(id: string, window: BrowserWindow) {
@@ -55,7 +52,7 @@ export class OutputFade {
     }
 
     private static animate(id: string, window: BrowserWindow, visible: boolean, action: () => void) {
-        this.cancel(id)
+        this.remove(id)
         const wasVisible = window.isVisible()
         const from = wasVisible ? window.getOpacity() : 0
         const to = visible ? 1 : 0
@@ -65,33 +62,19 @@ export class OutputFade {
         if (visible) {
             window.setOpacity(from)
             if (!wasVisible) action()
-        } else {
-            this.hiding.add(id)
         }
 
         const timer = setInterval(() => {
-            if (window.isDestroyed()) {
-                this.cancel(id)
-                return
-            }
-            step++
-            const t = Math.min(1, step / steps)
+            if (window.isDestroyed()) return this.remove(id)
+            const t = Math.min(1, ++step / steps)
             window.setOpacity(from + (to - from) * t)
-            if (t >= 1) {
-                this.cancel(id)
-                if (!visible) {
-                    action()
-                    window.setOpacity(1)
-                }
+            if (t < 1) return
+            this.remove(id)
+            if (!visible) {
+                action()
+                window.setOpacity(1)
             }
         }, STEP_MS)
-        this.timers.set(id, timer)
-    }
-
-    private static cancel(id: string) {
-        const timer = this.timers.get(id)
-        if (timer) clearInterval(timer)
-        this.timers.delete(id)
-        this.hiding.delete(id)
+        this.active.set(id, { timer, hiding: !visible })
     }
 }
