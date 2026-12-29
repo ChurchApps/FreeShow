@@ -2,7 +2,7 @@ import { get } from "svelte/store"
 import type { Item, Show, ShowList, Shows, Slide, TrimmedShow, TrimmedShows } from "../../../types/Show"
 import { activeEdit, activeFocus, activePage, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
 import { translateText } from "../../utils/language"
-import { clone, keysToID, removeValues, sortByName, sortByNameAndNumber } from "./array"
+import { clone, keysToID, removeDuplicates, removeValues, sortByName, sortByNameAndNumber } from "./array"
 import { GetLayout } from "./get"
 import { history } from "./history"
 import { isOutputBound, resolveOutputId } from "./output"
@@ -285,14 +285,22 @@ export function syncCachedShows(cacheData: Shows = get(showsCache)) {
     }
 }
 
-// update cached shows
+// update cached shows (only currently opened shows/layouts needs to be updated)
 export function updateCachedShows(newShowsData: Shows) {
-    const cachedShows = {}
-    Object.entries(newShowsData).forEach(([id, show]) => {
-        const customId = getShowCacheId(id, show)
-        cachedShows[customId] = updateCachedShow(id, show)
+    const openedIds = removeDuplicates([get(activeShow)?.id, get(activeEdit).showId, get(activeFocus).id]).filter((id): id is string => !!id && !!newShowsData[id])
+    if (!openedIds.length) return
+
+    const updated: { [key: string]: any } = {}
+    const cachedShows = get(cachedShowsData)
+    openedIds.forEach((id) => {
+        const show = newShowsData[id]
+        removeDuplicates([show.settings?.activeLayout, ...Object.keys(show.layouts || {})]).forEach((layoutId) => {
+            const cacheId = getShowCacheId(id, show, layoutId)
+            if (layoutId === show.settings?.activeLayout || cachedShows[cacheId]) updated[cacheId] = updateCachedShow(id, show, layoutId)
+        })
     })
-    cachedShowsData.set(cachedShows)
+
+    cachedShowsData.update((a) => ({ ...a, ...updated }))
 }
 
 export function getShowCacheId(id: string, show: Show | null, layout = "") {

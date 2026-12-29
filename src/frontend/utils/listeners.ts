@@ -117,8 +117,8 @@ export function storeSubscriber() {
         // this is just for updating output slide pos I guess
         // sendData(REMOTE, { channel: "OUT" })
 
-        // cache shows data for faster show loading (if it's less than 100)
-        if (Object.keys(data).length < 100) updateCachedShows(data)
+        // cache shows data for faster show loading
+        updateCachedShows(data)
     })
 
     // show category metadata display
