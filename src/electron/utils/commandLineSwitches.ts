@@ -35,7 +35,7 @@ function applyLinuxSwitches() {
     const linuxVaapi = process.env.FS_LINUX_VAAPI
     const renderNodePinned = app.commandLine.hasSwitch("render-node-override")
     if (linuxVaapi === "0") {
-        // Chromium has enabled this by default, so not adding the features below is not enough
+        // we need to manually pass "disable-accelerated-video-decode" because Chromium has enabled this by default in newer versions
         app.commandLine.appendSwitch("disable-accelerated-video-decode")
         console.info("[LINUX] FS_LINUX_VAAPI=0: VA-API hardware video decode DISABLED")
     } else if (renderNodePinned && !linuxVaapi) {
