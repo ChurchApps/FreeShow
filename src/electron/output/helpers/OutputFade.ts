@@ -1,8 +1,11 @@
 import type { BrowserWindow } from "electron"
+import { isLinux } from "../.."
 import { OutputHelper } from "../OutputHelper"
 
 const FADE_MS = 150
 const STEP_MS = 16
+// window managers on Linux animate windows when shown and hidden (GNOME scales them), keep it transparent during that
+const LINUX_ANIMATION_MS = 200
 
 /** Fades a displayed output window via native opacity. */
 export class OutputFade {
@@ -55,7 +58,7 @@ export class OutputFade {
         const from = wasVisible ? window.getOpacity() : 0
         const to = visible ? 1 : 0
         const steps = Math.max(1, Math.round(FADE_MS / STEP_MS))
-        let step = 0
+        let step = isLinux && !wasVisible ? -Math.round(LINUX_ANIMATION_MS / STEP_MS) : 0
 
         if (visible) {
             window.setOpacity(from)
@@ -64,13 +67,14 @@ export class OutputFade {
 
         const timer = setInterval(() => {
             if (window.isDestroyed()) return this.remove(id)
-            const t = Math.min(1, ++step / steps)
+            const t = Math.max(0, Math.min(1, ++step / steps))
             window.setOpacity(from + (to - from) * t)
             if (t < 1) return
             this.remove(id)
             if (!visible) {
                 action()
-                window.setOpacity(1)
+                if (isLinux) setTimeout(() => !this.active.has(id) && this.reset(id), LINUX_ANIMATION_MS)
+                else window.setOpacity(1)
             }
         }, STEP_MS)
         this.active.set(id, { timer, hiding: !visible })
