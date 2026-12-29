@@ -230,7 +230,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
                     }
                 })
 
-                // add auto size etc. ("autoFontSize" was calculated for the old text, so it must be recalculated)
+                // add auto size etc.
                 const textboxKeys = ["auto", "actions", "bindings", "chords", "textFit"]
                 textboxKeys.forEach((key) => {
                     if (b[key]) item[key] = b[key]
