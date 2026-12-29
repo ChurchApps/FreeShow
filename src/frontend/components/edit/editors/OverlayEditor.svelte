@@ -45,8 +45,10 @@
     let ratio = 1
 
     $: {
-        if (active.length) updateStyles()
-        else newStyles = {}
+        // newStyles is changed by Snaplines when moving/resizing
+        if (active.length) {
+            if (Object.keys(newStyles).length) updateStyles()
+        } else newStyles = {}
     }
 
     function updateStyles() {

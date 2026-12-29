@@ -120,8 +120,10 @@
     $: if (mediaPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
 
     $: {
-        if (active.length) setTimeout(updateStyles)
-        else newStyles = {}
+        // newStyles is changed by Snaplines when moving/resizing
+        if (active.length) {
+            if (Object.keys(newStyles).length) setTimeout(updateStyles)
+        } else newStyles = {}
     }
 
     function updateStyles() {
