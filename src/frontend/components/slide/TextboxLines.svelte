@@ -1,83 +1,112 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, onMount, untrack } from "svelte"
     import type { Styles } from "../../../types/Settings"
     import type { Item, TemplateStyleOverride } from "../../../types/Show"
     import { formatTextLines } from "../../show/slides"
-    import { outputs, slidesOptions, styles, variables } from "../../stores"
+    import { outputs, slidesOptions, variables } from "../../stores"
     import { getItemText } from "../edit/scripts/textStyle"
+    import { activeOutput } from "../helpers/activeOutput"
     import { clone } from "../helpers/array"
-    import { getFirstActiveOutput } from "../helpers/output"
     import { sanitizeHtml } from "../../utils/sanitize"
     import { replaceDynamicValues } from "../helpers/showActions"
     import { getStyles } from "../helpers/style"
     import { calculateShapeVerticalOffset, getShapeFloatSide } from "../edit/scripts/shapeOutside"
     import { applyStyleOverrides } from "./wordOverride"
 
-    export let item: Item
-    export let slideIndex = 0
-    export let key = false
-    export let smallFontSize = false
-    export let animationStyle: any = {}
-    export let dynamicValues = true
-    export let isStage = false
-    export let customFontSize: number | null = null
-    export let outputStyle: Styles | null = null
-    // export let outputId = ""
-    export let ref: {
-        type?: "show" | "stage" | "overlay" | "template"
-        showId?: string
-        slideId?: string
-        layoutId?: string
-        id: string
-    }
-    export let style = true
-    export let customStyle = ""
-    export let stageItem: any = {}
-    export let useOriginalTextColor = false
-    export let chords = false
-    export let linesStart: null | number = null
-    export let linesEnd: null | number = null
-    export let fontSize = 0
-    export let customTypeRatio = 1
-    export let maxLines = 0 // stage next item preview
-    export let maxLinesInvert = false // stage next item preview (last lines)
-    export let centerPreview = false
-    export let revealed = -1
-    export let styleOverrides: TemplateStyleOverride[] = []
-    export let hideContent = false
-    export let highlighedLines: { from: number; to: number; color: string }[] = []
-    export let normalWrap = false
-    export let updateDynamicValues = true
-
-    $: lines = formatTextLines(item?.lines || [], outputStyle?.skipVirtualBreaks)
-    $: if (linesStart !== null && linesEnd !== null && lines.length) {
-        lines = lines.filter((a) => Array.isArray(a.text) && a.text.filter((a) => a.value !== undefined)?.length)
-
-        // show last possible lines if no text at current line
-        if (!lines[linesStart]) {
-            let linesCount = linesEnd - linesStart
-            let length = lines.length - 1
-            let index = length - (length % linesCount)
-            linesStart = index
-            linesEnd = index + linesCount
+    interface Props {
+        item: Item
+        slideIndex?: number
+        key?: boolean
+        smallFontSize?: boolean
+        animationStyle?: any
+        dynamicValues?: boolean
+        isStage?: boolean
+        customFontSize?: number | null
+        outputStyle?: Styles | null
+        ref: {
+            type?: "show" | "stage" | "overlay" | "template"
+            showId?: string
+            slideId?: string
+            layoutId?: string
+            id: string
         }
+        style?: boolean
+        customStyle?: string
+        stageItem?: any
+        useOriginalTextColor?: boolean
+        chords?: boolean
+        linesStart?: null | number
+        linesEnd?: null | number
+        fontSize?: number
+        customTypeRatio?: number
+        maxLines?: number // stage next item preview
+        maxLinesInvert?: boolean // stage next item preview (last lines)
+        centerPreview?: boolean
+        revealed?: number
+        styleOverrides?: TemplateStyleOverride[]
+        hideContent?: boolean
+        highlighedLines?: { from: number; to: number; color: string }[]
+        normalWrap?: boolean
+        updateDynamicValues?: boolean
     }
+    let {
+        item,
+        slideIndex = 0,
+        key = false,
+        smallFontSize = false,
+        animationStyle = {},
+        dynamicValues = true,
+        isStage = false,
+        customFontSize = null,
+        outputStyle = null,
+        ref,
+        style = true,
+        customStyle = "",
+        stageItem = {},
+        useOriginalTextColor = false,
+        chords = false,
+        linesStart = null,
+        linesEnd = null,
+        fontSize = 0,
+        customTypeRatio = 1,
+        maxLines = 0,
+        maxLinesInvert = false,
+        centerPreview = false,
+        revealed = -1,
+        styleOverrides = [],
+        hideContent = false,
+        highlighedLines = [],
+        normalWrap = false,
+        updateDynamicValues = true
+    }: Props = $props()
 
-    let renderedLines: any[] = []
-    $: renderedLines = styleOverrides?.length ? applyStyleOverrides(lines, styleOverrides) : lines
+    function getLines() {
+        let lines: any[] = formatTextLines(item?.lines || [], outputStyle?.skipVirtualBreaks)
+        let [start, end] = [linesStart, linesEnd]
+
+        if (start !== null && end !== null && lines.length) {
+            lines = lines.filter((a) => Array.isArray(a.text) && a.text.filter((a) => a.value !== undefined)?.length)
+
+            // show last possible lines if no text at current line
+            if (!lines[start]) {
+                const linesCount = end - start
+                const length = lines.length - 1
+                const index = length - (length % linesCount)
+                start = index
+                end = index + linesCount
+            }
+        }
+
+        if (styleOverrides?.length) lines = applyStyleOverrides(lines, styleOverrides)
+        return { lines, start, end }
+    }
 
     function isLineCapitalize(line: any) {
         return !!line?.text?.some((t: any) => t?.style?.includes("text-transform: capitalize-line") || t?.style?.includes("text-transform:capitalize-line"))
     }
 
-    $: shapeOutside = getStyles(item?.style)["shape-outside"]
-    $: shapeFloatSide = getShapeFloatSide(shapeOutside)
-
-    let linesElem: HTMLElement | undefined
-    let shapeOffsetTop = 0
-    $: if (shapeOutside && linesElem && (renderedLines || item?.align)) {
-        setTimeout(() => (shapeOffsetTop = calculateShapeVerticalOffset(linesElem, item?.align)))
-    }
+    const shapeOutside: string = $derived(getStyles(item?.style)["shape-outside"] || "")
+    const shapeFloatSide = $derived(shapeOutside ? getShapeFloatSide(shapeOutside) : "")
 
     function getCustomStyle(style: string) {
         if (!style) return ""
@@ -113,14 +142,16 @@
     }
 
     //CONTINUOUS SCROLLING
-    let contentWidth = 0
-    let alignWidth = 0
-    let contentHeight = 0
-    let alignHeight = 0
+    let contentWidth = $state(0)
+    let alignWidth = $state(0)
+    let contentHeight = $state(0)
+    let alignHeight = $state(0)
 
-    $: isScrolling = !isStage && !!item?.scrolling?.type && item.scrolling.type !== "none"
-    $: copyCountHorizontal = contentWidth > 0 ? Math.ceil(alignWidth / (contentWidth + (item?.scrolling?.gap ?? 0))) + 2 : 2
-    $: copyCountVertical = contentHeight > 0 ? Math.ceil(alignHeight / (contentHeight + (item?.scrolling?.gap ?? 0))) + 2 : 2
+    const isScrolling = $derived(!isStage && !!item?.scrolling?.type && item.scrolling.type !== "none")
+
+    function getCopyCount(alignSize: number, contentSize: number, gap = 0) {
+        return contentSize > 0 ? Math.ceil(alignSize / (contentSize + gap)) + 2 : 2
+    }
 
     function measureScroll(node: HTMLElement, type: "align" | "content") {
         if (!isScrolling) return
@@ -172,13 +203,7 @@
         return 1
     }
 
-    $: lineGap = item?.specialStyle?.lineGap
-    $: lineRadius = item?.specialStyle?.lineRadius || 0
-    $: lineBg = item?.specialStyle?.lineBg
-    $: lineStyleBox = lineGap ? `gap: ${lineGap}px;` : ""
-    $: lineStyle = (lineRadius ? `border-radius: ${lineRadius}px;` : "") + (lineBg ? `background: ${lineBg};` : "")
-
-    $: textAnimation = animationStyle.text || ""
+    const textAnimation: string = $derived(animationStyle.text || "")
 
     // FONT SIZE
 
@@ -186,13 +211,7 @@
         let styleObj = getStyles(style, true)
         const baseFontSize = Number(styleObj["font-size"] || 100) || 100
 
-        let resolvedOutputStyle = outputStyle
-        if (!resolvedOutputStyle) {
-            const currentOutput = getFirstActiveOutput()
-            resolvedOutputStyle = $styles[currentOutput?.style || ""] || null
-        }
-        if (!resolvedOutputStyle) return baseFontSize
-
+        const resolvedOutputStyle = outputStyle || $activeOutput.style
         const customFontSizeRatio = (resolvedOutputStyle.aspectRatio?.fontSizeRatio ?? 100) / 100
         return baseFontSize * customFontSizeRatio
     }
@@ -204,13 +223,22 @@
 
     // CHORDS
 
-    let chordLines: string[] = []
-    let chordOnlyLines: boolean[] = []
-    $: if (chords && (item?.lines || fontSize)) setTimeout(createChordLines)
+    let chordLines: string[] = $state.raw([])
+    let chordOnlyLines: boolean[] = $state.raw([])
+    $effect.pre(() => {
+        if (chords && (item?.lines || fontSize)) setTimeout(createChordLines)
+    })
     function createChordLines() {
-        chordLines = []
-        chordOnlyLines = []
-        if (!Array.isArray(item?.lines)) return
+        const newChordLines: string[] = []
+        const newChordOnlyLines: boolean[] = []
+
+        if (Array.isArray(item?.lines)) addChordLines(newChordLines, newChordOnlyLines)
+
+        chordLines = newChordLines
+        chordOnlyLines = newChordOnlyLines
+    }
+    function addChordLines(chordLines: string[], chordOnlyLines: boolean[]) {
+        if (!item.lines) return
 
         item.lines.forEach((line, i) => {
             if (!line.chords?.length || !line.text) return
@@ -290,13 +318,6 @@
 
     // list-style${item.list?.style?.includes("disclosure") ? "-type:" : ": inside"} ${item.list?.style || "disc"};
     // font-size: inherit;
-    $: defaultResolvedFontSize = (() => {
-        const firstTextStyle = item?.lines?.[0]?.text?.[0]?.style
-        if (!firstTextStyle) return 100
-        return resolveFontSize(firstTextStyle, outputStyle)
-    })()
-    $: listStyle = item?.list?.enabled ? `;font-size: ${fontSize || defaultResolvedFontSize || 100}px;display: list-item;list-style: inside ${item.list?.style || "disc"};` : ""
-
     const dispatch = createEventDispatcher()
     const previousValue: { [key: string]: string } = {}
     const textValueCache = new Map<string, string>()
@@ -316,11 +337,11 @@
         const cached = textValueCache.get(cacheKey)
         if (cached !== undefined) return cached
 
-        const newValue = sanitizeHtml(replaceDynamicValues(value, { ...ref, slideIndex }, _updater))
+        const newValue = sanitizeHtml(untrack(() => replaceDynamicValues(value, { ...ref, slideIndex }, _updater)))
 
         const id = i + "_" + ti
         if (previousValue[id] !== newValue) {
-            if (updateDynamic > 2) dispatch("updateAutoSize")
+            if (updateDynamic > 2) queueMicrotask(() => dispatch("updateAutoSize"))
             previousValue[id] = newValue
         }
 
@@ -330,167 +351,204 @@
 
     // UPDATE DYNAMIC VALUES e.g. {time_} EVERY SECOND
     // & update instantly when variables or item change
-    $: slideText = getItemText(item)
-    $: hasDynamicValues = slideText.includes("{")
+    const hasDynamicValues = $derived(getItemText(item).includes("{"))
 
-    // only update if text contains dynamic values
-    $: if (hasDynamicValues) startInterval()
-    else stopInterval()
-    let dynamicInterval: NodeJS.Timeout | null = null
-    function startInterval() {
-        stopInterval()
-        dynamicInterval = setInterval(update, 1000)
-    }
-    function stopInterval() {
-        if (dynamicInterval) clearInterval(dynamicInterval)
-        dynamicInterval = null
-    }
-
-    let updateDynamic = 0
-    $: if ($variables) setTimeout(update)
-    $: if ($outputs) setTimeout(update, isStage ? 250 : 0) // time with auto size
+    let updateDynamic = $state(0)
     function update() {
         if (!hasDynamicValues || !hasMounted || !updateDynamicValues) return
         updateDynamic++
     }
 
+    // only update if text contains dynamic values
+    $effect.pre(() => {
+        if (!hasDynamicValues) return
+
+        $effect.pre(() => {
+            if ($variables) setTimeout(update)
+        })
+        $effect.pre(() => {
+            if ($outputs) setTimeout(update, isStage ? 250 : 0) // time with auto size
+        })
+
+        const dynamicInterval = setInterval(update, 1000)
+        return () => clearInterval(dynamicInterval)
+    })
+
     let hasMounted = false
     onMount(() => {
         setTimeout(() => (hasMounted = true))
     })
-    onDestroy(() => {
-        stopInterval()
-    })
 
-    $: chordFontSize = chordLines.length ? stageItem?.chords?.size || stageItem?.chordsData?.size || item?.chords?.size || 50 : 0
-    $: chordsStyle = `--chord-size: ${chordLines.length ? (fontSize || defaultResolvedFontSize || 100) * (chordFontSize / 100) : "undefined"}px;--chord-color: ${stageItem?.chords?.color || stageItem?.chordsData?.color || item?.chords?.color || "#FF851B"};`
+    function getDefaultFontSize() {
+        const firstTextStyle = item?.lines?.[0]?.text?.[0]?.style
+        return (firstTextStyle ? resolveFontSize(firstTextStyle, outputStyle) : 100) || 100
+    }
+
+    const chordFontSize: number = $derived(chordLines.length ? stageItem?.chords?.size || stageItem?.chordsData?.size || item?.chords?.size || 50 : 0)
+    const chordsStyle = $derived.by(() => {
+        const size = chordLines.length ? (fontSize || getDefaultFontSize()) * (chordFontSize / 100) : "undefined"
+        const color = stageItem?.chords?.color || stageItem?.chordsData?.color || item?.chords?.color || "#FF851B"
+        return `--chord-size: ${size}px;--chord-color: ${color};`
+    })
 
     // $: isScripture = ref?.id === "scripture" || ref?.showId === "temp" || $showsCache[ref.showId || ""]?.reference?.type === "scripture"
 
-    $: mainTextSegment = renderedLines?.flatMap((l) => l?.text || []).find((t) => !t?.customType?.includes("disableTemplate")) || renderedLines?.[0]?.text?.[0]
-    $: baseFontSize = fontSize || (style ? resolveFontSize(mainTextSegment?.style, outputStyle) : 100)
+    function getBaseFontSize(lines: any[]) {
+        if (fontSize) return fontSize
+        if (!style) return 100
+        const mainTextSegment = lines.flatMap((l) => l?.text || []).find((t) => !t?.customType?.includes("disableTemplate")) || lines[0]?.text?.[0]
+        return resolveFontSize(mainTextSegment?.style, outputStyle)
+    }
+
+    // RENDER
+
+    type LineBlock = {
+        lineIndex: number
+        style: string
+        chords?: string // html
+        chordOnly?: boolean
+        capitalize?: boolean
+        normalWrap?: boolean
+        highlights?: string[]
+        texts?: { style: string | null; html: string }[]
+    }
+
+    // everything is calculated in one go, instead of separately for each value in the markup (as there can be hundreds of lines at once)
+    const lineBlocks = $derived(getLineBlocks())
+
+    function getLineBlocks() {
+        const { lines, start, end } = getLines()
+        const blocks: LineBlock[] = []
+
+        const { lineRadius, lineBg } = item?.specialStyle || {}
+        const lineStyle = style ? (lineRadius ? `border-radius: ${lineRadius}px;` : "") + (lineBg ? `background: ${lineBg};` : "") : ""
+        const listStyle = item?.list?.enabled ? `;font-size: ${fontSize || getDefaultFontSize()}px;display: list-item;list-style: inside ${item.list?.style || "disc"};` : ""
+
+        lines.forEach((line, i) => {
+            const isOutsideRange = start !== null && end !== null && (i < start || i >= end)
+            const isOutsideMax = maxLines && (maxLinesInvert ? i <= lines.length - maxLines - 1 : i >= maxLines)
+            const lineHidden = isOutsideRange || isOutsideMax
+            if (lineHidden && !outputStyle?.showAsFaded) return
+
+            const chordsHtml = chords ? chordLines[i] : ""
+            const chordOnly = chords && chordOnlyLines[i]
+            const align = style ? line.align || "" : ""
+
+            if (chordsHtml) {
+                const offsetY = (stageItem?.chords ? stageItem.chords.offsetY : item?.chords?.offsetY) || 0
+                blocks.push({ lineIndex: i, chords: chordsHtml, chordOnly, style: `--font-size: ${getBaseFontSize(lines) || getDefaultFontSize()}px;--offsetY: ${offsetY}px;${align}` })
+            }
+            if (chordOnly) return
+
+            const lineText = getLineText(line)
+
+            let blockStyle = `position: relative;${lineStyle}${align}`
+            // set div height if chords, not last line, and no text content
+            if (chordsHtml && i < lines.length - 1 && !lineText.trim().length) blockStyle += "height: 80px;"
+            if (item?.list?.enabled) blockStyle += `${lineText.length ? listStyle : ""}color: ${getStyles(line.text?.[0]?.style).color || ""};`
+            if (lineHidden) blockStyle += `opacity: ${(outputStyle?.lineOpacity ?? 50) / 100};`
+
+            blocks.push({
+                lineIndex: i,
+                style: blockStyle,
+                capitalize: isLineCapitalize(line),
+                normalWrap: shouldWrapNormally(line),
+                highlights: getLineHighlights(i),
+                texts: line.text?.length === 0 ? [{ style: null, html: "<br>" }] : (line.text || []).map((text, ti) => ({ style: getTextStyle(text), html: getTextValue(text.value?.replaceAll("\n", "<br>") || "<br>", i, ti, updateDynamic) }))
+            })
+        })
+
+        return blocks
+    }
+
+    function shouldWrapNormally(line: any) {
+        if (normalWrap) return true
+        if (isStage) return typeof stageItem?.style === "string" && (stageItem.style.includes("justify") || stageItem.style.includes("nowrap"))
+        return line.align?.includes("justify") || line.align?.includes("left") || JSON.stringify(line).includes("nowrap")
+    }
+
+    function getTextStyle(text: any) {
+        const isDisabled = text.customType?.includes("disableTemplate")
+        const fontRatio = isDisabled && !text.customType?.includes("jw") ? customTypeRatio : 1
+        const segmentFontSize = fontSize ? fontSize * fontRatio : style ? resolveFontSize(text.baseStyle || text.style, outputStyle) : 100
+
+        const textStyle = (style ? getCustomStyle(text.style) : "") + getColor(text.style) + customStyle + (isDisabled ? text.style || "" : "")
+        const customSize = fontSize ? `;font-size: ${segmentFontSize}px;` : style ? getCustomFontSize(text.style, outputStyle) : ""
+        return `${textStyle}${customSize};--base-font-size: ${segmentFontSize}px;`
+    }
+
+    // style Lines selection in center preview
+    function getLineHighlights(i: number) {
+        return (highlighedLines || [])
+            .filter((box) => i >= box.from && i < box.to)
+            .map((box) => {
+                const isFirst = i === box.from
+                const isLast = i === box.to - 1
+                const border = `2px solid ${box.color};`
+                return `position: absolute;top: ${isFirst ? "0" : "-2px"};bottom: ${isLast ? "0" : "-2px"};left: 0px;right: 0px;border-left: ${border}border-right: ${border}${isFirst ? `border-top: ${border}` : ""}${isLast ? `border-bottom: ${border}` : ""}pointer-events: none;`
+            })
+    }
+
+    let linesElem: HTMLElement | undefined = $state()
+    let shapeOffsetTop = $state(0)
+    $effect.pre(() => {
+        if (shapeOutside && linesElem && (lineBlocks || item?.align)) {
+            setTimeout(() => (shapeOffsetTop = calculateShapeVerticalOffset(linesElem, item?.align)))
+        }
+    })
+
+    const linesStyle = $derived((style && item?.specialStyle?.lineGap ? `gap: ${item.specialStyle.lineGap}px;` : "") + (shapeOutside ? `--shape-outside: ${shapeOutside};` : ""))
+    const linesFontStyle = $derived((smallFontSize || customFontSize !== null ? `--font-size: ${smallFontSize ? (-1.1 * $slidesOptions.columns + 10) * 5 : customFontSize}px;` : "") + textAnimation + chordsStyle)
+    const isSmallFont = $derived(!!smallFontSize || !!customFontSize || textAnimation.includes("font-size"))
 </script>
+
+{#snippet lineContent()}
+    {#if shapeOutside}
+        <div class="shape-outside-float" style="shape-outside: {shapeOutside}; float: {shapeFloatSide};"></div>
+    {/if}
+
+    {#each lineBlocks as block}
+        {#if block.chords}
+            <div class:first={block.lineIndex === 0} class="break chords" class:chordOnly={block.chordOnly} class:stageChords={!!stageItem} style={block.style}>
+                {@html block.chords}
+            </div>
+        {:else}
+            <!-- class:height={!line.text?.[0]?.value.length} -->
+            <div class="break" class:capitalize={block.capitalize} class:normalWrap={block.normalWrap} class:reveal={(centerPreview || isStage) && item?.lineReveal && revealed < block.lineIndex} class:smallFontSize={isSmallFont} style={block.style}>
+                {#each block.highlights || [] as highlightStyle}
+                    <div style={highlightStyle}></div>
+                {/each}
+
+                {#each block.texts || [] as text}
+                    <!-- NOTE: must be on the same line for rendering ...>{@html -->
+                    <span class="textContainer" style={text.style}>{@html text.html}</span>
+                {/each}
+            </div>
+        {/if}
+    {/each}
+{/snippet}
 
 <div class="align" class:hasShapeOutside={!!shapeOutside} class:hidden={hideContent} class:isStage class:scrolling={!isStage && item?.scrolling?.type} style="--scrollSpeed: {(item?.scrolling?.speed ?? 30) * 1.5}s;{style ? item?.align : null};" use:measureScroll={"align"}>
     <!-- scrolling lines -->
-    {#if !isStage && item?.scrolling?.type && item?.scrolling?.type !== "none"}
-        <div class="scrollWrapper" style="--copyCountHorizontal: {copyCountHorizontal};--copyCountVertical: {copyCountVertical};" class:topBottomContinuousScrolling={!isStage && item?.scrolling?.type === "top_bottom"} class:bottomTopContinuousScrolling={!isStage && item?.scrolling?.type === "bottom_top"} class:leftRightContinuousScrolling={!isStage && item?.scrolling?.type === "left_right"} class:rightLeftContinuousScrolling={!isStage && item?.scrolling?.type === "right_left"}>
-            {#each Array.from({ length: item?.scrolling?.type === "top_bottom" || item?.scrolling?.type === "bottom_top" ? copyCountVertical : copyCountHorizontal }) as _}
-                <div class="scrollContent" style="{item?.scrolling?.type === 'top_bottom' || item?.scrolling?.type === 'bottom_top' ? 'margin-bottom' : 'margin-right'}: {item?.scrolling?.gap ?? 100}px;" use:measureScroll={"content"}>
-                    <!-- WIP duplicate of "lines" down below -->
-                    <div
-                        class="lines"
-                        class:hasShapeOutside={!!shapeOutside}
-                        data-chord-size-ratio={chordFontSize ? chordFontSize / 100 : null}
-                        style="{style ? lineStyleBox : ''}{shapeOutside ? `--shape-outside: ${shapeOutside};` : ''}{shapeOutside && typeof item?.align === 'string' ? item.align.replace(/align-items/g, 'align-content') + ';' : ''}{smallFontSize || customFontSize !== null ? '--font-size: ' + (smallFontSize ? (-1.1 * $slidesOptions.columns + 10) * 5 : customFontSize) + 'px;' : ''}{textAnimation}{chordsStyle}"
-                    >
-                        {#if shapeOutside}
-                            <div class="shape-outside-float" style="shape-outside: {shapeOutside}; float: {shapeFloatSide};"></div>
-                        {/if}
-
-                        {#each renderedLines as line, i}
-                            <!-- set div height if chords, not last line, and no text content -->
-                            {@const chordOnly = chords && chordOnlyLines[i]}
-                            {@const height = chords && chordLines[i] && !chordOnly && i < renderedLines.length - 1 && !line.text?.reduce((value, t) => (value += t.value || ""), "")?.trim()?.length ? 80 : 0}
-                            {@const lineHidden = (linesStart !== null && linesEnd !== null && (i < linesStart || i >= linesEnd)) || (maxLines && (maxLinesInvert ? i <= lines.length - maxLines - 1 : i >= maxLines))}
-
-                            {#if !lineHidden || outputStyle?.showAsFaded}
-                                {#if chords && chordLines[i]}
-                                    <div class:first={i === 0} class="break chords" class:chordOnly class:stageChords={!!stageItem} style="--font-size: {fontSize || baseFontSize || defaultResolvedFontSize || 100}px;--offsetY: {(stageItem?.chords ? stageItem.chords.offsetY : item?.chords?.offsetY) || 0}px;{style ? line.align : ''}">
-                                        {@html chordLines[i]}
-                                    </div>
-                                {/if}
-
-                                <!-- class:height={!line.text?.[0]?.value.length} -->
-                                {#if !chordOnly}
-                                    <div
-                                        class="break"
-                                        class:capitalize={isLineCapitalize(line)}
-                                        class:normalWrap={normalWrap || (isStage ? typeof stageItem?.style === "string" && (stageItem?.style.includes("justify") || stageItem?.style.includes("nowrap")) : line.align?.includes("justify") || line.align?.includes("left") || JSON.stringify(line).includes("nowrap"))}
-                                        class:reveal={(centerPreview || isStage) && item?.lineReveal && revealed < i}
-                                        class:smallFontSize={smallFontSize || customFontSize || textAnimation.includes("font-size")}
-                                        style="position: relative;{style ? lineStyle : ''}{style ? line.align : ''}{height ? `height: ${height}px;` : ''}{item?.list?.enabled && line.text?.reduce((value, t) => (value += t.value || ''), '')?.length ? listStyle : ''}{item?.list?.enabled ? `color: ${getStyles(line.text?.[0]?.style).color || ''};` : ''}{lineHidden && outputStyle?.showAsFaded ? `opacity: ${(outputStyle.lineOpacity ?? 50) / 100};` : ''}"
-                                    >
-                                        <!-- style Lines selection in center preview -->
-                                        {#each highlighedLines || [] as box}
-                                            {#if i >= box.from && i < box.to}
-                                                <div style="position: absolute;top: {i === box.from ? '0' : '-2px'};bottom: {i === box.to - 1 ? '0' : '-2px'};left: 0px;right: 0px;border-left: 2px solid {box.color};border-right: 2px solid {box.color};{i === box.from ? 'border-top: 2px solid ' + box.color + ';' : ''}{i === box.to - 1 ? 'border-bottom: 2px solid ' + box.color + ';' : ''}pointer-events: none;"></div>
-                                            {/if}
-                                        {/each}
-
-                                        {#if line.text?.length === 0}
-                                            <span class="textContainer"><br /></span>
-                                        {:else}
-                                            {#each line.text || [] as text, ti}
-                                                {@const value = text.value?.replaceAll("\n", "<br>") || "<br>"}
-                                                {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : 1}
-                                                {@const segmentFontSize = fontSize ? fontSize * fontRatio : style ? resolveFontSize(text.baseStyle || text.style, outputStyle) : 100}
-
-                                                <!-- NOTE: must be on the same line for rendering ...>{@html -->
-                                                <span class="textContainer" style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
-                                            {/each}
-                                        {/if}
-                                    </div>
-                                {/if}
-                            {/if}
-                        {/each}
+    {#if isScrolling}
+        {@const type = item.scrolling?.type}
+        {@const gap = item.scrolling?.gap}
+        {@const isVertical = type === "top_bottom" || type === "bottom_top"}
+        {@const copyCountHorizontal = getCopyCount(alignWidth, contentWidth, gap)}
+        {@const copyCountVertical = getCopyCount(alignHeight, contentHeight, gap)}
+        <div class="scrollWrapper" style="--copyCountHorizontal: {copyCountHorizontal};--copyCountVertical: {copyCountVertical};" class:topBottomContinuousScrolling={type === "top_bottom"} class:bottomTopContinuousScrolling={type === "bottom_top"} class:leftRightContinuousScrolling={type === "left_right"} class:rightLeftContinuousScrolling={type === "right_left"}>
+            {#each Array.from({ length: isVertical ? copyCountVertical : copyCountHorizontal }) as _}
+                <div class="scrollContent" style="{isVertical ? 'margin-bottom' : 'margin-right'}: {gap ?? 100}px;" use:measureScroll={"content"}>
+                    <div class="lines" class:hasShapeOutside={!!shapeOutside} data-chord-size-ratio={chordFontSize ? chordFontSize / 100 : null} style="{linesStyle}{shapeOutside && typeof item?.align === 'string' ? item.align.replace(/align-items/g, 'align-content') + ';' : ''}{linesFontStyle}">
+                        {@render lineContent()}
                     </div>
                 </div>
             {/each}
         </div>
     {:else}
         <!-- non scrolling lines -->
-        <div bind:this={linesElem} class="lines" class:hasShapeOutside={!!shapeOutside} data-chord-size-ratio={chordFontSize ? chordFontSize / 100 : null} style="{style ? lineStyleBox : ''}{shapeOutside ? `--shape-outside: ${shapeOutside};--shape-offset-top: ${shapeOffsetTop}px;` : ''}{smallFontSize || customFontSize !== null ? '--font-size: ' + (smallFontSize ? (-1.1 * $slidesOptions.columns + 10) * 5 : customFontSize) + 'px;' : ''}{textAnimation}{chordsStyle}">
-            {#if shapeOutside}
-                <div class="shape-outside-float" style="shape-outside: {shapeOutside}; float: {shapeFloatSide};"></div>
-            {/if}
-
-            {#each renderedLines as line, i}
-                <!-- set div height if chords, not last line, and no text content -->
-                {@const chordOnly = chords && chordOnlyLines[i]}
-                {@const height = chords && chordLines[i] && !chordOnly && i < renderedLines.length - 1 && !line.text?.reduce((value, t) => (value += t.value || ""), "")?.trim()?.length ? 80 : 0}
-                {@const lineHidden = (linesStart !== null && linesEnd !== null && (i < linesStart || i >= linesEnd)) || (maxLines && (maxLinesInvert ? i <= lines.length - maxLines - 1 : i >= maxLines))}
-
-                {#if !lineHidden || outputStyle?.showAsFaded}
-                    {#if chords && chordLines[i]}
-                        <div class:first={i === 0} class="break chords" class:chordOnly class:stageChords={!!stageItem} style="--font-size: {fontSize || baseFontSize || defaultResolvedFontSize || 100}px;--offsetY: {(stageItem?.chords ? stageItem.chords.offsetY : item?.chords?.offsetY) || 0}px;{style ? line.align : ''}">
-                            {@html chordLines[i]}
-                        </div>
-                    {/if}
-
-                    <!-- class:height={!line.text?.[0]?.value.length} -->
-                    {#if !chordOnly}
-                        <div
-                            class="break"
-                            class:capitalize={isLineCapitalize(line)}
-                            class:normalWrap={normalWrap || (isStage ? typeof stageItem?.style === "string" && (stageItem?.style.includes("justify") || stageItem?.style.includes("nowrap")) : line.align?.includes("justify") || line.align?.includes("left") || JSON.stringify(line).includes("nowrap"))}
-                            class:reveal={(centerPreview || isStage) && item?.lineReveal && revealed < i}
-                            class:smallFontSize={smallFontSize || customFontSize || textAnimation.includes("font-size")}
-                            style="position: relative;{style ? lineStyle : ''}{style ? line.align : ''}{height ? `height: ${height}px;` : ''}{item?.list?.enabled && line.text?.reduce((value, t) => (value += t.value || ''), '')?.length ? listStyle : ''}{item?.list?.enabled ? `color: ${getStyles(line.text?.[0]?.style).color || ''};` : ''}{lineHidden && outputStyle?.showAsFaded ? `opacity: ${(outputStyle.lineOpacity ?? 50) / 100};` : ''}"
-                        >
-                            <!-- style Lines selection in center preview -->
-                            {#each highlighedLines || [] as box}
-                                {#if i >= box.from && i < box.to}
-                                    <div style="position: absolute;top: {i === box.from ? '0' : '-2px'};bottom: {i === box.to - 1 ? '0' : '-2px'};left: 0px;right: 0px;border-left: 2px solid {box.color};border-right: 2px solid {box.color};{i === box.from ? 'border-top: 2px solid ' + box.color + ';' : ''}{i === box.to - 1 ? 'border-bottom: 2px solid ' + box.color + ';' : ''}pointer-events: none;"></div>
-                                {/if}
-                            {/each}
-
-                            {#if line.text?.length === 0}
-                                <span class="textContainer"><br /></span>
-                            {:else}
-                                {#each line.text || [] as text, ti}
-                                    {@const value = text.value?.replaceAll("\n", "<br>") || "<br>"}
-                                    {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : 1}
-                                    {@const segmentFontSize = fontSize ? fontSize * fontRatio : style ? resolveFontSize(text.baseStyle || text.style, outputStyle) : 100}
-
-                                    <!-- NOTE: must be on the same line for rendering ...>{@html -->
-                                    <span class="textContainer" style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
-                                {/each}
-                            {/if}
-                        </div>
-                    {/if}
-                {/if}
-            {/each}
+        <div bind:this={linesElem} class="lines" class:hasShapeOutside={!!shapeOutside} data-chord-size-ratio={chordFontSize ? chordFontSize / 100 : null} style="{linesStyle}{shapeOutside ? `--shape-offset-top: ${shapeOffsetTop}px;` : ''}{linesFontStyle}">
+            {@render lineContent()}
         </div>
     {/if}
 </div>

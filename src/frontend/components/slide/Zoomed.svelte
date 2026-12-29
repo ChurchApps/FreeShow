@@ -33,11 +33,11 @@
 
 <script lang="ts">
     import { untrack } from "svelte"
-    import { get } from "svelte/store"
     import type { Cropping, Resolution } from "../../../types/Settings"
     import { currentWindow, draw, outputs, styles } from "../../stores"
+    import { activeOutput } from "../helpers/activeOutput"
     import { createStableValue } from "../helpers/array"
-    import { DEFAULT_BOUNDS, getActiveOutputs, getOutputResolution, getResolution } from "../helpers/output"
+    import { DEFAULT_BOUNDS, getOutputResolution, getResolution } from "../helpers/output"
 
     interface Props {
         id?: string
@@ -66,19 +66,18 @@
     }
     let { id = "", background, backgroundDuration = 800, center = false, zoom = true, mirror = false, disableStyle = false, isStage = false, checkered = false, border = false, align = "", drawZoom = 1, outline = "", disabled = false, relative = false, aspectRatio = true, hideOverflow = true, customZoom = 1, cropping = { top: 0, right: 0, bottom: 0, left: 0 }, styleIdOverride = "", resolution: customResolution, ratio = $bindable(1), style = "" }: Props = $props()
 
-    // the output helpers read directly from the stores, and might create an output if none exists
-    const readOutputs = <T,>(_updater: any, read: () => T) => untrack(read)
-
-    const outputId = $derived(id || readOutputs($outputs, () => getActiveOutputs(get(outputs), true, true, true)[0]))
-    const currentStyle = $derived($styles[styleIdOverride || $outputs[outputId]?.style || ""])
+    const outputId = $derived(id || $activeOutput.normalOutputId)
 
     // svelte-ignore state_referenced_locally
     const defaultBackground = background === undefined ? $styles[$outputs[outputId]?.style || ""]?.background || "#000000" : ""
 
     const keepResolution = createStableValue<Resolution>()
     const styleResolution = $derived.by(() => {
-        const [outId, styleId] = [outputId, styleIdOverride]
-        return keepResolution(readOutputs([$outputs, $styles], () => getResolution(null, null, false, outId, styleId)))
+        if (!id && !styleIdOverride) return $activeOutput.normalSlideResolution
+
+        const [outId, styleId, _updater] = [outputId, styleIdOverride, [$outputs, $styles]]
+        // this reads directly from the stores
+        return keepResolution(untrack(() => getResolution(null, null, false, outId, styleId)))
     })
     const resolution = $derived(customResolution?.width || (isStage && customResolution) ? customResolution : styleResolution)
 
@@ -100,19 +99,20 @@
     })
 
     function getOutputRes() {
-        return isStage ? resolution : getOutputResolution(outputId, $outputs, false, "", $styles)
+        if (isStage) return resolution
+        return id ? getOutputResolution(id, $outputs, false, "", $styles) : $activeOutput.normalOutputResolution
     }
 
     function getCroppedStyle() {
+        if ($currentWindow !== "output" || !cropping || mirror) return ""
+
         // cropping affects aspect ratio if "outputResolutionAsRatio"
+        const currentStyle = $styles[styleIdOverride || $outputs[outputId]?.style || ""]
         const styleRatioData = (currentStyle?.aspectRatio || currentStyle?.resolution) as any
         return getCropping(cropping, resolution, getOutputRes(), !isStage && !!styleRatioData?.outputResolutionAsRatio)
     }
     function getCropping(cropping, res, outRes, isOutputResolutionAsRatio = false) {
-        if ($currentWindow !== "output") return ""
-
         let style = ""
-        if (!cropping || mirror) return ""
 
         // values may be stored as strings — parse to numbers to avoid string concatenation
         let top = Number(cropping.top) || 0

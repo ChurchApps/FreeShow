@@ -1,11 +1,9 @@
 <script lang="ts">
-    import { onMount, untrack } from "svelte"
-    import { get } from "svelte/store"
+    import { onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
-    import type { Resolution, Styles } from "../../../types/Settings"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
     import { removeTagsAndContent } from "../../show/slides"
-    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special, styles } from "../../stores"
+    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -14,11 +12,12 @@
     import Editbox from "../edit/editbox/Editbox.svelte"
     import { shouldItemBeShown } from "../edit/scripts/itemHelpers"
     import { getItemText } from "../edit/scripts/textStyle"
+    import { activeOutput } from "../helpers/activeOutput"
     import { clone, createStableValue } from "../helpers/array"
     import { getContrast, hexToRgb, splitRgb } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import { getMedia, getMediaCached, getMediaStyle, mediaSize } from "../helpers/media"
-    import { allOutputsHasStyleTemplate, getActiveOutputs, getFirstActiveOutput, getResolution, getSlideFilter, setTemplateStyle } from "../helpers/output"
+    import { getSlideFilter, setTemplateStyle } from "../helpers/output"
     import { getGroupName, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import Effect from "../output/effects/Effect.svelte"
@@ -61,18 +60,8 @@
 
     // OUTPUT
 
-    // the output helpers read directly from the stores, and might create an output if none exists
-    const readOutputs = <T,>(_updater: any, read: () => T) => untrack(read)
-
-    const keepStyle = createStableValue<Styles>()
-    const currentOutputStyleId = $derived(readOutputs($outputs, () => getFirstActiveOutput()?.style || ""))
-    const currentStyle = $derived(keepStyle($styles[currentOutputStyleId] || ({} as Styles)))
-    const transparentOutput = $derived(readOutputs($outputs, () => !!getFirstActiveOutput()?.transparent))
-    const outputId = $derived(readOutputs($outputs, () => getActiveOutputs(get(outputs), false, true)[0]))
-
-    // slide?.settings?.resolution
-    const keepResolution = createStableValue<Resolution>()
-    const resolution = $derived(keepResolution(readOutputs([$outputs, $styles], () => getResolution())))
+    const currentStyle = $derived($activeOutput.style)
+    const outputId = $derived($activeOutput.enabledOutputId)
 
     // BACKGROUND
 
@@ -111,8 +100,6 @@
     let thumbnailPath = $state("")
     let mediaStyle: MediaStyle = $state.raw({})
 
-    const ghostSize = $derived($isOptimizedMode || index + 1 > 28 ? mediaSize.small : mediaSize.drawerSize)
-
     const bg: any = $derived(background || ghostBackground)
     const bgPath: string = $derived(bg?.path || bg?.id || "")
     $effect.pre(() => {
@@ -141,6 +128,7 @@
             await wait(50)
 
             // load ghost thumbnails
+            const ghostSize = $isOptimizedMode || index + 1 > 28 ? mediaSize.small : mediaSize.drawerSize
             const media = await getMediaCached(bgPath, ghostSize)
             if (!media) return
 
@@ -217,7 +205,7 @@
 
     const zoomBackground = $derived.by(() => {
         if (!slide.items?.length || showAsText) return (showAsText ? "" : fadeColor(color)) || "transparent"
-        if (transparentOutput || $special.transparentSlides) return "var(--primary);"
+        if ($activeOutput.transparent || $special.transparentSlides) return "var(--primary);"
         return slide.settings?.color || currentStyle.background || "black"
     })
 
@@ -256,7 +244,7 @@
     // ITEMS
 
     // style template preview
-    const styleTemplateActive = $derived($special.styleTemplatePreview !== false && allOutputsHasStyleTemplate(show?.reference?.type === "scripture", { $outputs, $styles }))
+    const styleTemplateActive = $derived($special.styleTemplatePreview !== false && (show?.reference?.type === "scripture" ? $activeOutput.hasScriptureTemplate : $activeOutput.hasTemplate))
 
     const keepItems = createStableValue<Item[]>()
     // correct view order based on arranged order in Items.svelte (?.reverse())
@@ -290,7 +278,6 @@
 
     // "break" slide countdown helper
     const isBreakSlide = $derived(slide?.globalGroup === "break" && !slide?.items?.length)
-    const breakActiveKey = $derived(active && isBreakSlide ? slideId : "")
 
     // function handleOpenInBrowserClick() {
     //     // The props showId and layoutSlide are available in this component's scope.
@@ -350,7 +337,7 @@
                         <span class="text">{@html name === null || name === "." ? "" : name || "—"}</span>
                     </div>
                 {/if}
-                <Zoomed background={zoomBackground} checkered={viewMode !== "lyrics" && !!slide.items?.length && (transparentOutput || $special.transparentSlides) && !bg} let:ratio {resolution} zoom={!showAsText} aspectRatio={!showAsText} disableStyle={showAsText} relative={showAsText}>
+                <Zoomed background={zoomBackground} checkered={viewMode !== "lyrics" && !!slide.items?.length && ($activeOutput.transparent || $special.transparentSlides) && !bg} let:ratio resolution={$activeOutput.resolution} zoom={!showAsText} aspectRatio={!showAsText} disableStyle={showAsText} relative={showAsText}>
                     <!-- backgrounds -->
                     {#if !altKeyPressed && bg && !showAsText && showBackground}
                         {#key $refreshSlideThumbnails}
@@ -415,7 +402,7 @@
 
                     <!-- break slide countdown -->
                     {#if isBreakSlide && layoutSlide.breakDuration}
-                        <BreakCountdown activeKey={breakActiveKey} breakDuration={layoutSlide.breakDuration} {ratio} />
+                        <BreakCountdown activeKey={active ? slideId : ""} breakDuration={layoutSlide.breakDuration} {ratio} />
                     {/if}
                 </Zoomed>
 
