@@ -305,7 +305,6 @@
         if (currentTransition?.type === "none") currentTransition.duration = 0
 
         let currentTransitionDuration = transitionEnabled ? (itemTransitionDuration ?? currentTransition?.duration ?? 0) : 0
-        // no need to wait if there is nothing to fade out
         let waitToShow = currentItems.length ? currentTransitionDuration * ((currentTransition?.fadeInOffset ?? 50) / 100) : 0
         const hasNoVisualTransition = currentTransitionDuration === 0 && !hasItemLevelTransition
 
