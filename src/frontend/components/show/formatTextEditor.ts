@@ -34,8 +34,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             }
 
             slide.children.forEach((childId) => {
-                const child = show.slides?.[childId]
-                if (child) oldSlides.push({ ...child, id: childId })
+                oldSlides.push(show.slides?.[childId])
             })
         }
     })
@@ -45,6 +44,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
 
     let newLayoutSlides: SlideData[] = []
 
+    const updatedIds = new Set<string>()
     const doneGroupedSlides: { text: string; slides: Slide[] }[] = []
     groupedNewSlides.forEach(({ text: newText, slides: slidesNew }) => {
         let matchFound = false
@@ -54,31 +54,23 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             if (matchFound) return
             if (old.text !== newText) return
 
-            // the matching text does not include chord positions, line breaks or languages, so those must be compared
-            const keepOldSlides = itemIndex === 0 && groupedOldSlides.includes(old)
-            const changedSlides = keepOldSlides ? getChangedSlides(old.slides, slidesNew) : {}
-            if (!changedSlides) return
-
             matchFound = true
 
             const id = old.slides[0].id || ""
             newLayoutSlides.push({ id })
 
-            if (keepOldSlides) {
-                Object.entries(changedSlides).forEach(([slideId, slide]) => {
-                    show.slides[slideId] = slide
-                })
-                return
-            }
+            // keep edits when a repeated group appears multiple times and only one copy was changed
+            if (updatedIds.has(id) && old.slides.every((s, i) => getSlideSignature(s) === getSlideSignature(slidesNew[i]))) return
+            updatedIds.add(id)
 
             // update slide content
             newSlides[id] = slidesNew.shift()!
 
-            // set children
+            // set children (reuse existing child IDs when present)
             if (slidesNew.length) {
                 const newChildren: string[] = []
-                slidesNew.forEach((slide) => {
-                    const childId = uid()
+                slidesNew.forEach((slide, i) => {
+                    const childId = show.slides?.[id]?.children?.[i] || uid()
                     newChildren.push(childId)
                     newSlides[childId] = slide
                 })
@@ -247,9 +239,42 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             // newSlides[slideId].items = slide.items
         } else if (show.slides?.[slideId] && itemIndex === 0) {
             // add back full old slide including its style
-            // only if text content is the same ??
             // skip when itemIndex > 0: the newly parsed items must be preserved
+            const parsedTextboxes = getTextboxes(slide.items || [])
             slide = clone(show.slides[slideId])
+            getTextboxesIndexes(slide.items || [])
+                .sort((a, b) => a - b)
+                .forEach((index, i) => {
+                    const oldItem = slide.items[index]
+                    const newItem = parsedTextboxes[i]
+                    if (!oldItem || !newItem) return
+
+                    if (newItem.language) oldItem.language = newItem.language
+                    else delete oldItem.language
+
+                    const oldLines = oldItem.lines || []
+                    const newLines = newItem.lines || []
+                    if (newLines.length !== oldLines.length) return
+
+                    oldLines.forEach((oldLine, j) => {
+                        const newLine = newLines[j]
+                        if (!newLine) return
+
+                        const newText = newLine.text?.map((a) => a.value).join("") || ""
+                        if (oldLine.text?.[0] && (oldLine.text?.map((a) => a.value).join("") || "") !== newText) {
+                            oldLine.text = [{ ...oldLine.text[0], value: newText }]
+                        }
+
+                        const oldChords = oldLine.chords || []
+                        const newChords = newLine.chords || []
+                        if (newChords.length) {
+                            oldLine.chords = newChords.map((c) => oldChords.find((oc) => oc.pos === c.pos && oc.key === c.key) || c)
+                        } else {
+                            delete oldLine.chords
+                        }
+                    })
+                })
+
             newSlides[slideId] = slide
         } else if (parentStyles[slideId]) {
             // newly split and created slide
@@ -338,71 +363,8 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
     history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
 }
 
-// get old slides updated with any changed chords, line breaks & languages (null if the slides can't be compared)
-function getChangedSlides(oldSlides: Slide[], newSlides: Slide[]) {
-    const oldTextSlides = oldSlides.filter((slide) => getTextboxes(slide.items).length)
-    const newTextSlides = newSlides.filter((slide) => getTextboxes(slide.items).length)
-    if (oldTextSlides.length !== newTextSlides.length) return null
-
-    const changedSlides: { [key: string]: Slide } = {}
-    for (let i = 0; i < oldTextSlides.length; i++) {
-        const { id, ...slide } = clone(oldTextSlides[i])
-        const textboxes = getTextboxes(slide.items)
-        const newTextboxes = getTextboxes(newTextSlides[i].items)
-
-        const isSameStructure = textboxes.length === newTextboxes.length && textboxes.every((item, j) => item.lines!.length === newTextboxes[j].lines!.length)
-        if (!isSameStructure) return null
-
-        let changed = false
-        textboxes.forEach((item, j) => {
-            const newItem = newTextboxes[j]
-
-            // language is only visible in the text when there are multiple textboxes
-            if (textboxes.length > 1 && (item.language || "") !== (newItem.language || "")) {
-                if (newItem.language) item.language = newItem.language
-                else delete item.language
-                changed = true
-            }
-
-            item.lines!.forEach((line, k) => {
-                if (updateLine(line, newItem.lines![k])) changed = true
-            })
-        })
-
-        if (changed && id) changedSlides[id] = slide
-    }
-
-    return changedSlides
-}
-
-function updateLine(line: Line, newLine: Line) {
-    let changed = false
-
-    const newValue = getLineText(newLine)
-    if (getLineText(line) !== newValue) {
-        const style = line.text?.find((a) => !a.customType)?.style || newLine.text[0].style
-        line.text = [{ value: newValue, style }]
-        changed = true
-    }
-
-    if (getChordsKey(line.chords) !== getChordsKey(newLine.chords)) {
-        const oldChords = line.chords || []
-        line.chords = (newLine.chords || []).map((chord) => oldChords.find((a) => a.pos === chord.pos && a.key === chord.key) || chord)
-        changed = true
-    }
-
-    return changed
-}
-
-function getLineText(line: Line) {
-    return (line.text || []).reduce((value, a) => (value += a.value || ""), "")
-}
-
-function getChordsKey(chords: Chords[] = []) {
-    return [...chords]
-        .sort((a, b) => a.pos - b.pos)
-        .map((a) => `${a.pos}_${a.key}`)
-        .join(" ")
+function getSlideSignature(slide?: Slide): string {
+    return JSON.stringify(getTextboxes(slide?.items || []).map((item) => [item.language || "", (item.lines || []).map((l) => [l.text?.map((a) => a.value).join("") || "", (l.chords || []).map((c) => [c.pos, c.key])])]))
 }
 
 function getSlide(slideText: string): Slide {
