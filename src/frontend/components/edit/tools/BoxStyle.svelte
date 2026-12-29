@@ -126,8 +126,11 @@
     const setItemStyle = ["timer", "clock", "icon", "events", "camera", "variable", "web", "slide_tracker", "table"]
 
     const setBox = () => clone(itemBoxes[id])!
-    let box = setBox()
-    $: if ($activeEdit.id || $activeShow?.id || ($activeEdit.slide ?? -1) > -1) box = setBox()
+    let box: ReturnType<typeof setBox>
+    $: updateBox(!!($activeEdit.id || $activeShow?.id || ($activeEdit.slide ?? -1) > -1))
+    function updateBox(isActive: boolean) {
+        if (isActive || !box) box = setBox()
+    }
 
     // get item values
     $: style = item?.lines ? getItemStyleAtPos(item.lines, selection) : item?.type === "table" && activeRowIdx >= 0 && activeColIdx >= 0 && item.table?.rows?.[activeRowIdx]?.cells?.[activeColIdx] ? item.table.rows[activeRowIdx].cells[activeColIdx].style || "" : item?.style || ""

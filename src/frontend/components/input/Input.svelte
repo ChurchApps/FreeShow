@@ -14,6 +14,8 @@
     export let hasTimelineAction: boolean = false
 
     $: label = input.label ?? input.name ?? ""
+    // merged here, as reading a value through several spread objects is slower
+    $: props = { label, ...input, ...(input.settings || {}) } as any
 
     let dispatch = createEventDispatcher()
     function changed(e: any) {
@@ -38,7 +40,7 @@
 {:else if input.type === "checkbox"}
     <MaterialCheckbox {label} checked={input.value} style="flex: 1;{input.style || ''}" on:change={changed} />
 {:else if input.type === "color"}
-    <MaterialColorInput {label} {...input} {...input.settings || {}} on:input={changed} />
+    <MaterialColorInput {...props} on:input={changed} />
 {:else}
-    <svelte:component this={commonInputs[input.type]} {label} {...input} {...input.settings || {}} {hasTimelineAction} on:change={changed} on:input={changed} on:keyframe enableKeyframe={$keyframesEnabled} />
+    <svelte:component this={commonInputs[input.type]} {...props} {hasTimelineAction} on:change={changed} on:input={changed} on:keyframe enableKeyframe={$keyframesEnabled} />
 {/if}

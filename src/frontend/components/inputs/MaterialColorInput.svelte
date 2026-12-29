@@ -51,6 +51,7 @@
     function togglePicker() {
         if (disabled) return
         pickerOpen = !pickerOpen
+        if (pickerOpen) checkOverflow()
     }
     let pickerId: string = "picker_" + uid()
     function mousedown(e: any) {
@@ -137,15 +138,16 @@
         }
     }
 
-    let mounted = false
     let colorElem: HTMLDivElement | undefined
     let isOverflowing = false
     onMount(() => {
-        mounted = true
-
+        if (alwaysVisible) checkOverflow()
+    })
+    // measured when it's needed, as this makes the browser update the layout
+    function checkOverflow() {
         if (!colorElem) return
         isOverflowing = colorElem.getBoundingClientRect().left + colorElem.clientWidth / 2 + 200 > window.innerWidth
-    })
+    }
 
     // GRADIENTS
 
