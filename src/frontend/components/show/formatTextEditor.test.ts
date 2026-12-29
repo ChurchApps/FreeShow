@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+﻿import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Show } from "../../../types/Show"
 
 // the text editor pulls in stores + heavy collaborators; stub them so the parsing can run on a plain show object
@@ -121,6 +121,7 @@ describe("formatText", () => {
 
         expect(getPlainEditorText()).toBe(text)
     })
+<<<<<<< HEAD
 
     it("saves when a layout has an empty slide or no slides", () => {
         h.show.layouts.layout.slides.push(null)
@@ -128,4 +129,6 @@ describe("formatText", () => {
         formatText("[Verse]\nAmazing love")
         expect(slides()[h.show.layouts.layout.slides[0].id].items[0].lines![0].text[0].value).toBe("Amazing love")
     })
+=======
+>>>>>>> d0d93d2d6 (Rebase)
 })
