@@ -1,4 +1,6 @@
+import { derived } from "svelte/store"
 import type { Input } from "../../../types/Input"
+import { activeEdit, activePage, special } from "../../stores"
 import MidiValues from "../actions/MidiValues.svelte"
 import RestValues from "../actions/RestValues.svelte"
 import MaterialColorInput from "../inputs/MaterialColorInput.svelte"
@@ -23,6 +25,9 @@ export const commonInputs = {
     midi: MidiValues,
     rest: RestValues
 }
+
+// keyframes can only be added to show slides while the slide timeline is open
+export const keyframesEnabled = derived([special, activePage, activeEdit], ([$special, $activePage, $activeEdit]) => !!$special.slideTimelineActive && $activePage === "edit" && ($activeEdit.type || "show") === "show")
 
 // get values
 

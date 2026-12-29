@@ -29,10 +29,13 @@
     $: numberValue = Number(value || 0)
 
     // Slider values and percent for filled track
-    $: sliderMin = sliderValues?.min ?? min ?? 0
-    $: sliderMax = sliderValues?.max ?? max ?? 100
-    $: sliderStep = sliderValues?.step ?? step
-    $: sliderPercent = sliderMax > sliderMin ? ((Number(numberValue) - Number(sliderMin)) / (Number(sliderMax) - Number(sliderMin))) * 100 : 0
+    $: slider = showSlider ? getSlider(numberValue, sliderValues, min, max, step) : null
+    function getSlider(currentValue: number, values: typeof sliderValues, min: number | null, max: number | null, step: number) {
+        const sliderMin = values?.min ?? min ?? 0
+        const sliderMax = values?.max ?? max ?? 100
+        const percent = sliderMax > sliderMin ? ((Number(currentValue) - Number(sliderMin)) / (Number(sliderMax) - Number(sliderMin))) * 100 : 0
+        return { min: sliderMin, max: sliderMax, step: values?.step ?? step, percent }
+    }
 
     const dispatch = createEventDispatcher()
 
@@ -175,9 +178,9 @@
 
     <span class="underline" style={currentProgress ? `width: ${currentProgress}%;transform: initial;` : ""} />
 
-    {#if showSlider}
+    {#if slider}
         <div class="slider-wrapper" style="padding-right: {defaultValue === null ? 40 : 70}px;">
-            <input tabindex="-1" class="slider" type="range" {disabled} min={sliderMin} max={sliderMax} step={sliderStep} bind:value={numberValue} on:input={() => updateValue(numberValue)} style="--slider-fill: {sliderPercent}%;" />
+            <input tabindex="-1" class="slider" type="range" {disabled} min={slider.min} max={slider.max} step={slider.step} bind:value={numberValue} on:input={() => updateValue(numberValue)} style="--slider-fill: {slider.percent}%;" />
         </div>
     {/if}
 

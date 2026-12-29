@@ -1,14 +1,14 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { Input } from "../../../types/Input"
-    import { activeEdit, activePage, activePopup, special } from "../../stores"
+    import { activePopup } from "../../stores"
     import { translateText } from "../../utils/language"
     import { select } from "../helpers/select"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialCheckbox from "../inputs/MaterialCheckbox.svelte"
     import MaterialColorInput from "../inputs/MaterialColorInput.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
-    import { commonInputs } from "./inputs"
+    import { commonInputs, keyframesEnabled } from "./inputs"
 
     export let input: Input
     export let hasTimelineAction: boolean = false
@@ -20,8 +20,6 @@
         let value = e.detail
         dispatch("change", value)
     }
-
-    $: enableKeyframe = $special.slideTimelineActive && $activePage === "edit" && ($activeEdit.type || "show") === "show"
 </script>
 
 {#if input.type === "dropdown"}
@@ -42,5 +40,5 @@
 {:else if input.type === "color"}
     <MaterialColorInput {label} {...input} {...input.settings || {}} on:input={changed} />
 {:else}
-    <svelte:component this={commonInputs[input.type]} {label} {...input} {...input.settings || {}} {hasTimelineAction} on:change={changed} on:input={changed} on:keyframe {enableKeyframe} />
+    <svelte:component this={commonInputs[input.type]} {label} {...input} {...input.settings || {}} {hasTimelineAction} on:change={changed} on:input={changed} on:keyframe enableKeyframe={$keyframesEnabled} />
 {/if}

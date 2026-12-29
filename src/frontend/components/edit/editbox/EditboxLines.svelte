@@ -95,15 +95,22 @@
         }
     }
 
-    $: lineGap = item?.specialStyle?.lineGap
-    $: lineRadius = item?.specialStyle?.lineRadius || 0
-    $: lineBg = item?.specialStyle?.lineBg
-    $: lineStyleBox = lineGap ? `gap: ${lineGap}px;` : ""
-    $: lineStyleRadius = lineRadius ? `border-radius: ${lineRadius}px;` : ""
-    $: lineStyleBg = lineBg ? `background: ${lineBg};` : ""
+    let lineStyleBox = ""
+    let lineStyleRadius = ""
+    let lineStyleBg = ""
+    $: {
+        const { lineGap, lineRadius, lineBg } = item?.specialStyle || {}
+        lineStyleBox = lineGap ? `gap: ${lineGap}px;` : ""
+        lineStyleRadius = lineRadius ? `border-radius: ${lineRadius}px;` : ""
+        lineStyleBg = lineBg ? `background: ${lineBg};` : ""
+    }
 
-    $: shapeOutside = shapeOutsideOverride ?? getStyles(item?.style)["shape-outside"]
-    $: shapeFloatSide = getShapeFloatSide(shapeOutside)
+    let shapeOutside = ""
+    let shapeFloatSide = ""
+    $: {
+        shapeOutside = shapeOutsideOverride ?? getStyles(item?.style)["shape-outside"]
+        shapeFloatSide = getShapeFloatSide(shapeOutside)
+    }
 
     let shapeOffsetTop = 0
     $: if (shapeOutside && textElem && (html || item?.align)) {
@@ -395,13 +402,16 @@
 
     let loaded = false
     $: isAuto = (item?.textFit || "none") !== "none"
-    $: textArray = Array.isArray(item?.lines?.[0]?.text) ? item.lines[0].text : []
-    $: itemText = textArray.filter((a) => !a.customType?.includes("disableTemplate")) || []
-    $: itemFontSize = Number(getStyles((ref.type === "stage" ? item : itemText[0])?.style, true)?.["font-size"] || "")
+    let itemFontSize = 0
+    $: {
+        const textArray = Array.isArray(item?.lines?.[0]?.text) ? item.lines[0].text : []
+        const itemText = textArray.find((a) => !a.customType?.includes("disableTemplate"))
+        itemFontSize = Number(getStyles((ref.type === "stage" ? item : itemText)?.style, true)?.["font-size"] || "")
+    }
     $: itemStyle = item?.style
     // html updates on every keystroke (bind:innerHTML), so this covers typing, pasting and style rebuilds,
     // itemStyle covers resizing the textbox and lineGap the line spacing
-    $: if (html || itemStyle || isAuto || itemFontSize || lineGap) scheduleAutoSize()
+    $: if (html || itemStyle || isAuto || itemFontSize || lineStyleBox) scheduleAutoSize()
 
     let autoSize = 0
     let alignElem: HTMLElement | undefined
@@ -461,7 +471,7 @@
         const type = item?.textFit || "shrinkToFit"
 
         // skip repeated triggers that can't change the result (e.g. a new item object with identical content)
-        const signature = `${alignElem.clientWidth}x${alignElem.clientHeight}|${itemFontSize}|${type}|${lineGap || 0}|${html}`
+        const signature = `${alignElem.clientWidth}x${alignElem.clientHeight}|${itemFontSize}|${type}|${lineStyleBox}|${html}`
         if (signature === lastSignature) return
         lastSignature = signature
 
