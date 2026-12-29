@@ -12,7 +12,7 @@ import { installStreamLinks } from "./streamLink"
 
 // wait to log messages until after intial load is done
 let appLoaded = false
-const LOG_MESSAGES: boolean = process.env.NODE_ENV !== "production"
+const LOG_MESSAGES: boolean = process.env.NODE_ENV === "development"
 const filteredChannelsData: string[] = ["PLAYING_VIDEO_STATE", "VISUALIZER_DATA", "STREAM", "BUFFER", "GET_THUMBNAIL", "ACTIVE_TIMERS", "RECEIVE_STREAM", "CHECK_RAM_USAGE", "TIMECODE_VALUE", "TIMECODE_AUDIO_DATA", "SPOTIFY_GET_STATE", "AI_AUDIO_DATA", "AI_TRANSCRIPT", "STREAM_TICK", "STREAM_LAYER"]
 const filteredChannels: ValidChannels[] = ["AUDIO"]
 
