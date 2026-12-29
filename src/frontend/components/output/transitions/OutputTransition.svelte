@@ -7,6 +7,9 @@
     export let outTransition: Transition | null = null
 
     $: disableTransition = (inTransition?.type || transition?.type) === "none" || (!inTransition?.duration && !transition?.duration)
+
+    // Svelte 5 can't update this value once the element is leaving, so it has to be read as soon as it changes
+    $: currentOutTransition = outTransition || transition || {}
 </script>
 
 <!-- svelte transition bug!!! -->
@@ -15,7 +18,7 @@
         <slot />
     </div>
 {:else}
-    <div class="transitioner" in:custom|global={inTransition || transition || {}} out:custom|global={outTransition || transition || {}} on:outrostart>
+    <div class="transitioner" in:custom|global={inTransition || transition || {}} out:custom|global={currentOutTransition} on:outrostart>
         <slot />
     </div>
 {/if}
