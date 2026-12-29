@@ -125,4 +125,12 @@ describe("formatText", () => {
         const text = edit("sweet the sound", "sweet it sounds")
         expect(getPlainEditorText()).toBe(text)
     })
+
+    it("drops the calculated font size when the text changes", () => {
+        setShow({ a: slide("Verse", [textbox([line("one")], { textFit: "shrinkToFit", autoFontSize: 77 })]), b: slide("Chorus", [textbox([line("two")], { textFit: "shrinkToFit", autoFontSize: 88 })]) })
+        edit("one", "one with a lot more text")
+        const items = Object.values(slides()).map((a) => a.items[0])
+        expect(items.map((a) => a.textFit)).toEqual(["shrinkToFit", "shrinkToFit"])
+        expect(items.map((a) => a.autoFontSize)).toEqual([undefined, 88])
+    })
 })
