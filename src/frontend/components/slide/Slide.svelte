@@ -216,6 +216,8 @@
         }, 100)
     }
 
+    $: refreshListBox = $refreshListBoxes >= 0 && $refreshListBoxes !== index && layoutSlides[$refreshListBoxes]?.id === layoutSlide.id
+
     let profile = getAccess("shows")
     $: isFake = layoutSlide?.id === "fake_empty"
     $: isGroupLocked = isSlideLocked(showId, layoutSlide.id, show)
@@ -466,7 +468,7 @@
     {#if viewMode === "list" && !noQuickEdit}
         <hr />
         <div class="quickEdit" style="font-size: {(-1.1 * $slidesOptions.columns + 12) / 6}em;" data-index={index} on:mousedown|stopPropagation>
-            {#key $refreshListBoxes >= 0 && $refreshListBoxes !== index}
+            {#key refreshListBox}
                 {#if slide.items}
                     {#each itemsList as item, itemIndex}
                         {#if item?.lines}
