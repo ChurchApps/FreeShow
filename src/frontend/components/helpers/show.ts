@@ -161,7 +161,6 @@ export function getGroupName({ show, showId }: { show: Show | null; showId: stri
 
 // sort by order when just one layout
 function getSortedLayoutSlides(show: Show) {
-    // "keysToID" returns new slide objects, so the content does not have to be cloned (this runs for every slide on every change)
     let slides = keysToID(show.slides || {})
     if (Object.keys(show.layouts || {}).length > 1) return slides
 
