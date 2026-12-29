@@ -834,7 +834,12 @@
             const from = visibleLines.start
             if (from === null) return
 
-            b.push({ from, to: from + amount, color: o.color, styleLines: amount })
+            const lineCount = item?.lines?.length || 0
+            const to = Math.min(from + amount, lineCount)
+            // no selection when all the lines are displayed
+            if (from === 0 && to === lineCount) return
+
+            b.push({ from, to, color: o.color, styleLines: amount })
         })
 
         // output with fewest style lines on top
