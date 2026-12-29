@@ -9,7 +9,7 @@ import { OutputBounds } from "./OutputBounds"
 import { OutputFade } from "./OutputFade"
 
 export class OutputVisibility {
-    static async toggleOutputs(data: { outputs: (Output & { id: string })[]; state: boolean; force?: boolean; autoStartup?: boolean; autoPosition?: boolean; fadeDurations?: { [id: string]: number } }) {
+    static async toggleOutputs(data: { outputs: (Output & { id: string })[]; state: boolean; force?: boolean; autoStartup?: boolean; autoPosition?: boolean }) {
         const newStates: { id: string; active: boolean | "invisible" }[] = []
 
         // list order decides stacking; offscreen outputs are created first (awaited) so displayed ones can join their render
@@ -24,14 +24,14 @@ export class OutputVisibility {
 
         data.outputs.forEach((output) => {
             const autoPosition = output.boundsLocked ? false : data.autoPosition
-            const newState = OutputVisibility.toggleOutput(output, data.state, data.autoStartup, autoPosition, data.force, data.fadeDurations?.[output.id])
+            const newState = OutputVisibility.toggleOutput(output, data.state, data.autoStartup, autoPosition, data.force)
             newStates.push({ id: output.id, active: newState })
         })
 
         toApp(OUTPUT, { channel: "OUTPUT_STATE", data: newStates })
     }
 
-    static toggleOutput(output: Output & { id: string }, state: boolean, autoStartup?: boolean, autoPosition?: boolean, force?: boolean, fadeDuration = 0) {
+    static toggleOutput(output: Output & { id: string }, state: boolean, autoStartup?: boolean, autoPosition?: boolean, force?: boolean) {
         if (!output?.id) return false
 
         let window: BrowserWindow = OutputHelper.getOutput(output.id)?.window
@@ -61,17 +61,16 @@ export class OutputVisibility {
         const invalidWindowPosition = windowCoveringMain && (autoPosition || autoStartup || this.isAlwaysOnTop(window))
 
         if (state === true && !invalidWindowPosition) {
-            OutputFade.fadeIn(output.id, window, () => this.showWindow(window, output.alwaysOnTop !== false), fadeDuration)
+            OutputFade.fadeIn(output.id, window, () => this.showWindow(window, output.alwaysOnTop !== false))
 
             OutputHelper.Bounds.updateBounds({ id: output.id, bounds })
             return true
         } else {
-            const hide = () => {
+            OutputFade.fadeOut(output.id, window, () => {
                 this.hideWindow(window, output)
                 // returning to capture-only: render at the configured resolution (DPI-corrected)
                 OutputBounds.updateBounds({ id: output.id, bounds: output.bounds })
-            }
-            OutputFade.fadeOut(output.id, window, hide, fadeDuration)
+            })
 
             if (state === true && !autoStartup) toApp(MAIN, { channel: "ALERT", data: "error.display" })
             return false

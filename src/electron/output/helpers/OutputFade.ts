@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron"
 import { isLinux } from "../.."
 import { OutputHelper } from "../OutputHelper"
 
+const FADE_MS = 150
 const STEP_MS = 16
 // window managers on Linux animate windows when shown and hidden (GNOME scales them), keep it transparent during that
 const LINUX_ANIMATION_MS = 200
@@ -14,24 +15,24 @@ export class OutputFade {
         return !!this.active.get(id)?.hiding
     }
 
-    static fadeIn(id: string, window: BrowserWindow, show: () => void, duration: number) {
-        if (!duration || !this.canFade(id, window)) {
+    static fadeIn(id: string, window: BrowserWindow, show: () => void) {
+        if (!this.canFade(id, window)) {
             this.reset(id)
             show()
             return
         }
         if (window.isVisible() && !this.isHiding(id)) return show()
-        this.animate(id, window, true, show, duration)
+        this.animate(id, window, true, show)
     }
 
-    static fadeOut(id: string, window: BrowserWindow, hide: () => void, duration: number) {
+    static fadeOut(id: string, window: BrowserWindow, hide: () => void) {
         if (this.isHiding(id)) return
-        if (!duration || !window.isVisible() || !this.canFade(id, window)) {
+        if (!window.isVisible() || !this.canFade(id, window)) {
             this.reset(id)
             hide()
             return
         }
-        this.animate(id, window, false, hide, duration)
+        this.animate(id, window, false, hide)
     }
 
     static reset(id: string) {
@@ -51,12 +52,13 @@ export class OutputFade {
         return !Object.values(output.captureOptions?.options || {}).some(Boolean)
     }
 
-    private static animate(id: string, window: BrowserWindow, visible: boolean, action: () => void, duration: number) {
+    private static animate(id: string, window: BrowserWindow, visible: boolean, action: () => void) {
         this.remove(id)
         const wasVisible = window.isVisible()
         const from = wasVisible ? window.getOpacity() : 0
         const to = visible ? 1 : 0
-        const startTime = Date.now() + (isLinux && !wasVisible ? LINUX_ANIMATION_MS : 0)
+        const steps = Math.max(1, Math.round(FADE_MS / STEP_MS))
+        let step = isLinux && !wasVisible ? -Math.round(LINUX_ANIMATION_MS / STEP_MS) : 0
 
         if (visible) {
             window.setOpacity(from)
@@ -65,7 +67,7 @@ export class OutputFade {
 
         const timer = setInterval(() => {
             if (window.isDestroyed()) return this.remove(id)
-            const t = Math.max(0, Math.min(1, (Date.now() - startTime) / duration))
+            const t = Math.max(0, Math.min(1, ++step / steps))
             window.setOpacity(from + (to - from) * t)
             if (t < 1) return
             this.remove(id)

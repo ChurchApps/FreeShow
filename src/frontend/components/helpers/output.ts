@@ -133,16 +133,7 @@ export function toggleOutputs(outputIds: string[] | null = null, options: { forc
 
     const autoPosition = options.force ? false : sortedOutputList.length === 1 && !sortedOutputList[0].forcedResolution?.width
 
-    // fade the windows like the slide text
-    const fadeDurations = Object.fromEntries(sortedOutputList.map((a) => [a.id, getTextFadeDuration(a.style)]))
-
-    send(OUTPUT, ["TOGGLE_OUTPUTS"], { outputs: sortedOutputList, state, autoStartup: options.autoStartup, autoPosition, fadeDurations })
-}
-
-function getTextFadeDuration(styleId: string | undefined) {
-    const styleTransition = getCurrentStyle(get(styles), styleId).transition
-    const { type, duration } = getOutputTransitions(null, styleTransition, get(transitionData), false).text
-    return type === "none" ? 0 : (duration ?? 500)
+    send(OUTPUT, ["TOGGLE_OUTPUTS"], { outputs: sortedOutputList, state, autoStartup: options.autoStartup, autoPosition })
 }
 
 export function toggleOutput(id: string) {
