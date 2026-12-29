@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
+    import { createClassComponent } from "svelte/legacy"
     import { OUTPUT } from "../../../../types/Channels"
     import { capturedOutputs, livePrepare, outputs, styles } from "../../../stores"
     import { onStreamFrame } from "../../../utils/streamPort"
@@ -73,7 +74,7 @@
 
     // mounted by hand so removal does not wait on out-transitions inside an if-block
     function mirrorOutput(node: HTMLElement, props: { outputId: string; style: string; preview: boolean }) {
-        const mirror = new Output({ target: node, props: { ...props, mirror: true } })
+        const mirror = createClassComponent({ component: Output, target: node, props: { ...props, mirror: true } })
         return {
             update: (next: typeof props) => mirror.$set(next),
             destroy: () => mirror.$destroy()
@@ -103,8 +104,8 @@
 
 <style>
     .center {
-        display: flex;
         position: relative;
+        display: flex;
         align-items: center;
         justify-content: center;
 
