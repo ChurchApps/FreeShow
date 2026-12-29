@@ -231,7 +231,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
                 })
 
                 // add auto size etc.
-                const textboxKeys = ["auto", "actions", "autoFontSize", "bindings", "chords", "textFit"]
+                const textboxKeys = ["auto", "actions", "bindings", "chords", "textFit"]
                 textboxKeys.forEach((key) => {
                     if (b[key]) item[key] = b[key]
                 })
@@ -263,6 +263,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
                         const newText = newLine.text?.map((a) => a.value).join("") || ""
                         if (oldLine.text?.[0] && (oldLine.text?.map((a) => a.value).join("") || "") !== newText) {
                             oldLine.text = [{ ...oldLine.text[0], value: newText }]
+                            delete oldItem.autoFontSize
                         }
 
                         const oldChords = oldLine.chords || []
