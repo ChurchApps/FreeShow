@@ -10,7 +10,7 @@
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
     import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
-    import { custom } from "../../utils/transitions"
+    import { custom, isPainting } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
     import { clone } from "../helpers/array"
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
@@ -35,6 +35,9 @@
     export let preview = false
     export let styleIdOverride = ""
     export let outOverride: OutData | null = null
+
+    // start checking before the first transition
+    isPainting()
 
     $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
 
