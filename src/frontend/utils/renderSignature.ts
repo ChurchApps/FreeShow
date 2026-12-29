@@ -1,4 +1,4 @@
-﻿import type { Output, Outputs } from "../../types/Output"
+import type { Output, Outputs } from "../../types/Output"
 import { isOutputBound } from "../components/helpers/output"
 
 // Signature of what each output's page draws, from the messages as sent (not the stores, which can be ahead);
