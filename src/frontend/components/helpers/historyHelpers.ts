@@ -541,7 +541,7 @@ export const _updaters = {
             theme.set(id)
 
             setTimeout(() => {
-                if (data.subkey) updateTransparentColors(id)
+                if (data.subkey || data.data?.colors) updateTransparentColors(id)
                 updateThemeValues(get(themes)[id])
             }, 100)
 
