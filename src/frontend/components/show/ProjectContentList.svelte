@@ -278,26 +278,23 @@
                     <div class="listSection" style="{splittedItemsList.color ? `--border-color: ${splittedItemsList.color};` : ''}{isCollapsed && splittedItemsList.items.length > 1 ? 'border-bottom: 3px solid var(--primary-lighter);' : ''}">
                         {#each splittedItemsList.items as show, i}
                             {@const index = show.index ?? 0}
-                            {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
-                            {@const timeEndedAction = show.data?.settings?.timeEndedAction}
-                            {@const providerLink = isProviderProject && isProjectItemLinked(currentProject, show, $providerItemLinks)}
-                            {@const isFirst = i === 0}
-                            {@const isLast = i === splittedItemsList.items.length - 1}
-                            {@const borderRadiusStyle = `${isFirst ? "border-top-right-radius: 10px;" : ""}${isLast ? "border-bottom-right-radius: 10px;" : ""}`}
-                            {@const sectionTime = show.data?.time ? getTimeUntilClock(show.data.time, today) : 0}
-                            {@const isActive = show.type === "section" ? ($focusMode ? $activeFocus.id === show.id : $activeShow?.id === show.id) : false}
-                            {@const isLocked = show.type === "section" && currentProject?.sectionsLocked}
+                            {@const borderRadiusStyle = `${i === 0 ? "border-top-right-radius: 10px;" : ""}${i === splittedItemsList.items.length - 1 ? "border-bottom-right-radius: 10px;" : ""}`}
+                            {@const notLocked = show.type !== "section" || !currentProject?.sectionsLocked}
 
                             {#if isCollapsed && i > 0}
                                 <!-- hide collapsed items (except for the section itself) -->
                             {:else if show.type === "DIVIDER"}
                                 <div style="border-top: 1px solid var(--primary-lighter);margin: 5px 0;"></div>
                             {:else}
-                                <SelectElem id="show" dropAbove={isFirst} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!isLocked} selectable={!isLocked}>
+                                <SelectElem id="show" dropAbove={i === 0} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={notLocked} selectable={notLocked}>
                                     {#if show.type === "section"}
+                                        {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
+                                        {@const timeEndedAction = show.data?.settings?.timeEndedAction}
+                                        {@const sectionTime = show.data?.time ? getTimeUntilClock(show.data.time, today) : 0}
+                                        {@const isActive = $focusMode ? $activeFocus.id === show.id : $activeShow?.id === show.id}
                                         <MaterialButton
                                             {isActive}
-                                            class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
+                                            class="section {projectReadOnly || !notLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
                                             style="{borderRadiusStyle}justify-content: left;background-color: var(--primary-darkest);border-top: 1px solid var(--primary-lighter);padding: 0.1em 1em;{$fullColors ? `background-color: ${show.color || 'var(--primary-darker)'} !important;color: ${getContrast(show.color || '')};` : `background-color: ${fadeColor(show.color || '', 0.2)} !important;color: ${show.color ? brightenDarkColor(show.color) : ''};`}"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
@@ -353,6 +350,7 @@
                                             {/if}
                                         </MaterialButton>
                                     {:else}
+                                        {@const providerLink = isProviderProject && isProjectItemLinked(currentProject, show, $providerItemLinks)}
                                         <ShowButton id={show.id} {show} {index} class={projectReadOnly ? "" : `context #${isProviderProject ? `provider_item${providerLink ? "" : "_unlinked"}` : `project_${getContextMenuId(show.type)}`}`} style={borderRadiusStyle} icon isProject />
                                     {/if}
                                 </SelectElem>

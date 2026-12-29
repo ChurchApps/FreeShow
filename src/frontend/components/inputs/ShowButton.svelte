@@ -6,10 +6,11 @@
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
+    import { outputtedColors } from "../helpers/activeOutput"
     import { history, historyAwait } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { encodeFilePath, getExtension, getFileName, getMedia, getMediaLayerType, getMediaStyle, getMediaType, getVideoDuration, mediaSize, removeExtension } from "../helpers/media"
-    import { findMatchingOut, getActiveOutputs, setOutput } from "../helpers/output"
+    import { getActiveOutputs, setOutput } from "../helpers/output"
     import { loadShows } from "../helpers/setShow"
     import { checkName, getLayoutRef } from "../helpers/show"
     import { playPdf, swichProjectItem, updateOut } from "../helpers/showActions"
@@ -36,11 +37,20 @@
     let { id, show, data = null, index = null, isFirst = false, isProject = false, match = null, searchValue = "", icon = false, class: className, style = "" }: Props = $props()
 
     const type = $derived(show.type || "show")
-    const missingPlayer = $derived(type === "player" && !$playerVideos[id] && !show.data?.id)
-    const name = $derived(type === "show" ? $shows[show.id]?.name : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? (missingPlayer ? id : $playerVideos[id]?.name || show.data?.name || show.data?.id) : show.name)
-    // these are only used once, so no need for a $derived
-    const getShowNumber = () => show?.quickAccess?.number || show?.meta?.number || ""
-    const getShowDuration = () => Number($shows[show.id]?.quickAccess?.duration || show?.scheduleLength || 0)
+    const isPlayerMissing = () => type === "player" && !$playerVideos[id] && !show.data?.id
+    const newName: string = $derived.by(() => {
+        if (type === "show") return $shows[show.id]?.name || ""
+        if (type === "overlay") return $overlays[show.id]?.name || ""
+        if (type === "effect") return $effects[show.id]?.name || ""
+        if (type === "player") return (isPlayerMissing() ? id : $playerVideos[id]?.name || show.data?.name || show.data?.id) || ""
+        if (type === "show_placeholder") return editActive ? show.name || "" : getTemplateName()
+        if (show.name === null && (type === "image" || type === "video")) return removeExtension(getFileName(id))
+        return show.name || ""
+    })
+
+    // the duration is only visible in the project, and the number only in the drawer
+    const showDuration = $derived(isProject ? Number($shows[show.id]?.quickAccess?.duration || show.scheduleLength || 0) : 0)
+    const showNumber = $derived(isProject ? "" : show.quickAccess?.number || show.meta?.number || "")
 
     let profile = getAccess("shows")
     const readOnly = $derived(profile.global === "read" || profile[show.category] === "read")
@@ -49,17 +59,12 @@
     // excerpt of the matching lyrics
     const snippet = $derived(!isProject && match !== null && searchValue.length > 2 ? getTextSnippet($textCache[id] || "", searchValue, show.name) : "")
 
-    $effect.pre(() => {
-        if (missingPlayer) untrack(() => setNotFound(id))
-    })
     function setNotFound(id: string) {
         notFound.update((a) => {
             a.show.push(id)
             return a
         })
     }
-
-    const newName = $derived(name === null && (type === "image" || type === "video") ? removeExtension(getFileName(id)) : name || "")
 
     // WIP similar to focus.ts
     const iconData = $derived.by((): { id: string | null; custom?: boolean; subicon?: string } => {
@@ -90,7 +95,11 @@
 
         return { id: type }
     })
-    const iconID = $derived(iconData.id)
+    const iconProps = $derived.by(() => {
+        const iconId = iconData.id
+        if (show.played) return { id: "check", custom: false, box: iconId === "ppt" ? 50 : 24, color: "#97ff95" }
+        return { id: iconId || (show.locked ? "locked" : "noIcon"), custom: !!iconData.custom, box: iconId === "ppt" ? 50 : 24, color: customIconsColors[iconId || ""] || "" }
+    })
 
     const isActive = $derived.by(() => {
         const selectedItem = $focusMode ? $activeFocus : $activeShow
@@ -212,9 +221,7 @@
     }
 
     const activeOutput = $derived.by(() => {
-        if (!Object.keys($outputs).length) return null
-
-        const color = findMatchingOut(id, $outputs)
+        const color = $outputtedColors.get(id) ?? null
         if (!color || !show.layoutInfo?.name) return color
 
         // only highlight if the set layout is outputted
@@ -222,6 +229,9 @@
         const selectedLayoutId = Object.entries($showsCache[id]?.layouts || {}).find(([_id, a]) => a.name === show.layoutInfo.name)?.[0]
         return $outputs[outputId]?.out?.slide?.layout === selectedLayoutId ? color : null
     })
+
+    const buttonClass = $derived(`context ${className ?? ""}${readOnly ? "_readonly" : ""}`)
+    const buttonStyle = $derived(`font-weight: normal;--outline-color: ${activeOutput || "var(--secondary)"};${isProject && $notFound.show?.includes(id) ? "background-color: rgb(255 0 0 / 0.2);" : ""}${style || ""}`)
 
     let thumbnailPath: string | null = $state("")
     let duration = $state(0)
@@ -231,6 +241,8 @@
         return `pointer-events: none;filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
     }
     $effect.pre(() => {
+        if (isPlayerMissing()) untrack(() => setNotFound(id))
+
         if (id && isMedia) untrack(getThumbnail)
         else {
             thumbnailPath = ""
@@ -278,16 +290,16 @@
 </script>
 
 <div id="show_{id}" class="main" class:isProject class:played={show.played}>
-    <MaterialButton on:click={click} on:dblclick={doubleClick} {isActive} showOutline={activeOutput !== null || !!$playingAudio[id]} class="context {className}{readOnly ? '_readonly' : ''}" style="font-weight: normal;--outline-color: {activeOutput || 'var(--secondary)'};{$notFound.show?.includes(id) && isProject ? 'background-color: rgb(255 0 0 / 0.2);' : ''}{style || ''}" tab>
+    <MaterialButton on:click={click} on:dblclick={doubleClick} {isActive} showOutline={activeOutput !== null || !!$playingAudio[id]} class={buttonClass} style={buttonStyle} tab>
         <div class="row" style={type === "show_placeholder" ? "font-style: italic;" : ""}>
-            <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${getShowNumber() ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
+            <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
                 <div class="icon" class:isMedia style="position: relative;">
                     {#if type === "show_placeholder"}
                         <Icon id="swap" white right />
                     {:else if thumbnailPath}
                         <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={getMediaStyleString()} />
                     {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && !!iconData.custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
+                        <Icon id={iconProps.id} custom={iconProps.custom} box={iconProps.box} color={iconProps.color} white right={!isMedia} boxed={!show.locked} />
                     {/if}
 
                     {#if duration || iconData.subicon}
@@ -300,33 +312,27 @@
                     {/if}
                 </div>
 
-                <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : getTemplateName()) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
+                <HiddenInput value={newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
 
-                {#if isProject}
-                    {#if show.layoutInfo?.name || getShowDuration()}
-                        {#if show.layoutInfo?.name}
-                            <span class="layout" style="opacity: 0.6;font-style: italic;font-size: 0.9em;">{show.layoutInfo.name}</span>
-                        {/if}
-
-                        {#if getShowDuration()}
-                            <span class="layout">{joinTime(secondsToTime(getShowDuration()))}</span>
-                        {/if}
+                {#if isProject && (show.layoutInfo?.name || showDuration)}
+                    {#if show.layoutInfo?.name}
+                        <span class="layout" style="opacity: 0.6;font-style: italic;font-size: 0.9em;">{show.layoutInfo.name}</span>
                     {/if}
-                {:else}
+
+                    {#if showDuration}
+                        <span class="layout">{joinTime(secondsToTime(showDuration))}</span>
+                    {/if}
+                {:else if !isProject && match !== null && ($activeShow?.data?.searchInput ? $activeShow?.id === id : isFirst)}
                     <!-- shows drawer list -->
-                    {#if match !== null && ($activeShow?.data?.searchInput ? $activeShow?.id === id : isFirst)}
-                        <span style="opacity: 0.4;font-size: 0.9em;padding: 0 10px;max-width: 40%;"><T id="tips.show_add_project" /></span>
-                    {/if}
+                    <span style="opacity: 0.4;font-size: 0.9em;padding: 0 10px;max-width: 40%;"><T id="tips.show_add_project" /></span>
                 {/if}
             </span>
 
-            {#if isProject}
-                {#if isActive}
-                    <span class="arrow">
-                        <Icon id="next" white />
-                    </span>
-                {/if}
-            {:else}
+            {#if isProject && isActive}
+                <span class="arrow">
+                    <Icon id="next" white />
+                </span>
+            {:else if !isProject}
                 <span class="cell">
                     <!-- tags -->
                     {#if $special.displayTags}
@@ -342,8 +348,8 @@
                         </span>
                     {/if}
 
-                    {#if getShowNumber() || $special.displayTags}
-                        <span class="number">{getShowNumber()}</span>
+                    {#if showNumber || $special.displayTags}
+                        <span class="number">{showNumber}</span>
                     {/if}
 
                     <span class="date">{data || ""}</span>

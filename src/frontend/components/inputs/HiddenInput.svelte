@@ -29,7 +29,14 @@
         }
     }
 
+    let initiallyEmpty = false
+    let previousId = ""
     $effect.pre(() => {
+        if (id && id !== previousId) {
+            previousId = id
+            initiallyEmpty = !untrack(() => name)
+        }
+
         if ($activeRename === id) {
             edit = id
             setTimeout(() => inputElem?.focus(), 10)
@@ -67,11 +74,6 @@
             return
         }
     }
-
-    let initiallyEmpty = false
-    $effect.pre(() => {
-        if (id) initiallyEmpty = !untrack(() => name)
-    })
 
     const dispatch = createEventDispatcher()
     function change(e: any) {
@@ -122,16 +124,17 @@
         class="edit nocontext _rename name"
     />
 {:else}
-    <p {id} {style} bind:this={nameElem} class="_rename">
-        {#if name.length}
-            {name}
-        {:else}
-            <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed", $dictionary)}</span>
-        {/if}
+    <p {id} {style} bind:this={nameElem} class="_rename" class:unnamed={!name.length}>
+        {name.length ? name : translateText("main.unnamed", $dictionary)}
     </p>
 {/if}
 
 <style>
+    p.unnamed {
+        opacity: 0.5;
+        font-style: italic;
+    }
+
     p {
         margin: 5px;
         width: 100%;

@@ -92,7 +92,7 @@
 </script>
 
 <button
-    {id}
+    id={id?.toString()}
     data-testid={testId}
     bind:this={button}
     class="{variant} {className || ''}"

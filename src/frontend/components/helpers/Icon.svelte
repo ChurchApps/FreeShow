@@ -29,11 +29,13 @@
     let { id, color = "", title = "", size = 1, white = false, right = false, fill = false, custom = false, select = false, selectData = null, box = 24, gradient = false, boxed = false, gradientColor = null, class: className, style = "" }: Props = $props()
 
     const width = $derived(size * (boxed ? 1.2 : 1) + "rem")
-    const iconColor = $derived(boxed && !color ? "#ffffff" : color)
-    const svgStyle = $derived(`${style || ""};${iconColor ? `color: ${iconColor};` : ""}${boxed ? `background-color: ${fadeColor(iconColor, 0.3)};` : ""}min-width: ${width};${boxed ? `min-height: ${width};` : ""}`)
+    const svgStyle = $derived.by(() => {
+        const iconColor = boxed && !color ? "#ffffff" : color
+        return `${style || ""};${iconColor ? `color: ${iconColor};` : ""}${boxed ? `background-color: ${fadeColor(iconColor, 0.3)};` : ""}min-width: ${width};${boxed ? `min-height: ${width};` : ""}`
+    })
 
-    const iconsToBeFlipped = ["back"] // Add more icons that need to be flipped horizontally if needed
-    const flip = $derived(iconsToBeFlipped.includes(id) && $localeDirection === "rtl")
+    // Add more icons that need to be flipped horizontally if needed
+    const flip = $derived(id === "back" && $localeDirection === "rtl")
 
     // one html string is a lot faster than separate blocks, as there can be hundreds of icons
     const content = $derived.by(() => {
