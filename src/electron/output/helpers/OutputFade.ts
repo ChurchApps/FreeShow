@@ -1,11 +1,10 @@
 import type { BrowserWindow } from "electron"
-import { isLinux } from "../.."
 import { OutputHelper } from "../OutputHelper"
 
 const FADE_MS = 150
 const STEP_MS = 16
 
-/** Fades a displayed output window via native opacity on Windows/macOS. */
+/** Fades a displayed output window via native opacity. */
 export class OutputFade {
     private static active = new Map<string, { timer: NodeJS.Timeout; hiding: boolean }>()
 
@@ -36,7 +35,7 @@ export class OutputFade {
     static reset(id: string) {
         this.remove(id)
         const window = OutputHelper.getOutput(id)?.window
-        if (window && !window.isDestroyed() && !isLinux) window.setOpacity(1)
+        if (window && !window.isDestroyed()) window.setOpacity(1)
     }
 
     static remove(id: string) {
@@ -45,7 +44,6 @@ export class OutputFade {
     }
 
     private static canFade(id: string, window: BrowserWindow) {
-        if (isLinux) return false
         const output = OutputHelper.getOutput(id)
         if (!output || output.osr || output.invisible || OutputHelper.renderWindow(output) !== window) return false
         return !Object.values(output.captureOptions?.options || {}).some(Boolean)
