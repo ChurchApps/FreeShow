@@ -1,0 +1,78 @@
+import type { BrowserWindow } from "electron"
+import { OutputHelper } from "../OutputHelper"
+
+const FADE_MS = 150
+const STEP_MS = 16
+
+/** Fades a displayed output window via native opacity. */
+export class OutputFade {
+    private static active = new Map<string, { timer: NodeJS.Timeout; hiding: boolean }>()
+
+    static isHiding(id: string) {
+        return !!this.active.get(id)?.hiding
+    }
+
+    static fadeIn(id: string, window: BrowserWindow, show: () => void) {
+        if (!this.canFade(id, window)) {
+            this.reset(id)
+            show()
+            return
+        }
+        if (window.isVisible() && !this.isHiding(id)) return show()
+        this.animate(id, window, true, show)
+    }
+
+    static fadeOut(id: string, window: BrowserWindow, hide: () => void) {
+        if (this.isHiding(id)) return
+        if (!window.isVisible() || !this.canFade(id, window)) {
+            this.reset(id)
+            hide()
+            return
+        }
+        this.animate(id, window, false, hide)
+    }
+
+    static reset(id: string) {
+        this.remove(id)
+        const window = OutputHelper.getOutput(id)?.window
+        if (window && !window.isDestroyed()) window.setOpacity(1)
+    }
+
+    static remove(id: string) {
+        clearInterval(this.active.get(id)?.timer)
+        this.active.delete(id)
+    }
+
+    private static canFade(id: string, window: BrowserWindow) {
+        const output = OutputHelper.getOutput(id)
+        if (!output || output.osr || output.invisible || OutputHelper.renderWindow(output) !== window) return false
+        return !Object.values(output.captureOptions?.options || {}).some(Boolean)
+    }
+
+    private static animate(id: string, window: BrowserWindow, visible: boolean, action: () => void) {
+        this.remove(id)
+        const wasVisible = window.isVisible()
+        const from = wasVisible ? window.getOpacity() : 0
+        const to = visible ? 1 : 0
+        const steps = Math.max(1, Math.round(FADE_MS / STEP_MS))
+        let step = 0
+
+        if (visible) {
+            window.setOpacity(from)
+            if (!wasVisible) action()
+        }
+
+        const timer = setInterval(() => {
+            if (window.isDestroyed()) return this.remove(id)
+            const t = Math.min(1, ++step / steps)
+            window.setOpacity(from + (to - from) * t)
+            if (t < 1) return
+            this.remove(id)
+            if (!visible) {
+                action()
+                window.setOpacity(1)
+            }
+        }, STEP_MS)
+        this.active.set(id, { timer, hiding: !visible })
+    }
+}

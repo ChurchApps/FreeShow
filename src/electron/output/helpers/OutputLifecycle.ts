@@ -23,6 +23,7 @@ import { OutputHelper } from "../OutputHelper"
 import { MediaLayers } from "./MediaLayers"
 import { setOutputAlwaysOnTop, useOutputPanel } from "./OutputAlwaysOnTop"
 import { OutputPresenter } from "./OutputPresenter"
+import { OutputFade } from "./OutputFade"
 import { OutputVisibility } from "./OutputVisibility"
 import { RenderGroups } from "./RenderGroups"
 
@@ -1548,6 +1549,7 @@ export class OutputLifecycle {
 
     static async removeOutput(id: string, reopen: Output | null = null) {
         this.clearPendingCaptureStart(id)
+        OutputFade.remove(id)
 
         // followers move at once; the remaining class shrinks to its new largest size
         const classmates = RenderGroups.isRegistered(id) ? RenderGroups.classMembers(id).filter((m) => m !== id) : []
