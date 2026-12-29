@@ -12,7 +12,7 @@
         allowEdit?: boolean
         edit?: boolean | string
     }
-    let { value = "", style = "", id, allowEmpty = true, allowEdit = true, edit = $bindable(false) }: Props = $props()
+    let { value = "", style = "", id, allowEmpty = true, allowEdit = true, edit = $bindable() }: Props = $props()
 
     let nameElem: HTMLParagraphElement | undefined = $state()
     let inputElem: HTMLInputElement | undefined = $state()
