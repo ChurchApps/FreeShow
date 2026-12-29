@@ -20,6 +20,8 @@
 
     let currentItems: Item[] = []
     let show = false
+    // new key each time, or Svelte 5 brings back the previous items that are still fading out
+    let showVersion = 0
 
     $: if (overlay?.items !== undefined && JSON.stringify(overlay.items) !== JSON.stringify(currentItems)) updateItems()
 
@@ -32,6 +34,7 @@
         if (timeout) clearTimeout(timeout)
         timeout = setTimeout(() => {
             currentItems = clone(overlay.items || [])
+            showVersion++
             show = true
         })
     }
@@ -55,7 +58,7 @@
     onDestroy(() => clearInterval(updaterInterval))
 </script>
 
-{#key show}
+{#key show && showVersion}
     {#each currentItems as item}
         {#if show && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater)}
             {@const itemTransitionEnabled = (!mirror || preview) && transitionEnabled}

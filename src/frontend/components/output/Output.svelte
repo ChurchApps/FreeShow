@@ -374,6 +374,8 @@
     let previousRefreshVersion = -1
     let pendingSlideRemounts = 0
     let isSlideClearing = false
+    // Svelte 5 would bring back the previous content if a new slide is set while it is still fading out
+    let slideContentVersion = 0
     let slideTimeout: NodeJS.Timeout | null = null
     $: {
         if (previousRefreshVersion >= 0 && refreshVersion !== previousRefreshVersion) {
@@ -393,7 +395,9 @@
             () => {
                 // must change together with the slide, as the content is reused if a new slide is set while still fading out
                 isSlideClearing = isClearing
-                actualSlide = slideActive ? clone(slide) : null
+                const newSlide = slideActive ? clone(slide) : null
+                if (newSlide && !actualSlide) slideContentVersion++
+                actualSlide = newSlide
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)
                 actualCurrentLineId = clone(currentLineId)
@@ -451,14 +455,17 @@
                 <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
             {/if}
         </span>
-    {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
-
-        <!-- metadata -->
-        <!-- {#if !layers.includes("!metadata")} -->
-        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
-        <!-- {/if} -->
     {/if}
+    {#key slideContentVersion}
+        {#if actualSlide && actualSlide.type !== "pdf" && !(actualSlide.type === "ppt" && layers.includes("slide"))}
+            <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+
+            <!-- metadata -->
+            <!-- {#if !layers.includes("!metadata")} -->
+            <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+            <!-- {/if} -->
+        {/if}
+    {/key}
 
     <!-- effects -->
     {#if effectsOverSlide && !layers.includes("!effects")}
