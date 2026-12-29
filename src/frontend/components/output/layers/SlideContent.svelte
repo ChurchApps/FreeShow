@@ -154,7 +154,6 @@
 
     // if anything is outputted & changing to something that's outputted
     let transitioningBetween = false
-    // boxes that are entering with the current change, their text is a part of the box transition
     let enteringBoxes: number[] = []
 
     function finishEntering(generation: number) {

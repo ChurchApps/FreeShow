@@ -12,7 +12,6 @@
     export let isClearing = false
     // outgoing items hold for auto size delay while incoming content calculates font size
     export let incomingNeedsAutoSize = true
-    // the parent is already transitioning, so the same effect should not be applied twice
     export let enteringWithBox = false
     export let leavingWithBox = false
     export let preview = false
