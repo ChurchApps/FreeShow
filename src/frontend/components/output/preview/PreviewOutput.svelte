@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { createClassComponent } from "svelte/legacy"
     import { OUTPUT } from "../../../../types/Channels"
     import { capturedOutputs, livePrepare, outputs, styles } from "../../../stores"
+    import { mountComponent } from "../../../utils/mountComponent.svelte"
     import { onStreamFrame } from "../../../utils/streamPort"
     import { send } from "../../../utils/request"
     import { StreamCanvasRenderer } from "../../drawer/live/streamCanvas"
@@ -74,11 +74,7 @@
 
     // mounted by hand so removal does not wait on out-transitions inside an if-block
     function mirrorOutput(node: HTMLElement, props: { outputId: string; style: string; preview: boolean }) {
-        const mirror = createClassComponent({ component: Output, target: node, props: { ...props, mirror: true } })
-        return {
-            update: (next: typeof props) => mirror.$set(next),
-            destroy: () => mirror.$destroy()
-        }
+        return mountComponent(Output, node, { ...props, mirror: true })
     }
 </script>
 
