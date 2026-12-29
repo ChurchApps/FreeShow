@@ -18,12 +18,12 @@ import { gpuCompositingAvailable, gpuStateSettled } from "../../utils/gpu"
 import { wait } from "../../utils/helpers"
 import { ruleViolation } from "../../utils/ruleCheck"
 import { outputOptions } from "../../utils/windowOptions"
+import type { Output as OutputObject } from "../Output"
 import { OutputHelper } from "../OutputHelper"
 import { MediaLayers } from "./MediaLayers"
 import { setOutputAlwaysOnTop, useOutputPanel } from "./OutputAlwaysOnTop"
 import { OutputPresenter } from "./OutputPresenter"
 import { OutputVisibility } from "./OutputVisibility"
-import { fillsDisplayWithPanel } from "./panelDisplay"
 import { RenderGroups } from "./RenderGroups"
 
 // Tracks timing stages for off-main GPU readback and transmission (in ms)
@@ -1636,17 +1636,7 @@ export class OutputLifecycle {
         const locked = output.boundsLocked === true || output.invisible === true
         const movable = OutputHelper.Bounds.moveEnabled && !locked
 
-        // Linux desktops push normal windows out from under their panel, only a fullscreen window can cover it (and it has to be resizable)
-        const fullscreen = process.platform === "linux" && !movable && output.window.isVisible() && fillsDisplayWithPanel(output.intendedBounds || output.window.getBounds(), screen.getAllDisplays())
-        if (fullscreen) {
-            output.window.setMinimumSize(0, 0)
-            output.window.setMaximumSize(99999, 99999)
-            output.window.setResizable(true)
-            output.window.setMovable(false)
-            output.window.setFullScreen(true)
-            return
-        }
-        if (process.platform === "linux" && output.window.isFullScreen()) output.window.setFullScreen(false)
+        if (this.applyLinuxPanelFullscreen(output, movable)) return
 
         output.window.setResizable(movable)
         output.window.setMovable(movable)
@@ -1659,6 +1649,27 @@ export class OutputLifecycle {
             output.window.setMinimumSize(0, 0)
             output.window.setMaximumSize(99999, 99999)
         }
+    }
+
+    // Linux desktops push normal windows out from under their panel, only a fullscreen window can cover it (and it has to be resizable)
+    private static applyLinuxPanelFullscreen(output: OutputObject, movable: boolean): boolean {
+        if (process.platform !== "linux") return false
+
+        const bounds = output.intendedBounds || output.window.getBounds()
+        const same = (a: Electron.Rectangle, b: Electron.Rectangle) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+        const shouldFullscreen = !movable && output.window.isVisible() && screen.getAllDisplays().some((d) => same(d.bounds, bounds) && !same(d.workArea, d.bounds))
+
+        if (!shouldFullscreen) {
+            if (output.window.isFullScreen()) output.window.setFullScreen(false)
+            return false
+        }
+
+        output.window.setMinimumSize(0, 0)
+        output.window.setMaximumSize(99999, 99999)
+        output.window.setResizable(true)
+        output.window.setMovable(false)
+        output.window.setFullScreen(true)
+        return true
     }
 
     private static closingAllOutputs = false
