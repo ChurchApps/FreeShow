@@ -30,15 +30,17 @@ export function initSpotifyManager() {
     }
     function checkAndFetch() {
         fetchState()
-        // if used recently (less than 5 mins ago)
-        const interval = Date.now() - lastUsed < 300000 ? 1000 : 3000
+        // fetch every second if used recently (less than 5 mins ago), otherwise 3s if running or 5s if closed
+        const interval = !get(spotifyState) ? 5000 : Date.now() - lastUsed < 300000 ? 1000 : 3000
         if (interval !== currentInterval) scheduleFetch(interval)
     }
 
     scheduleFetch(1000)
 
     progressInt = setInterval(() => {
-        spotifyState.update((s) => (s?.isPlaying && s.positionSec < s.durationSec ? { ...s, positionSec: s.positionSec + 0.05 } : s))
+        const s = get(spotifyState)
+        if (!s?.isPlaying || s.positionSec >= s.durationSec) return
+        spotifyState.set({ ...s, positionSec: s.positionSec + 0.05 })
     }, 50)
 }
 
