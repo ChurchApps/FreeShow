@@ -31,6 +31,14 @@ export class OutputBounds {
         const bounds = this.getRenderBounds(output, data.bounds)
 
         this.disableWindowMoveListener()
+
+        // a fullscreen window on Linux ignores new bounds, see OutputLifecycle.updateWindowConstraints()
+        if (process.platform === "linux" && output.window.isFullScreen()) {
+            output.window.setFullScreen(false)
+            // Chromium makes resizable windows matching a display 1px smaller
+            output.window.setResizable(false)
+        }
+
         output.window.setBounds(bounds)
 
         // has to be set twice to work first time
