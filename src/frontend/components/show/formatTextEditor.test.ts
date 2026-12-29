@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+﻿import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Show } from "../../../types/Show"
 
 // the text editor pulls in stores + heavy collaborators; stub them so the parsing can run on a plain show object
@@ -13,7 +13,7 @@ vi.mock("../helpers/history", () => ({ history: (data: any) => (h.show = data.ne
 vi.mock("../helpers/shows", () => ({ _show: () => ({ get: (key = "") => (key ? key.split(".").reduce((value, a) => value?.[a], h.show) : h.show) }) }))
 vi.mock("../helpers/show", () => ({
     getGlobalGroup: (group: string) => group.toLowerCase(),
-    getLayoutRef: () => h.show.layouts.layout.slides.flatMap(({ id }: any) => [{ id }, ...(h.show.slides[id].children || []).map((childId: string) => ({ id: childId }))])
+    getLayoutRef: () => h.show.layouts.layout.slides.filter(Boolean).flatMap(({ id }: any) => [{ id }, ...(h.show.slides[id].children || []).map((childId: string) => ({ id: childId }))])
 }))
 
 import { formatText } from "./formatTextEditor"
@@ -79,10 +79,7 @@ describe("formatText", () => {
 
     it("saves a changed textbox language", () => {
         setShow({
-            a: slide("Verse", [
-                textbox([line("Amazing grace")], { language: "en" }),
-                textbox([line("Grâce merveilleuse")], { language: "fr" })
-            ])
+            a: slide("Verse", [textbox([line("Amazing grace")], { language: "en" }), textbox([line("Grâce merveilleuse")], { language: "fr" })])
         })
         const text = edit(":fr]", ":de]")
         expect(getPlainEditorText()).toBe(text)
@@ -119,6 +116,13 @@ describe("formatText", () => {
         expect(chorus.group).toBe("Chorus")
         expect(chorus.children).toHaveLength(1)
 
+        expect(getPlainEditorText()).toBe(text)
+    })
+
+    it("saves when a layout has an empty slide or no slides", () => {
+        h.show.layouts.layout.slides.push(null)
+        h.show.layouts.other = { name: "Other", notes: "" }
+        const text = edit("sweet the sound", "sweet it sounds")
         expect(getPlainEditorText()).toBe(text)
     })
 })
