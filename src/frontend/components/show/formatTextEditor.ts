@@ -44,6 +44,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
 
     let newLayoutSlides: SlideData[] = []
 
+    const updatedIds = new Set<string>()
     const doneGroupedSlides: { text: string; slides: Slide[] }[] = []
     groupedNewSlides.forEach(({ text: newText, slides: slidesNew }) => {
         let matchFound = false
@@ -58,14 +59,18 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             const id = old.slides[0].id || ""
             newLayoutSlides.push({ id })
 
+            // keep edits when a repeated group appears multiple times and only one copy was changed
+            if (updatedIds.has(id) && old.slides.every((s, i) => getSlideSignature(s) === getSlideSignature(slidesNew[i]))) return
+            updatedIds.add(id)
+
             // update slide content
             newSlides[id] = slidesNew.shift()!
 
-            // set children
+            // set children (reuse existing child IDs when present)
             if (slidesNew.length) {
                 const newChildren: string[] = []
-                slidesNew.forEach((slide) => {
-                    const childId = uid()
+                slidesNew.forEach((slide, i) => {
+                    const childId = show.slides?.[id]?.children?.[i] || uid()
                     newChildren.push(childId)
                     newSlides[childId] = slide
                 })
@@ -234,9 +239,42 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             // newSlides[slideId].items = slide.items
         } else if (show.slides?.[slideId] && itemIndex === 0) {
             // add back full old slide including its style
-            // only if text content is the same ??
             // skip when itemIndex > 0: the newly parsed items must be preserved
+            const parsedTextboxes = getTextboxes(slide.items || [])
             slide = clone(show.slides[slideId])
+            getTextboxesIndexes(slide.items || [])
+                .sort((a, b) => a - b)
+                .forEach((index, i) => {
+                    const oldItem = slide.items[index]
+                    const newItem = parsedTextboxes[i]
+                    if (!oldItem || !newItem) return
+
+                    if (newItem.language) oldItem.language = newItem.language
+                    else delete oldItem.language
+
+                    const oldLines = oldItem.lines || []
+                    const newLines = newItem.lines || []
+                    if (newLines.length !== oldLines.length) return
+
+                    oldLines.forEach((oldLine, j) => {
+                        const newLine = newLines[j]
+                        if (!newLine) return
+
+                        const newText = newLine.text?.map((a) => a.value).join("") || ""
+                        if (oldLine.text?.[0] && (oldLine.text?.map((a) => a.value).join("") || "") !== newText) {
+                            oldLine.text = [{ ...oldLine.text[0], value: newText }]
+                        }
+
+                        const oldChords = oldLine.chords || []
+                        const newChords = newLine.chords || []
+                        if (newChords.length) {
+                            oldLine.chords = newChords.map((c) => oldChords.find((oc) => oc.pos === c.pos && oc.key === c.key) || c)
+                        } else {
+                            delete oldLine.chords
+                        }
+                    })
+                })
+
             newSlides[slideId] = slide
         } else if (parentStyles[slideId]) {
             // newly split and created slide
@@ -323,6 +361,10 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
     // if (!show.settings.template) show.settings.template = "default"
 
     history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+}
+
+function getSlideSignature(slide?: Slide): string {
+    return JSON.stringify(getTextboxes(slide?.items || []).map((item) => [item.language || "", (item.lines || []).map((l) => [l.text?.map((a) => a.value).join("") || "", (l.chords || []).map((c) => [c.pos, c.key])])]))
 }
 
 function getSlide(slideText: string): Slide {
