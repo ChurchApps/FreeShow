@@ -11,7 +11,6 @@
     export let autofocus = false
 
     const dispatch = createEventDispatcher()
-    let timeout: NodeJS.Timeout | null = null
     let backdropEl: HTMLDivElement
     let textareaEl: HTMLTextAreaElement
 
@@ -26,11 +25,7 @@
 
     function input() {
         syncScroll()
-        if (timeout) return
-        timeout = setTimeout(() => {
-            dispatch("edit", value)
-            timeout = null
-        }, 100)
+        dispatch("edit", value)
     }
 
     function change() {
@@ -67,7 +62,7 @@
             {@html highlightedText}
         </div>
     </div>
-    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:paste={() => requestAnimationFrame(syncScroll)} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
+    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:blur on:paste={() => requestAnimationFrame(syncScroll)} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
 </div>
 
 <style>

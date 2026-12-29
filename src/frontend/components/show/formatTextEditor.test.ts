@@ -125,4 +125,15 @@ describe("formatText", () => {
         const text = edit("sweet the sound", "sweet it sounds")
         expect(getPlainEditorText()).toBe(text)
     })
+    it("keeps slide data when a slide is temporarily removed while typing", () => {
+        setShow({ a: slide("Verse", [textbox([line("one")])]), b: slide("Chorus", [textbox([line("two")])]) })
+        const baseShow = structuredClone(h.show)
+        const text = getPlainEditorText()
+
+        formatText("[Verse]\none", "show", 0, { baseShow })
+        expect(Object.keys(slides())).toEqual(["a"])
+
+        formatText(text, "show", 0, { baseShow })
+        expect(h.show).toEqual(baseShow)
+    })
 })

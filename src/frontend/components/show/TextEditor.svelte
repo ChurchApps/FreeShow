@@ -1,11 +1,14 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
+    import { uid } from "uid"
     import type { Show } from "../../../types/Show"
     import { getQuickExample } from "../../converters/txt"
-    import { activePopup, textEditZoom } from "../../stores"
+    import { activePopup, activeShow, showsCache, textEditZoom } from "../../stores"
     import { transposeText } from "../../utils/chordTranspose"
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
+    import { clone } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -17,7 +20,73 @@
     export let currentShow: Show | undefined
 
     let text = ""
-    $: if (currentShow) text = getPlainEditorText("", false, itemIndex)
+    $: updateText(currentShow, itemIndex)
+    function updateText(show: Show | undefined, index: number) {
+        if (!show) return
+
+        if (session) {
+            const isSameSource = session.showId === $activeShow?.id && session.itemIndex === index
+            // keep the text (and cursor) while typing
+            if (isSameSource && (pendingText !== null || show === session.show)) return
+
+            endSession()
+        }
+
+        text = getPlainEditorText("", false, index)
+    }
+
+    // EDITING
+
+    const SAVE_DELAY = 400
+    let session: { id: string; showId: string; itemIndex: number; baseShow: Show; show: Show; savedText: string } | null = null
+    let pendingText: string | null = null
+    let saveTimeout: NodeJS.Timeout | undefined
+
+    function edit(newText: string) {
+        if (!session) {
+            const showId = $activeShow?.id || ""
+            const show = $showsCache[showId]
+            if (!show) return
+
+            session = { id: "text_edit_" + uid(), showId, itemIndex, baseShow: clone(show), show, savedText: text }
+        }
+
+        text = newText
+        pendingText = newText
+
+        // update the slides while typing
+        clearTimeout(saveTimeout)
+        saveTimeout = setTimeout(savePending, SAVE_DELAY)
+    }
+
+    function savePending() {
+        clearTimeout(saveTimeout)
+        if (!session || pendingText === null) return
+
+        const newText = pendingText
+        pendingText = null
+        if (newText === session.savedText) return
+
+        session.savedText = newText
+        formatText(newText, session.showId, session.itemIndex, { baseShow: session.baseShow, override: session.id })
+        session.show = $showsCache[session.showId]
+    }
+
+    function endSession() {
+        savePending()
+        session = null
+    }
+
+    function blur() {
+        // after any "change" event
+        setTimeout(() => {
+            if (!session) return
+            endSession()
+            updateText(currentShow, itemIndex)
+        })
+    }
+
+    onDestroy(endSession)
 
     $: hasLockedSlide = Object.values(currentShow?.slides || {}).some((a) => a?.locked)
     $: isLocked = currentShow?.locked || hasLockedSlide
@@ -47,6 +116,8 @@
         const ctrlKey = e.ctrlKey || e.metaKey ? getNormalizedKey(e) : ""
 
         if (ctrlKey === "f") activePopup.set("find_replace")
+        // the shortcut saves right after this
+        else if (ctrlKey === "s") savePending()
     }
 
     // transpose chords
@@ -60,7 +131,7 @@
     $: showHasChords = Object.values(currentShow?.slides || {}).some((a) => a?.items?.some((a) => a.lines?.some((a) => a.chords)))
 </script>
 
-<HighlightedNotes class="context #editbox_text" disabled={isLocked} style="padding: 30px;padding-bottom: 60px;scroll-padding-bottom: 60px;font-size: {$textEditZoom / 8}em;" placeholder={getQuickExample()} value={text} on:change={(e) => formatText(e.detail, "", itemIndex)} on:keydown={keydown} />
+<HighlightedNotes class="context #editbox_text" disabled={isLocked} style="padding: 30px;padding-bottom: 60px;scroll-padding-bottom: 60px;font-size: {$textEditZoom / 8}em;" placeholder={getQuickExample()} value={text} on:edit={(e) => edit(e.detail)} on:change={savePending} on:blur={blur} on:keydown={keydown} />
 
 <FloatingInputs side="left">
     {#if showHasChords && itemIndex === 0}

@@ -11,9 +11,11 @@ import { isEmpty } from "../helpers/output"
 import { getGlobalGroup } from "../helpers/show"
 import { _show } from "../helpers/shows"
 
-export function formatText(text: string, showId = "", itemIndex = 0) {
+// baseShow: the show before editing started, so saving while typing does not lose data of temporarily removed slides
+// override: history entries with the same value are combined
+export function formatText(text: string, showId = "", itemIndex = 0, { baseShow, override }: { baseShow?: Show; override?: string } = {}) {
     if (!showId) showId = get(activeShow)?.id || ""
-    const show: Show = clone(_show(showId).get())
+    const show: Show = clone(baseShow || _show(showId).get())
     if (!show) return
 
     const newSlidesText = text.split("\n\n")
@@ -360,7 +362,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
     show.slides = newSlidesOrdered
     // if (!show.settings.template) show.settings.template = "default"
 
-    history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+    history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key", ...(override ? { override } : {}) } })
 }
 
 function getSlideSignature(slide?: Slide): string {
