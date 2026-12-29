@@ -226,7 +226,9 @@
     let chordLines: string[] = $state.raw([])
     let chordOnlyLines: boolean[] = $state.raw([])
     $effect.pre(() => {
-        if (chords && (item?.lines || fontSize)) setTimeout(createChordLines)
+        // read both, as the chords depend on the text and on the auto size
+        const hasContent = [item?.lines, fontSize].some(Boolean)
+        if (chords && hasContent) setTimeout(createChordLines)
     })
     function createChordLines() {
         const newChordLines: string[] = []

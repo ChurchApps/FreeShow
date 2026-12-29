@@ -3,7 +3,7 @@
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
     import { removeTagsAndContent } from "../../show/slides"
-    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special } from "../../stores"
+    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special, templates } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -252,11 +252,14 @@
         const items = getItems()
         // dynamic values can use anything from the show, so always update those
         const hasDynamicValues = items.some((item) => getItemText(item).includes("{"))
-        return hasDynamicValues ? clone(items) : keepItems(items)
+        // conditions should be checked again when a slide is shown
+        const hasConditions = items.some((item) => item?.conditions) && !!$outputs
+        return hasDynamicValues || hasConditions ? clone(items) : keepItems(items)
     })
     function getItems() {
         const items = slide.items || []
-        if (!styleTemplateActive) return items
+        // the template of the style might use items from an overlay
+        if (!styleTemplateActive || !$templates || !$overlays) return items
 
         // WIP show scripture style preview as well
         return setTemplateStyle({ id: showId, index }, currentStyle, clone(items), outputId, slide?.customDynamicValues, true)
@@ -361,7 +364,7 @@
                     {#if !altKeyPressed && layoutSlide.overlays?.length && !showAsText}
                         {#each layoutSlide.overlays as id}
                             {#if $overlays[id]?.placeUnderSlide === true}
-                                {#each $overlays[id]?.items || [] as item}
+                                {#each clone($overlays[id]?.items || []) as item}
                                     <Textbox {item} ref={{ type: "overlay", id }} preview miniPreview />
                                 {/each}
                             {/if}
@@ -393,7 +396,7 @@
                     {#if !altKeyPressed && layoutSlide.overlays?.length && !showAsText}
                         {#each layoutSlide.overlays as id}
                             {#if $overlays[id] && !$overlays[id]?.placeUnderSlide}
-                                {#each $overlays[id]?.items || [] as item}
+                                {#each clone($overlays[id]?.items || []) as item}
                                     <Textbox {item} ref={{ type: "overlay", id }} preview miniPreview />
                                 {/each}
                             {/if}

@@ -774,12 +774,13 @@
     // WIP not using transitions at the moment
     let hidden = false
     let hideTimeout: NodeJS.Timeout | null = null
-    $: if (item?.actions?.displayDuration && clickRevealed) {
+    $: displayDuration = item?.actions?.displayDuration || 0
+    $: if (displayDuration && clickRevealed) {
         hidden = false
         if (hideTimeout) clearTimeout(hideTimeout)
         hideTimeout = setTimeout(() => {
             hidden = true
-        }, item.actions.displayDuration * 1000)
+        }, displayDuration * 1000)
     }
 
     $: noTextMode = ref?.type === "template" && $templates[ref?.id]?.settings?.mode === "item"
