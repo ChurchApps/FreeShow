@@ -216,7 +216,6 @@
         }, 100)
     }
 
-    // only the other text boxes of the edited slide have to be recreated (when it's used more than once in the layout)
     $: refreshListBox = $refreshListBoxes >= 0 && $refreshListBoxes !== index && layoutSlides[$refreshListBoxes]?.id === layoutSlide.id
 
     let profile = getAccess("shows")
