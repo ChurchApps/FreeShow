@@ -43,6 +43,7 @@
     onDestroy(() => {
         isDestroyed = true
         if (timeout && typeof timeout !== "boolean") clearTimeout(timeout)
+        if (templateTimeout) clearTimeout(templateTimeout)
         if (loadingTimeout) clearTimeout(loadingTimeout)
         if (lessonsTimeout) clearTimeout(lessonsTimeout)
         if (nextScrollTimeout) clearTimeout(nextScrollTimeout)
@@ -52,6 +53,11 @@
     $: if (showId) fixBrokenMedia()
     function fixBrokenMedia() {
         if (!currentShow) return
+
+        // don't update all shows if there is nothing to fix
+        const hasBrokenMedia = Object.values(currentShow.layouts || {}).some((layout) => Array.isArray(layout.slides) && layout.slides.some((slide) => slide?.background && !currentShow.media?.[slide.background]))
+        if (!hasBrokenMedia) return
+
         showsCache.update((a) => {
             if (!a[showId]) return a
             Object.entries(currentShow.layouts || {}).forEach(([layoutId, layout]) => {
@@ -185,12 +191,17 @@
             })
             .join("|")
 
-        if (templateSignature && templateSignature !== previousTemplateSignature) setTimeout(updateTemplate, 100)
+        if (templateSignature && templateSignature !== previousTemplateSignature) scheduleTemplateUpdate()
         previousTemplateSignature = templateSignature
     }
 
     // update show by its template
-    $: if (showId && loaded) setTimeout(updateTemplate, 100)
+    $: if (showId && loaded) scheduleTemplateUpdate()
+    let templateTimeout: NodeJS.Timeout | null = null
+    function scheduleTemplateUpdate() {
+        if (templateTimeout) clearTimeout(templateTimeout)
+        templateTimeout = setTimeout(updateTemplate, 100)
+    }
     function updateTemplate() {
         if (!loaded) return
 
