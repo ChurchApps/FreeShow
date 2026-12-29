@@ -220,7 +220,9 @@
             scripturesCache.update((a: any) => {
                 if (!a[scriptureId]?.books?.[bookIndex]) return a
 
-                a[scriptureId].books[bookIndex].customName = newName
+                const updated = clone(a[scriptureId])
+                updated.books[bookIndex].customName = newName
+                a[scriptureId] = updated
                 return a
             })
 

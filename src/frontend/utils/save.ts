@@ -42,6 +42,7 @@ import {
     drawSettings,
     drawer,
     drawerTabsData,
+    dataPath,
     driveData,
     driveKeys,
     effects,
@@ -240,7 +241,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         DRIVE_API_KEY: get(driveKeys),
         // CACHES SAVED TO MULTIPLE FILES
         showsCache: get(showsCache),
-        scripturesCache: get(scripturesCache),
+        scripturesCache: getChangedScriptures(),
         deletedShows: get(deletedShows),
         renamedShows: get(renamedShows),
         // CACHES
@@ -552,4 +553,25 @@ const saveList: { [key in SaveList]: any } = {
     deletedDefaults: null,
     syncedOutputs,
     ai: ai
+}
+
+// only save changed scripture files
+let lastSavedScriptures: { [key: string]: any } = {}
+let lastSavedDataPath = ""
+function getChangedScriptures() {
+    if (get(dataPath) !== lastSavedDataPath) {
+        lastSavedScriptures = {}
+        lastSavedDataPath = get(dataPath)
+    }
+
+    const changed: { [key: string]: any } = {}
+    for (const [id, bible] of Object.entries(get(scripturesCache))) {
+        if (lastSavedScriptures[id] === bible) continue
+        changed[id] = lastSavedScriptures[id] = bible
+    }
+
+    return changed
+}
+export function markScriptureSaved(id: string, bible: any) {
+    lastSavedScriptures[id] = bible
 }
