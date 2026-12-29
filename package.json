@@ -52,9 +52,10 @@
         "test:format": "npx prettier --config config/formatting/.prettierrc.yaml --check src scripts",
         "test:svelte": "svelte-check",
         "format:prettier": "npx prettier --config config/formatting/.prettierrc.yaml --write src scripts",
-        "lint": "npm-run-all -s lint:electron lint:frontend lint:styles",
+        "lint": "npm-run-all -s lint:electron lint:frontend lint:svelte lint:styles",
         "lint:electron": "eslint -c config/linting/eslint.electron.json --ext .js,.ts src/electron --fix",
         "lint:frontend": "eslint -c config/linting/eslint.frontend.json --ext .js,.ts src/frontend --fix",
+        "lint:svelte": "eslint -c config/linting/eslint.svelte.js --ext .svelte src/frontend --fix",
         "lint:styles": "npx stylelint 'src/frontend/**/*.{css,scss,svelte}' --config config/linting/.stylelintrc.json"
     },
     "devDependencies": {
@@ -92,6 +93,7 @@
         "eslint-config-prettier": "^8.10.2",
         "eslint-plugin-jsdoc": "^39.9.1",
         "eslint-plugin-prefer-arrow": "^1.2.3",
+        "eslint-plugin-svelte": "^2.46.1",
         "firebase": "^12.15.0",
         "npm-run-all2": "^9.0.1",
         "pdfjs-dist": "^6.5.438",
