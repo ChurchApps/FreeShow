@@ -21,6 +21,9 @@
     let animationFrame: number = 0
     let lastTickTime = 0
 
+    const IDLE_INTERVAL = 100
+    let idleTimeout: NodeJS.Timeout | undefined
+
     // DOM Element references for direct style updates (bypassing Svelte template re-renders)
     let maskEls: (HTMLDivElement | null)[] = []
     let peakEls: (HTMLDivElement | null)[] = []
@@ -58,7 +61,9 @@
 
         // Smooth attack / decay in JS
         const prevSmoothed = smoothedDB[channelIndex] ?? 0
-        const newSmoothed = target > prevSmoothed ? target : prevSmoothed + (target - prevSmoothed) * 0.2
+        let newSmoothed = target > prevSmoothed ? target : prevSmoothed + (target - prevSmoothed) * 0.2
+        // reach the target at some point, so the meter can idle
+        if (newSmoothed - target < 0.0005) newSmoothed = target
         smoothedDB[channelIndex] = newSmoothed
 
         const dBPercentage = newSmoothed * 100
@@ -83,7 +88,12 @@
         }
     }
 
+    // only touch the DOM when a value has changed, as every write triggers a style update
+    let rendered: { mask?: number; peak?: number; active?: boolean; elem?: HTMLElement }[] = []
+
+    // returns true if anything changed
     function updateDOM() {
+        let changed = false
         const rawDbs = getChannelDbs()
 
         if (rawDbs.length !== channelIndices.length) {
@@ -93,6 +103,17 @@
         for (let i = 0; i < rawDbs.length; i++) {
             const rawDb = rawDbs[i]
             const { dbValue, highestDb } = updateMeterChannel(rawDb, i)
+
+            // reset if the elements have been recreated
+            if (!rendered[i] || rendered[i].elem !== maskEls[i]) rendered[i] = { elem: maskEls[i] || undefined }
+            const previous = rendered[i]
+            const active = rawDb > MIN_DB
+            if (previous.mask === dbValue && previous.peak === highestDb && previous.active === active) continue
+
+            changed = true
+            previous.mask = dbValue
+            previous.peak = highestDb
+            previous.active = active
 
             const maskEl = maskEls[i]
             if (maskEl) {
@@ -119,28 +140,33 @@
             }
 
             const dotEl = dotEls[i]
-            if (dotEl) {
-                if (rawDb > MIN_DB) {
-                    dotEl.classList.add("active")
-                } else {
-                    dotEl.classList.remove("active")
-                }
-            }
+            if (dotEl) dotEl.classList.toggle("active", active)
         }
+
+        return changed
     }
 
     onMount(() => {
         function loop(timestamp: number) {
+            // Throttle to ~30fps
+            if (timestamp - lastTickTime >= 33) {
+                lastTickTime = timestamp
+
+                // animation frames keep the window rendering, so check less often while silent
+                if (!updateDOM()) {
+                    idleTimeout = setTimeout(() => (animationFrame = requestAnimationFrame(loop)), IDLE_INTERVAL)
+                    return
+                }
+            }
+
             animationFrame = requestAnimationFrame(loop)
-            if (timestamp - lastTickTime < 33) return // Throttle to ~30fps
-            lastTickTime = timestamp
-            updateDOM()
         }
         animationFrame = requestAnimationFrame(loop)
     })
 
     onDestroy(() => {
         if (animationFrame) cancelAnimationFrame(animationFrame)
+        clearTimeout(idleTimeout)
     })
 
     function getPercentageFromDB(dB: number) {
