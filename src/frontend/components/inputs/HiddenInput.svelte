@@ -1,36 +1,40 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte"
+    import { createEventDispatcher, onMount, untrack } from "svelte"
     import { activeEdit, activePage, activeProject, activeRename, dictionary, projectView } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { listenToWindow } from "../../utils/sharedEvents"
 
-    export let value = ""
-    export let style = ""
-    export let id: string
-    export let allowEmpty = true
-    export let allowEdit = true
+    interface Props {
+        value?: string
+        style?: string
+        id: string
+        allowEmpty?: boolean
+        allowEdit?: boolean
+        edit?: boolean | string
+    }
+    let { value = "", style = "", id, allowEmpty = true, allowEdit = true, edit = $bindable(false) }: Props = $props()
 
-    $: value = edit ? value.replaceAll("  ", " ") : value.trim()
-
-    let nameElem: HTMLParagraphElement, inputElem: HTMLInputElement
-    export let edit: boolean | string = false
-    let prevVal = ""
-    $: if (!edit && !value.length && prevVal.length) value = prevVal
+    let nameElem: HTMLParagraphElement | undefined = $state()
+    let inputElem: HTMLInputElement | undefined = $state()
+    let prevVal = $state("")
+    const name = $derived(edit ? value.replaceAll("  ", " ") : value.trim() || prevVal)
     const click = (e: any) => {
         if (e.target === nameElem) {
             //  || e.target.closest(".contextMenu")
             activeRename.set(id)
-            prevVal = value
+            prevVal = name
             setTimeout(() => inputElem?.focus(), 10)
         } else if (e.target !== inputElem) {
             cancelEdit()
         }
     }
 
-    $: if ($activeRename === id) {
-        edit = id
-        setTimeout(() => inputElem?.focus(), 10)
-        // prevVal = value
-    } else if ($activeRename === null) edit = false
+    $effect.pre(() => {
+        if ($activeRename === id) {
+            edit = id
+            setTimeout(() => inputElem?.focus(), 10)
+        } else if ($activeRename === null) edit = false
+    })
 
     const HOLD_TIME = 700
 
@@ -65,10 +69,9 @@
     }
 
     let initiallyEmpty = false
-    $: if (id) updateState()
-    function updateState() {
-        initiallyEmpty = !value
-    }
+    $effect.pre(() => {
+        if (id) initiallyEmpty = !untrack(() => name)
+    })
 
     const dispatch = createEventDispatcher()
     function change(e: any) {
@@ -86,7 +89,7 @@
         }
     }
 
-    $: editingActive = edit === id && allowEdit
+    const editingActive = $derived(edit === id && allowEdit)
     function cancelEdit() {
         if (!edit && $activeRename === null) return
 
@@ -99,19 +102,18 @@
         activeRename.set(null)
     }
 
-    $: if (editingActive) setTimeout(selectText, 10)
-    function selectText() {
-        inputElem?.select()
+    function selectText(elem: HTMLInputElement) {
+        setTimeout(() => elem.select(), 10)
     }
-</script>
 
-<svelte:window on:mousedown={mousedown} on:mouseup={stopTimeout} on:dragstart={stopTimeout} on:keydown={keydown} />
-<!-- on:contextmenu={click} -->
+    onMount(() => listenToWindow({ mousedown, mouseup: stopTimeout, dragstart: stopTimeout, keydown }))
+</script>
 
 {#if editingActive}
     <input
         bind:this={inputElem}
-        {value}
+        use:selectText
+        value={name}
         on:change={change}
         on:keydown={(e) => {
             // stop space from triggering other keydown events
@@ -121,8 +123,8 @@
     />
 {:else}
     <p {id} {style} bind:this={nameElem} class="_rename">
-        {#if value.length}
-            {value}
+        {#if name.length}
+            {name}
         {:else}
             <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed", $dictionary)}</span>
         {/if}

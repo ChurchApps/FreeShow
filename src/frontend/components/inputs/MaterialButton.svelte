@@ -1,29 +1,38 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte"
+    import { createEventDispatcher, type Snippet } from "svelte"
     import { translateText } from "../../utils/language"
+    import { elementEvents } from "../../utils/sharedEvents"
     import Icon from "../helpers/Icon.svelte"
     import { dictionary } from "../../stores"
 
-    export let variant: "contained" | "outlined" | "text" = "text"
-    export let title = ""
-    export let info = ""
-    export let icon = ""
-    export let iconSize = 1
-    export let white = false
-    export let isActive = false
-    export let showOutline = false
-    export let showHighlight = false
-    export let disabled = false
-    export let gradient = false
-    export let small = false
-    export let tab = false
-    export let red = false
-    let button
+    interface Props {
+        variant?: "contained" | "outlined" | "text"
+        title?: string
+        info?: string
+        icon?: string
+        iconSize?: number
+        white?: boolean
+        isActive?: boolean
+        showOutline?: boolean
+        showHighlight?: boolean
+        disabled?: boolean
+        gradient?: boolean
+        small?: boolean
+        tab?: boolean
+        red?: boolean
+        id?: string | number
+        class?: string
+        style?: string
+        children?: Snippet
+        [key: string]: any
+    }
+    let { variant = "text", title = "", info = "", icon = "", iconSize = 1, white = false, isActive = false, showOutline = false, showHighlight = false, disabled = false, gradient = false, small = false, tab = false, red = false, id, class: className = "", style = "", children, "data-testid": testId }: Props = $props()
+    let button: HTMLButtonElement
 
     // automatically do white icon if no content
-    if (!$$slots.default) white = true
+    const isWhite = $derived(white || !children)
 
-    let ripples: { x: number; y: number; size: number; id: number }[] = []
+    let ripples: { x: number; y: number; size: number; id: number }[] = $state.raw([])
 
     let dispatch = createEventDispatcher()
     function click(e, double = false) {
@@ -83,49 +92,48 @@
 </script>
 
 <button
-    id={$$props.id}
-    data-testid={$$props["data-testid"]}
+    {id}
+    data-testid={testId}
     bind:this={button}
-    class="{variant} {$$props.class || ''}"
+    class="{variant} {className || ''}"
     tabindex={disabled ? -1 : 0}
     aria-disabled={disabled}
     data-title={translateText(title, $dictionary)}
     class:isActive
     class:showOutline
     class:showHighlight
-    class:white
+    class:white={isWhite}
     class:small
     class:tab
     class:red
     {disabled}
     style="
     background: {variant === 'contained' ? (gradient ? 'linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 30%, #d100db 50%, #f0008c 100%)' : 'var(--secondary)') : variant === 'outlined' ? 'var(--primary-darkest)' : 'transparent'};
-    color: {variant === 'contained' ? 'var(--secondary-text)' : white ? 'var(--text)' : 'var(--text)'};
-    border-color: {white ? 'rgb(255 255 255 / 0.08)' : variant === 'outlined' ? 'var(--primary-lighter)' : 'transparent'};
-    {$$props.style || ''}
+    color: {variant === 'contained' ? 'var(--secondary-text)' : 'var(--text)'};
+    border-color: {isWhite ? 'rgb(255 255 255 / 0.08)' : variant === 'outlined' ? 'var(--primary-lighter)' : 'transparent'};
+    {style || ''}
   "
-    on:mousedown={triggerRipple}
-    on:keydown={handleKey}
-    on:click={click}
-    on:dblclick={dblclick}
+    use:elementEvents={{ mousedown: triggerRipple, keydown: handleKey, click, dblclick }}
 >
     {#if icon}
-        <Icon id={icon} size={iconSize} white={white || isActive || variant === "contained"} />
+        <Icon id={icon} size={iconSize} white={isWhite || isActive || variant === "contained"} />
     {/if}
 
-    <slot />
+    {@render children?.()}
 
-    {#if info}
-        <span class="info">{info}</span>
+    {#if info || showHighlight || ripples.length}
+        {#if info}
+            <span class="info">{info}</span>
+        {/if}
+
+        {#if showHighlight}
+            <div class="highlight" class:active={isActive}></div>
+        {/if}
+
+        {#each ripples as { x, y, size, id } (id)}
+            <span class="ripple" style="top: {y}px; left: {x}px; width: {size}px; height: {size}px;" on:animationend={() => handleAnimationEnd(id)} />
+        {/each}
     {/if}
-
-    {#if showHighlight}
-        <div class="highlight" class:active={isActive}></div>
-    {/if}
-
-    {#each ripples as { x, y, size, id } (id)}
-        <span class="ripple" style="top: {y}px; left: {x}px; width: {size}px; height: {size}px;" on:animationend={() => handleAnimationEnd(id)} />
-    {/each}
 </button>
 
 <style>

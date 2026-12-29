@@ -7,42 +7,58 @@
     import icons from "../../values/icons"
     import { fadeColor, hexToHSL, hslToHex } from "./color"
 
-    export let id: string
-    export let color: string = ""
-    export let title = ""
-    export let size = 1
-    export let white = false
-    export let right = false
-    export let fill = false
-    export let custom = false
-    export let select = false
-    export let selectData: Selected | null = null
-    export let box = 24
-    export let gradient = false
-    export let boxed = false
-
-    const gradientId = `icon-gradient-${uid(5)}`
-    export let gradientColor: string | null = null
-    let baseColor = gradientColor || (gradient ? "#e800f0" : "#f0008c")
-    $: if ($themes[$theme]) updateBaseColor()
-    function updateBaseColor() {
-        if (gradientColor || gradient) return
-        baseColor = $themes[$theme]?.colors?.secondary || "#f0008c"
+    interface Props {
+        id: string
+        color?: string
+        title?: string
+        size?: number
+        white?: boolean
+        right?: boolean
+        fill?: boolean
+        custom?: boolean
+        select?: boolean
+        selectData?: Selected | null
+        box?: number
+        gradient?: boolean
+        boxed?: boolean
+        gradientColor?: string | null
+        class?: string
+        style?: string
+        [key: string]: any
     }
+    let { id, color = "", title = "", size = 1, white = false, right = false, fill = false, custom = false, select = false, selectData = null, box = 24, gradient = false, boxed = false, gradientColor = null, class: className, style = "" }: Props = $props()
 
-    // smaller change
-    $: hsl = hexToHSL(baseColor)
-    $: colorStart = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 15, 100)) : hslToHex(340, hsl.s, Math.min(hsl.l + 15, 100))) : hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 6, 100)) // lighter
-    $: colorMid = baseColor
-    $: colorEnd = gradient ? (gradientColor ? hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 30, 0)) : hslToHex(270, hsl.s, Math.max(hsl.l - 30, 0))) : hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 6, 0)) // darker
-
-    $: width = size * (boxed ? 1.2 : 1) + "rem"
-    $: height = size * (boxed ? 1.2 : 1) + "rem"
-
-    $: icon = custom || !icons[id] ? customIcons[id] : icons[id]
+    const width = $derived(size * (boxed ? 1.2 : 1) + "rem")
+    const iconColor = $derived(boxed && !color ? "#ffffff" : color)
+    const svgStyle = $derived(`${style || ""};${iconColor ? `color: ${iconColor};` : ""}${boxed ? `background-color: ${fadeColor(iconColor, 0.3)};` : ""}min-width: ${width};${boxed ? `min-height: ${width};` : ""}`)
 
     const iconsToBeFlipped = ["back"] // Add more icons that need to be flipped horizontally if needed
-    const flip = $localeDirection === "rtl" && iconsToBeFlipped.includes(id)
+    const flip = $derived(iconsToBeFlipped.includes(id) && $localeDirection === "rtl")
+
+    // one html string is a lot faster than separate blocks, as there can be hundreds of icons
+    const content = $derived.by(() => {
+        const icon = (custom || !icons[id] ? customIcons[id] : icons[id]) || icons.noIcon
+        return white ? icon : getGradientIcon(icon)
+    })
+
+    let gradientId = ""
+    function getGradientIcon(icon: string) {
+        if (!gradientId) gradientId = `icon-gradient-${uid(5)}`
+
+        const baseColor = gradientColor || (gradient ? "#e800f0" : $themes[$theme]?.colors?.secondary || "#f0008c")
+        const hsl = hexToHSL(baseColor)
+
+        // smaller change
+        let colorStart = hslToHex(hsl.h, hsl.s, Math.min(hsl.l + 6, 100)) // lighter
+        let colorEnd = hslToHex(hsl.h, hsl.s, Math.max(hsl.l - 6, 0)) // darker
+        if (gradient) {
+            colorStart = hslToHex(gradientColor ? hsl.h : 340, hsl.s, Math.min(hsl.l + 15, 100))
+            colorEnd = hslToHex(gradientColor ? hsl.h : 270, hsl.s, Math.max(hsl.l - 30, 0))
+        }
+
+        const stops = `<stop offset="0%" stop-color="${colorStart}"></stop><stop offset="50%" stop-color="${baseColor}"></stop><stop offset="100%" stop-color="${colorEnd}"></stop>`
+        return `<defs><linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="100%">${stops}</linearGradient></defs><g fill="url(#${gradientId})">${icon}</g>`
+    }
 
     const click = () => {
         if (!select) return
@@ -50,46 +66,15 @@
         if (selectData && !$selected.data.includes(selectData.data[0])) selected.set(selectData)
         activePopup.set("icon")
     }
-
-    $: if (boxed && !color) color = "#ffffff"
 </script>
 
 {#if select}
-    <svg class={$$props.class} class:flip class:white class:right class:fill class:select class:boxed on:click={click} on:keydown={triggerClickOnEnterSpace} tabindex={0} role="button" style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
-        {#if !white && colorMid && colorEnd && colorStart}
-            <defs>
-                <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <!-- <stop offset="0%" stop-color="#f0008c" />
-                    <stop offset="50%" stop-color="#e800f0" />
-                    <stop offset="100%" stop-color="#8000f0" /> -->
-                    <stop offset="0%" stop-color={colorStart} />
-                    <stop offset="50%" stop-color={colorMid} />
-                    <stop offset="100%" stop-color={colorEnd} />
-                </linearGradient>
-            </defs>
-            <g fill={`url(#${gradientId})`}>
-                {@html icon ? icon : icons.noIcon}
-            </g>
-        {:else}
-            {@html icon ? icon : icons.noIcon}
-        {/if}
+    <svg class={className} class:flip class:white class:right class:fill class:select class:boxed on:click={click} on:keydown={triggerClickOnEnterSpace} tabindex={0} role="button" style={svgStyle} {width} height={width} viewBox="0 0 {box} {box}" data-title={title}>
+        {@html content}
     </svg>
 {:else}
-    <svg class={$$props.class} class:flip class:white class:right class:fill class:boxed style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
-        {#if !white && colorMid && colorEnd && colorStart}
-            <defs>
-                <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color={colorStart} />
-                    <stop offset="50%" stop-color={colorMid} />
-                    <stop offset="100%" stop-color={colorEnd} />
-                </linearGradient>
-            </defs>
-            <g fill={`url(#${gradientId})`}>
-                {@html icon ? icon : icons.noIcon}
-            </g>
-        {:else}
-            {@html icon ? icon : icons.noIcon}
-        {/if}
+    <svg class={className} class:flip class:white class:right class:fill class:boxed style={svgStyle} {width} height={width} viewBox="0 0 {box} {box}" data-title={title}>
+        {@html content}
     </svg>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from "svelte"
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
     import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
@@ -19,86 +20,85 @@
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
 
-    export let id: string
-    export let show: any // ShowList | ShowRef
-    export let data: null | string = null
-    export let index: null | number = null
-    export let isFirst: boolean = false
-    export let isProject: boolean = false
-    $: type = show.type || "show"
-    $: name = type === "show" ? $shows[show.id]?.name : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? ($playerVideos[id] || show.data?.id ? $playerVideos[id]?.name || show.data?.name || show.data?.id : setNotFound(id)) : show.name
-    // export let page: "side" | "drawer" = "drawer"
-    export let match: null | number = null
-    export let searchValue = ""
-    $: showNumber = isProject ? "" : show?.quickAccess?.number || show?.meta?.number || ""
-    $: showDuration = isProject ? $shows[show.id]?.quickAccess?.duration || show?.scheduleLength || 0 : 0
+    interface Props {
+        id: string
+        show: any // ShowList | ShowRef
+        data?: null | string
+        index?: null | number
+        isFirst?: boolean
+        isProject?: boolean
+        match?: null | number
+        searchValue?: string
+        icon?: boolean
+        class?: string
+        style?: string
+    }
+    let { id, show, data = null, index = null, isFirst = false, isProject = false, match = null, searchValue = "", icon = false, class: className, style = "" }: Props = $props()
+
+    const type = $derived(show.type || "show")
+    const missingPlayer = $derived(type === "player" && !$playerVideos[id] && !show.data?.id)
+    const name = $derived(type === "show" ? $shows[show.id]?.name : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? (missingPlayer ? id : $playerVideos[id]?.name || show.data?.name || show.data?.id) : show.name)
+    // these are only used once, so no need for a $derived
+    const getShowNumber = () => show?.quickAccess?.number || show?.meta?.number || ""
+    const getShowDuration = () => Number($shows[show.id]?.quickAccess?.duration || show?.scheduleLength || 0)
 
     let profile = getAccess("shows")
-    let readOnly = profile.global === "read" || profile[show.category] === "read"
+    const readOnly = $derived(profile.global === "read" || profile[show.category] === "read")
 
     // search
-    $: searchStyle = match !== null ? `width: ${match}%;` : ""
     // excerpt of the matching lyrics
-    $: snippet = !isProject && match !== null && searchValue.length > 2 ? getTextSnippet($textCache[id] || "", searchValue, show.name) : ""
+    const snippet = $derived(!isProject && match !== null && searchValue.length > 2 ? getTextSnippet($textCache[id] || "", searchValue, show.name) : "")
 
+    $effect.pre(() => {
+        if (missingPlayer) untrack(() => setNotFound(id))
+    })
     function setNotFound(id: string) {
         notFound.update((a) => {
             a.show.push(id)
             return a
         })
-        return id
     }
 
-    $: newName = name === null && (type === "image" || type === "video") ? removeExtension(getFileName(id)) : name || ""
+    const newName = $derived(name === null && (type === "image" || type === "video") ? removeExtension(getFileName(id)) : name || "")
 
-    export let icon = false
-    let iconID: null | string = null
-    let custom = false
-    let subicon = ""
-    $: {
-        // WIP similar to focus.ts
-        if (icon) {
-            custom = false
-            subicon = ""
-            if (type === "show") {
-                if ($shows[show.id]?.private) iconID = "private"
-                else if ($shows[show.id]?.category && $categories[$shows[show.id].category || ""]) {
-                    custom = true
-                    iconID = $categories[$shows[show.id].category || ""].icon || null
-                } else if ($showsCache[show.id]?.reference?.type === "scripture") {
-                    custom = true
-                    iconID = "scripture"
-                } else if ($showsCache[show.id]?.reference?.type === "calendar") {
-                    custom = true
-                    iconID = "event"
-                } else iconID = "noIcon"
-            } else if (type === "audio") {
-                iconID = "music"
-            } else if (type === "overlay") {
-                if ($overlays[show.id]?.category && $overlayCategories[$overlays[show.id].category || ""]) {
-                    custom = true
-                    iconID = $overlayCategories[$overlays[show.id].category || ""].icon || null
-                    subicon = "overlays"
-                } else {
-                    iconID = "overlays"
-                }
-                // } else if (type === "image" || type === "video") {
-                //     subicon = type
-            } else if (type === "effect") {
-                iconID = "effects"
-            } else if (type === "player" && ($playerVideos[id]?.type === "website" || show.data?.type === "website")) {
-                iconID = "web"
-            }
-            // else if (type === "player") iconID = "live"
-            else iconID = type
+    // WIP similar to focus.ts
+    const iconData = $derived.by((): { id: string | null; custom?: boolean; subicon?: string } => {
+        if (!icon) return { id: null }
+
+        if (type === "show") {
+            if ($shows[show.id]?.private) return { id: "private" }
+
+            const category = $shows[show.id]?.category && $categories[$shows[show.id].category || ""]
+            if (category) return { id: category.icon || null, custom: true }
+
+            const referenceType = $showsCache[show.id]?.reference?.type
+            if (referenceType === "scripture") return { id: "scripture", custom: true }
+            if (referenceType === "calendar") return { id: "event", custom: true }
+            return { id: "noIcon" }
         }
-    }
 
-    $: selectedItem = $focusMode ? $activeFocus : $activeShow
-    $: isActive = index !== null ? selectedItem?.index === index : selectedItem?.id === id
+        if (type === "audio") return { id: "music" }
+
+        if (type === "overlay") {
+            const category = $overlays[show.id]?.category && $overlayCategories[$overlays[show.id].category || ""]
+            if (category) return { id: category.icon || null, custom: true, subicon: "overlays" }
+            return { id: "overlays" }
+        }
+
+        if (type === "effect") return { id: "effects" }
+        if (type === "player" && ($playerVideos[id]?.type === "website" || show.data?.type === "website")) return { id: "web" }
+
+        return { id: type }
+    })
+    const iconID = $derived(iconData.id)
+
+    const isActive = $derived.by(() => {
+        const selectedItem = $focusMode ? $activeFocus : $activeShow
+        return index !== null ? selectedItem?.index === index : selectedItem?.id === id
+    })
 
     // WIP partly duplicate of openShow() in show.ts
-    let editActive = false
+    let editActive: boolean | string = $state(false)
     function click(e: ClickEvent) {
         const { ctrl, shift, target } = e.detail
         if (editActive || ctrl || shift || isActive || target.closest("input")) return
@@ -211,30 +211,32 @@
         historyAwait([id], { id: "SHOWS", newData: { data: [{ id, show: { name } }], replace: true }, location: { page: "drawer" } })
     }
 
-    let activeOutput: string | null = null
-    $: if ($outputs) {
-        activeOutput = findMatchingOut(id)
+    const activeOutput = $derived.by(() => {
+        if (!Object.keys($outputs).length) return null
+
+        const color = findMatchingOut(id, $outputs)
+        if (!color || !show.layoutInfo?.name) return color
 
         // only highlight if the set layout is outputted
-        if (activeOutput && show.layoutInfo?.name) {
-            const outputId = getActiveOutputs($outputs, true, true, true)[0]
-            const selectedLayoutId = Object.entries($showsCache[id]?.layouts || {}).find(([_id, a]) => a.name === show.layoutInfo.name)?.[0]
-            if ($outputs[outputId]?.out?.slide?.layout !== selectedLayoutId) activeOutput = null
+        const outputId = getActiveOutputs($outputs, true, true, true)[0]
+        const selectedLayoutId = Object.entries($showsCache[id]?.layouts || {}).find(([_id, a]) => a.name === show.layoutInfo.name)?.[0]
+        return $outputs[outputId]?.out?.slide?.layout === selectedLayoutId ? color : null
+    })
+
+    let thumbnailPath: string | null = $state("")
+    let duration = $state(0)
+    const isMedia = $derived(type === "image" || type === "video" || type === "player")
+    function getMediaStyleString() {
+        const mediaStyle = isMedia ? getMediaStyle($media[id], undefined) : {} // , $styles[getFirstActiveOutput($outputs)?.style || ""]
+        return `pointer-events: none;filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    }
+    $effect.pre(() => {
+        if (id && isMedia) untrack(getThumbnail)
+        else {
+            thumbnailPath = ""
+            duration = 0
         }
-    }
-
-    $: outline = activeOutput !== null || !!$playingAudio[id]
-
-    let thumbnailPath: string | null = null
-    let duration = 0
-    $: isMedia = type === "image" || type === "video" || type === "player"
-    $: mediaStyle = isMedia ? getMediaStyle($media[id], undefined) : {} // , $styles[getFirstActiveOutput($outputs)?.style || ""]
-    $: mediaStyleString = `pointer-events: none;filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
-    $: if (id && isMedia) getThumbnail()
-    else {
-        thumbnailPath = ""
-        duration = 0
-    }
+    })
     async function getThumbnail() {
         thumbnailPath = ""
         duration = 0
@@ -269,40 +271,46 @@
 
     // placeholder title with index
     // $: showTemplateName = type === "show_placeholder" ? `${translateText("new.placeholder: formats.show")} ${index !== null ? ($editingProjectTemplate ? $projectTemplates[$editingProjectTemplate] : $projects[$activeProject || ""])?.shows?.reduce((c, show, i) => (show.type === "show_placeholder" && i < index ? c + 1 : c), 1) : ""}` : ""
-    $: showPlaceholderShowName = type === "show_placeholder" && show.data?.showId ? $shows[show.data.showId]?.name || "" : ""
-    $: showTemplateName = type === "show_placeholder" ? (show.name && show.name !== "—" ? show.name : translateText("new.placeholder")) + (showPlaceholderShowName ? ` (${showPlaceholderShowName})` : "") : ""
+    function getTemplateName() {
+        const placeholderShowName = show.data?.showId ? $shows[show.data.showId]?.name || "" : ""
+        return (show.name && show.name !== "—" ? show.name : translateText("new.placeholder")) + (placeholderShowName ? ` (${placeholderShowName})` : "")
+    }
 </script>
 
 <div id="show_{id}" class="main" class:isProject class:played={show.played}>
-    <MaterialButton on:click={click} on:dblclick={doubleClick} {isActive} showOutline={outline} class="context {$$props.class}{readOnly ? '_readonly' : ''}" style="font-weight: normal;--outline-color: {activeOutput || 'var(--secondary)'};{$notFound.show?.includes(id) && isProject ? 'background-color: rgb(255 0 0 / 0.2);' : ''}{$$props.style || ''}" tab>
+    <MaterialButton on:click={click} on:dblclick={doubleClick} {isActive} showOutline={activeOutput !== null || !!$playingAudio[id]} class="context {className}{readOnly ? '_readonly' : ''}" style="font-weight: normal;--outline-color: {activeOutput || 'var(--secondary)'};{$notFound.show?.includes(id) && isProject ? 'background-color: rgb(255 0 0 / 0.2);' : ''}{style || ''}" tab>
         <div class="row" style={type === "show_placeholder" ? "font-style: italic;" : ""}>
-            <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
+            <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${getShowNumber() ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
                 <div class="icon" class:isMedia style="position: relative;">
                     {#if type === "show_placeholder"}
                         <Icon id="swap" white right />
                     {:else if thumbnailPath}
-                        <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
+                        <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={getMediaStyleString()} />
                     {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
+                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && !!iconData.custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
                     {/if}
 
-                    {#if duration}
-                        <span class="duration">{joinTime(secondsToTime(duration))}</span>
-                    {/if}
-                    {#if subicon}
-                        <Icon id={subicon} size={0.7} white style="position: absolute;bottom: -3px;right: 1px;opacity: 0.8;" />
+                    {#if duration || iconData.subicon}
+                        {#if duration}
+                            <span class="duration">{joinTime(secondsToTime(duration))}</span>
+                        {/if}
+                        {#if iconData.subicon}
+                            <Icon id={iconData.subicon} size={0.7} white style="position: absolute;bottom: -3px;right: 1px;opacity: 0.8;" />
+                        {/if}
                     {/if}
                 </div>
 
-                <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : showTemplateName) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
+                <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : getTemplateName()) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
 
                 {#if isProject}
-                    {#if show.layoutInfo?.name}
-                        <span class="layout" style="opacity: 0.6;font-style: italic;font-size: 0.9em;">{show.layoutInfo.name}</span>
-                    {/if}
+                    {#if show.layoutInfo?.name || getShowDuration()}
+                        {#if show.layoutInfo?.name}
+                            <span class="layout" style="opacity: 0.6;font-style: italic;font-size: 0.9em;">{show.layoutInfo.name}</span>
+                        {/if}
 
-                    {#if showDuration && Number(showDuration)}
-                        <span class="layout">{joinTime(secondsToTime(showDuration))}</span>
+                        {#if getShowDuration()}
+                            <span class="layout">{joinTime(secondsToTime(getShowDuration()))}</span>
+                        {/if}
                     {/if}
                 {:else}
                     <!-- shows drawer list -->
@@ -334,8 +342,8 @@
                         </span>
                     {/if}
 
-                    {#if showNumber || $special.displayTags}
-                        <span class="number">{showNumber || ""}</span>
+                    {#if getShowNumber() || $special.displayTags}
+                        <span class="number">{getShowNumber()}</span>
                     {/if}
 
                     <span class="date">{data || ""}</span>
@@ -350,7 +358,7 @@
 
     {#if match !== null}
         <span class="match-indicator" data-title="{match}%">
-            <span class="match-fill" style={searchStyle}></span>
+            <span class="match-fill" style="width: {match}%;"></span>
         </span>
     {/if}
 </div>
