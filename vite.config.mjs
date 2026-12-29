@@ -1,5 +1,6 @@
 import { defineConfig } from "vite"
 import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte"
+import { isIgnoredWarning } from "./svelte.config.mjs"
 
 const production = process.env.NODE_ENV === "production"
 
@@ -11,8 +12,8 @@ export default defineConfig({
                 dev: !production
             },
             onwarn: (warning, handler) => {
-                // disable A11y warnings (Svelte 5 renamed the codes to a11y_*)
-                if (warning.code.startsWith("a11y_")) return
+                // disable A11y & Svelte 4 syntax deprecation warnings
+                if (isIgnoredWarning(warning.code)) return
                 handler(warning)
             }
         })
