@@ -14,7 +14,6 @@ export class OutputSend {
         function sendToWindow(output: Output & { id: string }) {
             if ((msg.data?.id && msg.data.id !== output.id) || !output?.window || output.window.isDestroyed()) return
 
-            // the content is serialized for each window when sent, so it does not have to be cloned here
             let tempMsg: Message = { ...msg }
             if (msg.channel === "OUTPUTS") tempMsg = onlySendToMatchingId(tempMsg, output.id)
             // per-output seq; the page reports the last one it applied
