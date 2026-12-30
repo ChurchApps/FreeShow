@@ -4,11 +4,14 @@ module.exports = {
         es2021: true,
         node: true,
     },
-    plugins: ["svelte3", "@typescript-eslint", "jsdoc", "prefer-arrow"],
+    plugins: ["svelte", "@typescript-eslint", "jsdoc", "prefer-arrow"],
     overrides: [
         {
             files: ["*.svelte"],
-            processor: "svelte3/svelte3",
+            parser: "svelte-eslint-parser",
+            parserOptions: {
+                parser: "@typescript-eslint/parser",
+            },
         },
     ],
     extends: ["plugin:@typescript-eslint/recommended", "plugin:@typescript-eslint/recommended-requiring-type-checking", "prettier"],
@@ -18,9 +21,6 @@ module.exports = {
         ecmaVersion: 2021,
         sourceType: "module",
         extraFileExtensions: [".svelte"],
-    },
-    settings: {
-        "svelte3/typescript": () => require("typescript"),
     },
     rules: {
         "@typescript-eslint/no-floating-promises": "off",
@@ -39,7 +39,5 @@ module.exports = {
         "@typescript-eslint/no-explicit-any": "off",
         "@typescript-eslint/no-unsafe-call": "off",
         "@typescript-eslint/ban-ts-comment": "off",
-        // disable a11y warnings (not working)
-        // "svelte3/valid-compile": ["error", { ignoreWarnings: true }],
     },
 }; // always check js config files before executing!!

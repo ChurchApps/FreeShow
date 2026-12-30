@@ -199,7 +199,7 @@
                 {:else}
                     <div bind:this={scrollElem} on:scroll={handleScrollThrottled} class="scroll" style="flex: 1;min-height: 0;overflow-y: auto;background-color: var(--primary-darker);scroll-behavior: smooth;display: flex;flex-direction: column;">
                         {#if slideView === "lyrics"}
-                            {#each layoutSlides as layoutSlide, i (layoutSlide.id)}
+                            {#each layoutSlides as layoutSlide, i (`${layoutSlide.id}-${i}`)}
                                 {#if !layoutSlide.disabled}
                                     <span style="padding: 5px;{$outShow?.id === $activeShow.id && outNumber === i ? 'background-color: var(--focus);' : ''}" role="button" tabindex="0" on:click={() => playSlide(i)} on:keydown={(e) => (e.key === "Enter" ? playSlide(i) : null)}>
                                         <span class="group" style="opacity: 0.6;font-size: 0.8em;display: flex;justify-content: center;position: relative;">

@@ -9,10 +9,10 @@
     import { initSocket } from "./util/socket"
     import { _set, dictionary, errors, layouts, output, passwordRequiredLayout, selectedLayout, stageLayout } from "./util/stores"
     import { getCurrentSlideText, speakText, stopSpeech } from "./util/tts"
+    // imported directly, because import.meta.url is empty in the bundled client
+    import freeshowLogo from "../../../public/import-logos/freeshow.webp"
 
     initSocket()
-
-    const freeshowLogo = new URL("../../../public/import-logos/freeshow.webp", import.meta.url).href
 
     let inputPassword: string = ""
 

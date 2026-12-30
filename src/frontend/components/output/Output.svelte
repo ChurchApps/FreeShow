@@ -10,7 +10,7 @@
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
     import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
-    import { custom } from "../../utils/transitions"
+    import { custom, isPainting } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
     import { clone } from "../helpers/array"
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
@@ -35,6 +35,9 @@
     export let preview = false
     export let styleIdOverride = ""
     export let outOverride: OutData | null = null
+
+    // start checking before the first transition
+    isPainting()
 
     $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
 
@@ -238,12 +241,20 @@
     $: currentLineId = slide?.id
     const updateLinesTime = $currentWindow === "output" ? 50 : 10
     let linesTimeout: NodeJS.Timeout | null = null
-    $: if (currentLineId) {
+    // "lines" should not be a dependency here, as every update would then schedule the next one forever
+    $: if (currentLineId) scheduleLinesUpdate(slide, currentStyle, $showsCache, $styles, $outputs, $allOutputs)
+    function scheduleLinesUpdate(..._updaters: any[]) {
         // don't update until all outputs has updated their "line" value
         if (linesTimeout) clearTimeout(linesTimeout)
         linesTimeout = setTimeout(() => {
-            lines[currentLineId] = getOutputLines(slide!, currentStyle.lines) // , currentSlide
-            if (slide?.index !== undefined) lines[`${currentLineId}_${slide.index}`] = lines[currentLineId]
+            if (!currentLineId) return
+
+            const newLines = getOutputLines(slide!, currentStyle.lines) // , currentSlide
+            const keys = slide?.index === undefined ? [currentLineId] : [currentLineId, `${currentLineId}_${slide.index}`]
+            const newLinesStr = JSON.stringify(newLines)
+            if (keys.every((key) => JSON.stringify(lines[key]) === newLinesStr)) return
+
+            keys.forEach((key) => (lines[key] = newLines))
         }, updateLinesTime)
     }
 
@@ -374,6 +385,8 @@
     let previousRefreshVersion = -1
     let pendingSlideRemounts = 0
     let isSlideClearing = false
+    // Svelte 5 would bring back the previous content if a new slide is set while it is still fading out
+    let slideContentVersion = 0
     let slideTimeout: NodeJS.Timeout | null = null
     $: {
         if (previousRefreshVersion >= 0 && refreshVersion !== previousRefreshVersion) {
@@ -393,7 +406,9 @@
             () => {
                 // must change together with the slide, as the content is reused if a new slide is set while still fading out
                 isSlideClearing = isClearing
-                actualSlide = slideActive ? clone(slide) : null
+                const newSlide = slideActive ? clone(slide) : null
+                if (newSlide && !actualSlide) slideContentVersion++
+                actualSlide = newSlide
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)
                 actualCurrentLineId = clone(currentLineId)
@@ -451,14 +466,17 @@
                 <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
             {/if}
         </span>
-    {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
-
-        <!-- metadata -->
-        <!-- {#if !layers.includes("!metadata")} -->
-        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
-        <!-- {/if} -->
     {/if}
+    {#key slideContentVersion}
+        {#if actualSlide && actualSlide.type !== "pdf" && !(actualSlide.type === "ppt" && layers.includes("slide"))}
+            <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+
+            <!-- metadata -->
+            <!-- {#if !layers.includes("!metadata")} -->
+            <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+            <!-- {/if} -->
+        {/if}
+    {/key}
 
     <!-- effects -->
     {#if effectsOverSlide && !layers.includes("!effects")}
@@ -476,7 +494,7 @@
         {#if mirror}
             <p class="attributionString">{actualSlide.attributionString.slice(0, 135)}</p>
         {:else}
-            <p class="attributionString" transition:custom={textTransition}>{actualSlide.attributionString.slice(0, 135)}</p>
+            <p class="attributionString" transition:custom|global={textTransition}>{actualSlide.attributionString.slice(0, 135)}</p>
         {/if}
     {/if}
 

@@ -6,7 +6,7 @@
     import { currentWindow, groups, outputs, overlays, scriptureSettings, showsCache, styles, templates, variables } from "../../stores"
     import { wait } from "../../utils/common"
     import { send } from "../../utils/request"
-    import autosize, { getAutoSizeOptions } from "../edit/scripts/autosize"
+    import autosize, { getAutoSizeOptions, type AutosizeTypes } from "../edit/scripts/autosize"
     import { getItemText } from "../edit/scripts/textStyle"
     import { clone } from "../helpers/array"
     import { getActiveOutputs, getAllActiveOutputs, getFirstActiveOutput, getOutputLines, getOutputResolution, percentageStylePos } from "../helpers/output"
@@ -182,95 +182,55 @@
     // grab any template level overrides so we can re-use them later
     let templateStyleOverrides: TemplateStyleOverride[] = []
     let slideData: Slide | null = null
-    let groupTemplateId = ""
     let resolvedTemplateId = ""
-    let scriptureSettingsTemplateId = ""
-    let showReference: any = null
+    let currentShowTemplateId = ""
     let isScriptureContext = false
-    let scriptureTranslationKey = ""
     let styleScriptureTemplateId = ""
-    $: slideData = (() => {
-        if (!ref?.showId) return null
-        const slideId = ref.slideId || ref.id
-        if (!slideId) return null
-        return ($showsCache[ref.showId]?.slides?.[slideId] as Slide) || null
-    })()
-    // remember show-level reference metadata so we can identify scripture flows
-    $: showReference = (() => {
-        if (!ref?.showId) return null
-        return $showsCache[ref.showId]?.reference || null
-    })()
-    $: groupTemplateId = (() => {
-        if (!slideData) return ""
-        const groupId = slideData.globalGroup && slideData.globalGroup !== "none" ? slideData.globalGroup : slideData.group
-        if (!groupId) return ""
+    $: {
+        const isTempScripture = ref?.id === "scripture" || ref?.showId === "temp"
+        const show = ref?.showId ? $showsCache[ref.showId] : null
+        const slideId = ref?.slideId || ref?.id
+
+        slideData = (slideId && show?.slides?.[slideId]) || null
+        currentShowTemplateId = show?.settings?.template || ""
+
+        // remember show-level reference metadata so we can identify scripture flows
+        // (scripture slides can come from drawer preview or a stored show reference)
+        const showReference = show?.reference || null
+        isScriptureContext = isTempScripture || showReference?.type === "scripture"
+
+        // prefer the output-style scripture template when the current output overrides scripture layouts
+        styleScriptureTemplateId = isScriptureContext && outputStyle ? getStyleScriptureTemplate(outputStyle, showReference) : ""
 
         // pick up template supplied by group overrides (if present)
-        return $groups[groupId]?.template || ""
-    })()
-    // scripture slides can come from drawer preview or a stored show reference
-    $: isScriptureContext = (() => {
-        if (ref?.id === "scripture" || ref?.showId === "temp") return true
-        return (showReference?.type || "") === "scripture"
-    })()
-    // translation count dictates which style-specific template should apply
-    $: scriptureTranslationKey = isScriptureContext ? buildScriptureTranslationKey(showReference) : ""
-    // prefer the output-style scripture template when the current output overrides scripture layouts
-    $: styleScriptureTemplateId = (() => {
-        if (!isScriptureContext || !outputStyle) return ""
-        const translationTemplate = scriptureTranslationKey ? (outputStyle[`templateScripture${scriptureTranslationKey}` as keyof Styles] as string | undefined) : undefined
-        return translationTemplate || outputStyle.templateScripture || ""
-    })()
-    // fall back to the template captured when the scripture show was created
-    $: scriptureSettingsTemplateId = (() => {
-        if (ref?.id === "scripture" || ref?.showId === "temp") return $scriptureSettings.template || ""
-        return ""
-    })()
-    // track whether this textbox belongs to the first slide for the active layout
-    let isFirstLayoutSlide = false
-    $: isFirstLayoutSlide = (() => {
-        if (!ref?.showId) return false
-        const slideId = ref.slideId || ref.id
-        if (!slideId) return false
-        const layoutId = ref.layoutId || $showsCache[ref.showId]?.settings?.activeLayout || ""
-        if (!layoutId) return false
-        const layout = $showsCache[ref.showId]?.layouts?.[layoutId]
-        const firstId = layout?.slides?.[0]?.id || ""
-        return !!firstId && firstId === slideId
-    })()
+        const slideGroupId = slideData?.globalGroup && slideData.globalGroup !== "none" ? slideData.globalGroup : slideData?.group
+        const groupTemplateId = slideGroupId ? $groups[slideGroupId]?.template || "" : ""
 
-    function resolveTemplate(baseId: string) {
-        if (!baseId) return ""
-        if (isFirstLayoutSlide) {
-            // templates can specify a dedicated cover/first slide template; pick it when we are on that slide
-            const firstSlideTemplateId = $templates[baseId]?.settings?.firstSlideTemplate || ""
-            if (firstSlideTemplateId) return firstSlideTemplateId
+        // fall back to the template captured when the scripture show was created
+        const scriptureSettingsTemplateId = isTempScripture ? $scriptureSettings.template || "" : ""
+
+        // track whether this textbox belongs to the first slide for the active layout
+        const firstSlideId = show?.layouts?.[ref.layoutId || show.settings?.activeLayout || ""]?.slides?.[0]?.id
+        const isFirstLayoutSlide = !!firstSlideId && firstSlideId === slideId
+
+        // templates can specify a dedicated cover/first slide template; pick it when we are on that slide
+        const resolveTemplate = (baseId: string) => (baseId && isFirstLayoutSlide && $templates[baseId]?.settings?.firstSlideTemplate) || baseId
+
+        if (ref?.type === "template" && ref.id) resolvedTemplateId = ref.id
+        else if (ref?.type === "overlay") resolvedTemplateId = ""
+        else if (slideData?.settings?.template) resolvedTemplateId = slideData.settings.template
+        else {
+            resolvedTemplateId =
+                // favor output-driven templates first so overrides don't bleed between outputs
+                resolveTemplate(isScriptureContext ? styleScriptureTemplateId : outputStyle?.template || "") ||
+                // group templates provide per-group defaults
+                resolveTemplate(groupTemplateId) ||
+                resolveTemplate(currentShowTemplateId) ||
+                // finally fall back to the template captured when the scripture show was generated
+                resolveTemplate(scriptureSettingsTemplateId)
         }
-        return baseId
     }
 
-    $: resolvedTemplateId = (() => {
-        if (ref?.type === "template" && ref.id) return ref.id
-        if (ref?.type === "overlay") return ""
-        if (slideData?.settings?.template) return slideData.settings.template
-
-        // favor output-driven templates first so overrides don't bleed between outputs
-        const styleResolved = resolveTemplate(isScriptureContext ? styleScriptureTemplateId : outputStyle?.template || "")
-        if (styleResolved) return styleResolved
-
-        // group templates provide per-group defaults
-        const groupResolved = resolveTemplate(groupTemplateId)
-        if (groupResolved) return groupResolved
-
-        const showResolved = resolveTemplate(currentShowTemplateId)
-        if (showResolved) return showResolved
-
-        // finally fall back to the template captured when the scripture show was generated
-        const scriptureResolved = resolveTemplate(scriptureSettingsTemplateId)
-        if (scriptureResolved) return scriptureResolved
-
-        return ""
-    })()
     // WIP this will update the output immediately when template changes, but shouldn't update until refreshing
     $: templateStyleOverrides = (() => {
         // ensure overrides follow whichever template actually drives this slide
@@ -278,6 +238,13 @@
 
         return clone($templates[resolvedTemplateId]?.settings?.styleOverrides || [])
     })()
+
+    // translation count dictates which style-specific template should apply
+    function getStyleScriptureTemplate(style: Styles, reference: any) {
+        const translationKey = buildScriptureTranslationKey(reference)
+        const translationTemplate = translationKey ? (style[`templateScripture${translationKey}` as keyof Styles] as string | undefined) : undefined
+        return translationTemplate || style.templateScripture || ""
+    }
 
     // convert translation metadata into the suffix used by templateScripture_* settings
     function buildScriptureTranslationKey(reference: any) {
@@ -303,9 +270,14 @@
         const isText = (target?.type || "text") === "text"
         return target?.textFit || (isText ? "none" : "growToFit")
     }
-    $: isTextboxItem = (item?.type || "text") === "text"
-    $: itemTextFit = getItemTextFit(item)
-    $: hasAutoSize = isStage ? stageAutoSize : itemTextFit !== "none"
+    let isTextboxItem = true
+    let itemTextFit: AutosizeTypes = "none"
+    let hasAutoSize = false
+    $: {
+        isTextboxItem = (item?.type || "text") === "text"
+        itemTextFit = getItemTextFit(item)
+        hasAutoSize = isStage ? stageAutoSize : itemTextFit !== "none"
+    }
 
     let lastRenderedItemKey = ""
     $: stateSignature = `${item?.id || itemIndex}_${resolvedTemplateId}_${item?.style || ""}_${item?.textFit || ""}_${linesStart ?? ""}_${linesEnd ?? ""}_${JSON.stringify(item?.lines || "")}_${JSON.stringify(item?.tracker || "")}`
@@ -365,19 +337,15 @@
             debouncedCalculateAutosize(isStage ? 60 : 0)
         }
     }
-    $: isDynamicText = (stageItem ? getItemText(stageItem) : getItemText(item)).includes("{")
-    $: if (itemElem && loaded && $variables && isDynamicText && (!textTransition || textTransition.show)) {
+    $: if (itemElem && loaded && $variables && (!textTransition || textTransition.show) && getItemText(stageItem || item).includes("{")) {
         debouncedCalculateAutosize(50)
     }
 
     // recalculate auto size if output template is different than show template
-    $: currentShowTemplateId = $showsCache[ref.showId || ""]?.settings?.template || ""
-    $: outputSlide = getFirstActiveOutput($outputs)?.out?.slide
-    $: if (item?.type === "slide_tracker" && outputSlide && (!textTransition || textTransition.show)) debouncedCalculateAutosize(50) // overlay progress update
+    $: if (item?.type === "slide_tracker" && getFirstActiveOutput($outputs)?.out?.slide && (!textTransition || textTransition.show)) debouncedCalculateAutosize(50) // overlay progress update
     $: if ($currentWindow === "output" && outputStyle?.template && outputStyle.template !== currentShowTemplateId && !stageAutoSize && (!textTransition || textTransition.show)) calculateAutosize()
     // else outputTemplateAutoSize = false
 
-    let customTypeRatio = 1
     function deriveCustomTypeRatio() {
         if (isStage) {
             // Search all lines to find disableTemplate items (verse numbers may not be in first line)
@@ -404,7 +372,7 @@
         const verseItemSize = Number(getStyles(verseItemText[0]?.style, true)?.["font-size"] || "") || 0
         return verseItemSize ? verseItemSize / 100 || 1 : 1
     }
-    $: customTypeRatio = deriveCustomTypeRatio()
+    let customTypeRatio = deriveCustomTypeRatio()
 
     let autosizeRunId = 0
     async function calculateAutosize() {
@@ -756,8 +724,6 @@
     }
 
     $: isDisabledVariable = item?.type === "variable" && $variables[item?.variable?.id]?.enabled === false
-    let paddingCorrection = ""
-    $: paddingCorrection = getPaddingCorrection(stageItem)
 
     function press() {
         if ($currentWindow !== "output") return
@@ -778,8 +744,9 @@
     let cssInterval: NodeJS.Timeout | null = null
 
     $: hasCssVar = !!(item?.style?.includes("var(--") || item?.lines?.some((l) => l.text?.some((t) => t.style?.includes("var(--"))))
-    $: if (hasCssVar && !cssInterval) cssInterval = setInterval(() => updateTrigger++, cssIntervalTime)
-    $: if (!hasCssVar && cssInterval) {
+    $: if (hasCssVar) {
+        if (!cssInterval) cssInterval = setInterval(() => updateTrigger++, cssIntervalTime)
+    } else if (cssInterval) {
         clearInterval(cssInterval)
         cssInterval = null
     }
@@ -795,10 +762,13 @@
     // let foregroundFiltersDefault = `${filter ? "filter: " + defaultValues + ";" : ""}${backdropFilter ? "backdrop-filter: " + defaultValues + ";" : ""}`
     // let foregroundFilters = foregroundFiltersValues ? (noTransition ? foregroundFiltersValues : foregroundFiltersDefault) : ""
     // setTimeout(() => (foregroundFilters = foregroundFiltersValues))
-    $: foregroundFilters = `${filter ? "filter: " + filter + ";" : ""}${backdropFilter ? "backdrop-filter: " + backdropFilter + ";" : ""}`
-
-    // fixed letter width
-    $: fixedWidth = item?.type === "timer" || item?.type === "clock" ? "font-feature-settings: 'tnum' 1;" : ""
+    let foregroundFilters = ""
+    let fixedWidth = ""
+    $: {
+        foregroundFilters = `${filter ? "filter: " + filter + ";" : ""}${backdropFilter ? "backdrop-filter: " + backdropFilter + ";" : ""}`
+        // fixed letter width
+        fixedWidth = item?.type === "timer" || item?.type === "clock" ? "font-feature-settings: 'tnum' 1;" : ""
+    }
 
     // display duration
     // WIP not using transitions at the moment
@@ -814,8 +784,6 @@
     }
 
     $: noTextMode = ref?.type === "template" && $templates[ref?.id]?.settings?.mode === "item"
-
-    $: normalWrap = ref?.origin === "powerpoint"
 
     // style Lines selection in center preview
     let highlighedLines: any[] = []
@@ -839,7 +807,7 @@
 
         // output with fewest style lines on top
         highlighedLines = b.sort((a, b) => b.styleLines - a.styleLines)
-    } else {
+    } else if (highlighedLines.length) {
         highlighedLines = []
     }
 </script>
@@ -847,7 +815,7 @@
 <!-- lyrics view must have "width: 100%;height: 100%;" set -->
 <div
     class="item"
-    style="{style ? getCustomStyle(getItemStyle(item?.style, isCroppedItem(item)), customOutputId, styleIdOverride, { $styles }) : 'width: 100%;height: 100%;'};{paddingCorrection}{foregroundFilters}{animationStyle.item || ''}{cssVariables}{fixedWidth}"
+    style="{style ? getCustomStyle(getItemStyle(item?.style, isCroppedItem(item)), customOutputId, styleIdOverride, { $styles }) : 'width: 100%;height: 100%;'};{getPaddingCorrection(stageItem)}{foregroundFilters}{animationStyle.item || ''}{cssVariables}{fixedWidth}"
     class:white={key && !lines?.length}
     class:key
     class:isStage
@@ -865,7 +833,7 @@
     {#if lines && !noTextMode}
         {#if textTransition}
             <div class="textTransitionContainer">
-                {#key `${textTransition.show}-${textTransition.renderVersion}-${itemIndex}`}
+                {#key `${textTransition.show && textTransition.showVersion}-${textTransition.renderVersion}-${itemIndex}`}
                     {#if textTransition.show}
                         <SlideItemTransition {preview} transitionEnabled={textTransition.transitionEnabled} transitioningBetween={textTransition.transitioningBetween} isClearing={textTransition.isClearing} incomingNeedsAutoSize={textTransition.incomingNeedsAutoSize} enteringWithBox={textTransition.enteringWithBox} leavingWithBox={textTransition.leavingWithBox} globalTransition={textTransition.globalTransition} item={{ ...item, autoFontSize: hasAutoSize ? fontSize || item?.autoFontSize : 0 }} lines={textTransition.lines} let:customItem let:customLines>
                             <TextboxLines
@@ -894,7 +862,7 @@
                                 styleOverrides={templateStyleOverrides}
                                 {useOriginalTextColor}
                                 hideContent={hideUntilAutosized}
-                                {normalWrap}
+                                normalWrap={ref?.origin === "powerpoint"}
                                 {highlighedLines}
                                 on:updateAutoSize={calculateAutosize}
                                 {updateDynamicValues}
@@ -930,7 +898,7 @@
                 styleOverrides={templateStyleOverrides}
                 {useOriginalTextColor}
                 hideContent={hideUntilAutosized}
-                {normalWrap}
+                normalWrap={ref?.origin === "powerpoint"}
                 {highlighedLines}
                 on:updateAutoSize={calculateAutosize}
                 {updateDynamicValues}

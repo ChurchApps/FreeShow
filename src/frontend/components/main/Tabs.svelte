@@ -16,10 +16,11 @@
     function openTab() {
         if ($activePage !== "show" && manuallyChanged) return
 
+        // there can be multiple tab lists on one page, so leave ids that do not exist here to the others
         let tabId = $openToolsTab
-        openToolsTab.set("")
-
         if (!tabs[tabId]) return
+
+        openToolsTab.set("")
         active = tabId
 
         checkOverflow()

@@ -51,6 +51,7 @@
     function togglePicker() {
         if (disabled) return
         pickerOpen = !pickerOpen
+        if (pickerOpen) checkOverflow()
     }
     let pickerId: string = "picker_" + uid()
     function mousedown(e: any) {
@@ -137,15 +138,16 @@
         }
     }
 
-    let mounted = false
     let colorElem: HTMLDivElement | undefined
     let isOverflowing = false
     onMount(() => {
-        mounted = true
-
+        if (alwaysVisible) checkOverflow()
+    })
+    // measured when it's needed, as this makes the browser update the layout
+    function checkOverflow() {
         if (!colorElem) return
         isOverflowing = colorElem.getBoundingClientRect().left + colorElem.clientWidth / 2 + 200 > window.innerWidth
-    })
+    }
 
     // GRADIENTS
 
@@ -156,16 +158,18 @@
         return "normal"
     }
 
-    $: disabledColors = $special.disabledColors || []
-    $: disabledGradientColors = $special.disabledColorsGradient || []
+    // the lists are only needed while the picker is visible
+    $: showPicker = pickerOpen || alwaysVisible
+    $: normalColors = getColors(showPicker && selectedMode !== "gradient", defaultColors, $special.customColors, $special.disabledColors, editMode)
+    $: gradientColors = getColors(showPicker && selectedMode === "gradient", defaultGradients, $special.customColorsGradient, $special.disabledColorsGradient, editMode)
+    function getColors(visible: boolean, defaults: any[], customValues: string[] | undefined, disabledValues: string[] | undefined, editMode: boolean) {
+        if (!visible) return { list: [], custom: [], disabled: [] }
+        disabledValues = disabledValues || []
 
-    $: customColors = ($special.customColors || []).map((value) => ({ name: "", value }))
-    $: colorsList = editMode ? [...defaultColors, "BREAK", ...customColors] : [...defaultColors, ...customColors]
-    $: if (!editMode) colorsList = colorsList.filter((a) => !disabledColors.includes(a.value))
-
-    $: customGradients = ($special.customColorsGradient || []).map((value) => ({ name: "", value }))
-    $: gradientColorsList = editMode ? [...defaultGradients, "BREAK", ...customGradients] : [...defaultGradients, ...customGradients]
-    $: if (!editMode) gradientColorsList = gradientColorsList.filter((a) => !disabledGradientColors.includes(a.value))
+        const custom = (customValues || []).map((value) => ({ name: "", value }))
+        const list: any[] = editMode ? [...defaults, "BREAK", ...custom] : [...defaults, ...custom].filter((a) => !disabledValues!.includes(a.value))
+        return { list, custom, disabled: disabledValues }
+    }
 
     // OPACITY
 
@@ -192,7 +196,7 @@
         <span class="underline" />
     {/if}
 
-    {#if pickerOpen || alwaysVisible}
+    {#if showPicker}
         <div class="picker" class:isOverflowing class:alwaysVisible style={noLabel && !isOverflowing ? "left: 0;transform: initial;" : ""}>
             {#if allowGradients || editMode}
                 <Tabs {tabs} bind:active={selectedMode} style="flex: 1;border-top-left-radius: 8px;border-top-right-radius: 8px;" />
@@ -200,15 +204,15 @@
 
             <div class="pickerContent">
                 {#if selectedMode === "gradient"}
-                    {#each gradientColorsList as color}
-                        {@const isCustom = editMode && customGradients.find((a) => a.value === color.value)}
+                    {#each gradientColors.list as color}
+                        {@const isCustom = editMode && gradientColors.custom.find((a) => a.value === color.value)}
 
                         {#if color === "BREAK"}
                             <div style="display: block;margin: 10px;width: 100%;"></div>
                         {:else}
-                            <div class="pickColor" class:active={!editMode && hexValue === color.value} class:disabled={disabledGradientColors.includes(color.value)} data-title={color.name} style="background: {color.value};" tabindex="0" aria-label="Select gradient {color.name || color.value}" on:click={() => selectColor(color.value, true, true)}>
+                            <div class="pickColor" class:active={!editMode && hexValue === color.value} class:disabled={gradientColors.disabled.includes(color.value)} data-title={color.name} style="background: {color.value};" tabindex="0" aria-label="Select gradient {color.name || color.value}" on:click={() => selectColor(color.value, true, true)}>
                                 {#if editMode}
-                                    <div class="hover" class:visible={disabledGradientColors.includes(color.value)}>
+                                    <div class="hover" class:visible={gradientColors.disabled.includes(color.value)}>
                                         <Icon id={isCustom ? "delete" : "disable"} white style="fill: {getContrast(color.value)};" />
                                     </div>
                                 {/if}
@@ -254,15 +258,15 @@
                             <Icon id="close" white />
                         </div>
                     {/if}
-                    {#each colorsList as color}
-                        {@const isCustom = editMode && customColors.find((a) => a.value === color.value)}
+                    {#each normalColors.list as color}
+                        {@const isCustom = editMode && normalColors.custom.find((a) => a.value === color.value)}
 
                         {#if color === "BREAK"}
                             <div style="display: block;margin: 10px;width: 100%;"></div>
                         {:else}
-                            <div data-value={color.value} class="pickColor" class:active={!editMode && hexValue.toLowerCase() === color.value?.toLowerCase()} class:disabled={disabledColors.includes(color.value)} data-title={color.name} tabindex="0" style="background:{color.value};--outline-color: {getContrast(color.value)};" on:click={() => selectColor(color.value, true, true)}>
+                            <div data-value={color.value} class="pickColor" class:active={!editMode && hexValue.toLowerCase() === color.value?.toLowerCase()} class:disabled={normalColors.disabled.includes(color.value)} data-title={color.name} tabindex="0" style="background:{color.value};--outline-color: {getContrast(color.value)};" on:click={() => selectColor(color.value, true, true)}>
                                 {#if editMode}
-                                    <div class="hover" class:visible={disabledColors.includes(color.value)}>
+                                    <div class="hover" class:visible={normalColors.disabled.includes(color.value)}>
                                         <Icon id={isCustom ? "delete" : "disable"} white style="fill: {getContrast(color.value)};" />
                                     </div>
                                 {/if}

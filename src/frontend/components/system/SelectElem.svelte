@@ -1,26 +1,34 @@
 <script lang="ts">
+    import { onMount, type Snippet } from "svelte"
     import { uid } from "uid"
     import type { SelectIds } from "../../../types/Main"
     import type { Media, Slide } from "../../../types/Show"
     import { activeDropId, activeRename, activeShow, disableDragging, os, selected, drawerTabsData, scriptures } from "../../stores"
+    import { elementEvents, listenToWindow } from "../../utils/sharedEvents"
     import { arrayHasData, clone } from "../helpers/array"
     import { _show } from "../helpers/shows"
     import { getLayoutRef } from "../helpers/show"
     import { setShiftAnchor, shiftAnchor } from "../helpers/select"
 
-    export let id: SelectIds
-    export let data: any
-    export let fill = false
-    export let draggable = false
-    export let shiftRange: any[] = []
-    export let onlyRightClickSelect = false
-    export let selectable = true
-    export let trigger: null | "row" | "column" = null
-    export let fileOver = false
-    export let borders: "all" | "center" | "edges" = "all"
-    export let triggerOnHover = false
-    export let dropAbove = false
-    let elem: HTMLElement | undefined
+    interface Props {
+        id: SelectIds
+        data: any
+        fill?: boolean
+        draggable?: boolean
+        shiftRange?: any[]
+        onlyRightClickSelect?: boolean
+        selectable?: boolean
+        trigger?: null | "row" | "column"
+        fileOver?: boolean
+        borders?: "all" | "center" | "edges"
+        triggerOnHover?: boolean
+        dropAbove?: boolean
+        class?: string
+        style?: string
+        children?: Snippet<[{ elem: HTMLElement | undefined }]>
+    }
+    let { id, data, fill = false, draggable = false, shiftRange = [], onlyRightClickSelect = false, selectable = true, trigger = null, fileOver = false, borders = "all", triggerOnHover = false, dropAbove = false, class: className = "", style, children }: Props = $props()
+    let elem: HTMLElement | undefined = $state()
 
     function enter(e: any) {
         if (!selectable || $selected.hoverActive) return
@@ -286,8 +294,8 @@
         return false
     }
 
-    let dragover: null | "start" | "center" | "end" = null
-    let dragActive = false
+    let dragoverPos: null | "start" | "center" | "end" = $state(null)
+    let dragActive = $state(false)
 
     function dragstart() {
         if ($activeRename !== null || $disableDragging) return
@@ -297,45 +305,47 @@
 
     function endDrag() {
         dragActive = false
-        dragover = null
+        dragoverPos = null
         activeDropId.set("")
         if ($selected.id !== id) selected.set({ id, data: [] })
     }
 
     let thisId = "_" + uid(5)
-    $: if ($activeDropId !== thisId) dragover = null
+    const dragover = $derived($activeDropId === thisId ? dragoverPos : null)
     function stopDrag(e) {
         if (e.target?.classList.contains("TriggerBlock") && e.target?.closest("#" + thisId)) return
 
         // TODO: allow dropping over borders (edges)
         // if (e.target?.closest(".selectElem") === elem) return
 
-        dragover = null
+        dragoverPos = null
     }
 
     function dragOver(key: "start" | "center" | "end") {
         if (!selectable) return
-        dragover = key
+        dragoverPos = key
         triggerHoverAction()
         activeDropId.set(thisId)
     }
+
+    onMount(() =>
+        listenToWindow({
+            mousedown: deselect,
+            dragstart,
+            dragend: endDrag,
+            touchend,
+            touchcancel: touchend,
+            click: () => {
+                dragActive = false
+                fileOver = false
+                dragoverPos = null
+                activeDropId.set("")
+            }
+        })
+    )
 </script>
 
-<svelte:window
-    on:mousedown={deselect}
-    on:dragstart={dragstart}
-    on:dragend={endDrag}
-    on:touchend={touchend}
-    on:touchcancel={touchend}
-    on:click={() => {
-        dragActive = false
-        fileOver = false
-        dragover = null
-        activeDropId.set("")
-    }}
-/>
-
-<div {id} data-item={JSON.stringify(data)} {draggable} style={$$props.style} class="selectElem {$$props.class || ''}" class:fill class:isSelected={selectable && $selected.id === id && arrayHasData($selected.data, data)} bind:this={elem} on:mouseenter={enter} on:mousedown={mousedown} on:dragstart={(e) => mousedown(e, true)}>
+<div {id} data-item={JSON.stringify(data)} {draggable} {style} class="selectElem {className || ''}" class:fill class:isSelected={selectable && $selected.id === id && arrayHasData($selected.data, data)} bind:this={elem} use:elementEvents={{ mouseenter: enter, mousedown, dragstart: (e) => mousedown(e, true) }}>
     <!-- on:mouseup={mouseup}
     on:contextmenu={contextmenu} -->
     <!-- TODO: validateDrop(id, $selected.id, true) -->
@@ -360,7 +370,7 @@
             <span id="end" class="TriggerBlock between" />
         </div>
     {/if}
-    <slot {elem} />
+    {@render children?.({ elem })}
 </div>
 
 <style>

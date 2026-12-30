@@ -156,7 +156,7 @@
 
     <!-- black overlay for live preparation/changes -->
     {#if $livePrepare[outputId]}
-        <div class="blackOverlay" transition:fade></div>
+        <div class="blackOverlay" transition:fade|global></div>
     {/if}
 
     <!-- preload CMGSans font -->
@@ -192,6 +192,7 @@
     }
 
     .fill {
+        position: relative;
         height: 100%;
         width: 100%;
         overflow: hidden;

@@ -1,9 +1,11 @@
 <script lang="ts">
+    import { onMount } from "svelte"
     import type { Item, Slide } from "../../../../types/Show"
     import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, overlays, showsCache, templates, variables } from "../../../stores"
     import { startResizing } from "../../../utils/cursor"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
+    import { listenToWindow } from "../../../utils/sharedEvents"
     import { deleteAction } from "../../helpers/clipboard"
     import { isCroppedItem } from "../../helpers/cropping"
     import { history } from "../../helpers/history"
@@ -218,6 +220,8 @@
         }, 60)
     }
 
+    onMount(() => listenToWindow({ mousedown: deselect, keydown, keyup }))
+
     $: customOutputId = getFirstActiveOutput($outputs)?.id || ""
     function getCustomStyle(style: string, outputId = "") {
         if (outputId) {
@@ -276,7 +280,8 @@
     $: isLocked = (ref.type || "show") !== "show" ? false : $showsCache[active || ""]?.locked || isGroupLocked || profile.global === "read" || profile[$showsCache[active || ""]?.category || ""] === "read"
 
     // give CSS access to certain dynamic values
-    $: cssVariables = createCSSVariables($variables)
+    $: hasCssVar = JSON.stringify(item || {}).includes("var(--")
+    $: cssVariables = hasCssVar ? createCSSVariables($variables) : ""
 
     const isOptimized = $isOptimizedMode
     let previewCropType: "clip" | "ppt" = "clip"
@@ -335,8 +340,6 @@
 </script>
 
 <!-- on:mouseup={() => chordUp({ showRef: ref, itemIndex: index, item })} -->
-<svelte:window on:mousedown={deselect} on:keydown={keydown} on:keyup={keyup} />
-
 <div
     bind:this={itemElem}
     class={plain ? "editItem" : `editItem item ${isLocked ? "" : "context #edit_box"}`}

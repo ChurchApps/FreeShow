@@ -131,9 +131,9 @@
     }
 
     const actionsList = [
-        { id: "nextAfterMedia", title: translateText("actions.next_after_media"), icon: "forward" },
-        { id: "animate", title: translateText("popup.animate"), icon: "stars" }, // DEPRECATED!!
-        { id: "receiveMidi", title: translateText("actions.play_on_midi"), icon: "play" }
+        { id: "nextAfterMedia", title: "actions.next_after_media", icon: "forward" },
+        { id: "animate", title: "popup.animate", icon: "stars" }, // DEPRECATED!!
+        { id: "receiveMidi", title: "actions.play_on_midi", icon: "play" }
     ]
 
     // WIP MIDI convert into new
@@ -163,14 +163,12 @@
         </div>
     {/if}
 
-    {#each actionsList as action}
-        {#if actions[action.id]}
-            <div class="button white">
-                <Button style="padding: 3px;" redHover title={translateText(`actions.remove: ${action.title}`)} {zoom} on:click={() => changeAction(action.id)}>
-                    <Icon id={action.icon} size={0.9} white />
-                </Button>
-            </div>
-        {/if}
+    {#each actionsList.filter((action) => actions[action.id]) as action}
+        <div class="button white">
+            <Button style="padding: 3px;" redHover title={translateText(`actions.remove: ${translateText(action.title)}`)} {zoom} on:click={() => changeAction(action.id)}>
+                <Icon id={action.icon} size={0.9} white />
+            </Button>
+        </div>
     {/each}
 
     <!-- slide actions -->

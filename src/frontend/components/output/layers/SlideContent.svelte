@@ -53,6 +53,14 @@
     let show = false
     let renderVersion = 0
 
+    // Svelte 5 brings back a block that is still fading out if its key returns, so new content needs a new key
+    let showVersion = 0
+    let boxVersions: number[] = []
+    function showItems() {
+        if (!show) showVersion++
+        show = true
+    }
+
     // Strip text content and computed autoFontSize so we can compare the item/box shell itself
     function getItemBase(item: Item | undefined): Partial<Item> | null {
         if (!item) return null
@@ -275,7 +283,7 @@
             if (timeout) clearTimeout(timeout)
             const gen = ++updateGeneration
             setCurrentState()
-            show = true
+            showItems()
             // keep the state until any entering boxes have been mounted
             timeout = setTimeout(() => finishEntering(gen))
             return
@@ -326,7 +334,7 @@
         if (!hasTransitioningItems && currentSlide.items.length > 0) {
             // Just update the context without triggering transitions
             setCurrentState()
-            show = true
+            showItems()
             transitioningBetween = false
             enteringBoxes = []
             return
@@ -341,7 +349,7 @@
                 if (gen !== updateGeneration) return
                 renderVersion++
                 setCurrentState()
-                show = true
+                showItems()
                 transitioningBetween = false
                 enteringBoxes = []
             }
@@ -372,6 +380,7 @@
                 // Only include items that need transitioning in currentItems
                 // Persistent items are rendered separately
                 enteringBoxes = newBoxes
+                newBoxes.forEach((i) => (boxVersions[i] = (boxVersions[i] || 0) + 1))
                 setCurrentState()
 
                 // wait until half transition duration of previous items have passed as it looks better visually
@@ -380,7 +389,7 @@
 
                     const showSlide = () => {
                         if (gen !== updateGeneration) return
-                        show = true
+                        showItems()
 
                         // wait for between to set in transition
                         timeout = setTimeout(() => finishEntering(gen))
@@ -521,7 +530,7 @@
             <!-- Keep outer item/box mounted across slides when its base properties match; transition inner text content if only lines changed -->
             {@const itemBox = getItemBase(item) || item}
             {@const boxChanged = !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
-            {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
+            {#key `${boxChanged ? show : true}-${renderVersion}-${boxVersions[index] || 0}-${index}-${JSON.stringify(itemBox)}`}
                 {#if (!boxChanged && !enteringBoxes.includes(index)) || show}
                     <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
                         <Textbox
@@ -533,6 +542,7 @@
                             textTransition={show || !boxChanged
                                 ? {
                                       show,
+                                      showVersion,
                                       renderVersion,
                                       transitionEnabled,
                                       transitioningBetween,

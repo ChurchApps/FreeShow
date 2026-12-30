@@ -70,11 +70,40 @@ export const easings: any[] = [
     // { value: "quint", label: "easings.quint", function: quintInOut },
 ]
 
+// Svelte 5 transitions end on animation events, so they get stuck in a window that isn't painting (like an output that hasn't been shown yet)
+let waitingSince = 0
+export function isPainting() {
+    if (waitingSince) return performance.now() - waitingSince < 1000
+
+    waitingSince = performance.now()
+    let previousFrame = 0
+    let framesInRow = 0
+
+    // a hidden window can still paint a single frame when the content changes
+    const checkFrame = () => {
+        const now = performance.now()
+        framesInRow = now - previousFrame < 200 ? framesInRow + 1 : 1
+        previousFrame = now
+
+        if (framesInRow > 3) waitingSince = 0
+        else requestAnimationFrame(checkFrame)
+    }
+    requestAnimationFrame(checkFrame)
+
+    return true
+}
+
 // : Transition
-export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any) {
-    const customTransition = { ...transitions[type as TransitionType](node, customData), duration: type === "none" ? 0 : duration, easing: easings.find((a) => a.value === easing)?.function || linear, delay }
-    // if (type === "crossfade") customTransition.key = "a"
-    return customTransition
+export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any, { direction = "both" }: { direction?: "in" | "out" | "both" } = {}) {
+    const getTransition = () => {
+        const customTransition = { ...transitions[type as TransitionType](node, customData), duration: type === "none" ? 0 : duration, easing: easings.find((a) => a.value === easing)?.function || linear, delay }
+        if (!isPainting()) return { ...customTransition, duration: 0, delay: 0 }
+        // if (type === "crossfade") customTransition.key = "a"
+        return customTransition
+    }
+
+    // Svelte 5 reuses the first result when an element fades out again, a function is called each time (to get the current opacity)
+    return direction === "both" ? getTransition() : getTransition
 }
 
 export function updateTransition(data: API_transition) {

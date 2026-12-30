@@ -3,7 +3,7 @@
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
     import { removeTagsAndContent } from "../../show/slides"
-    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special, styles } from "../../stores"
+    import { activeEdit, activePage, activeShow, activeTimers, editMode, effects, focusMode, fullColors, groups, isOptimizedMode, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slideDeleteHighlight, slideNotesActive, slidesOptions, slideTimers, special, templates } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -11,11 +11,13 @@
     import MediaLoader from "../drawer/media/MediaLoader.svelte"
     import Editbox from "../edit/editbox/Editbox.svelte"
     import { shouldItemBeShown } from "../edit/scripts/itemHelpers"
-    import { clone } from "../helpers/array"
+    import { getItemText } from "../edit/scripts/textStyle"
+    import { activeOutput } from "../helpers/activeOutput"
+    import { clone, createStableValue } from "../helpers/array"
     import { getContrast, hexToRgb, splitRgb } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import { getMedia, getMediaCached, getMediaStyle, mediaSize } from "../helpers/media"
-    import { allOutputsHasStyleTemplate, getActiveOutputs, getFirstActiveOutput, getResolution, getSlideFilter, setTemplateStyle } from "../helpers/output"
+    import { getSlideFilter, setTemplateStyle } from "../helpers/output"
     import { getGroupName, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import Effect from "../output/effects/Effect.svelte"
@@ -26,71 +28,90 @@
     import Textbox from "./Textbox.svelte"
     import Zoomed from "./Zoomed.svelte"
 
-    export let showId: string
-    export let slide: Slide
-    export let layoutSlide: SlideData
-    export let layoutSlides: SlideData[] = []
-    export let show: Show
-    export let color: string | null = slide.color
-    export let index: number
-    export let columns = 1
-    export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null = null
-    export let active = false
-    export let focused = false
-    export let list = false
-    export let endIndex: null | number = null
-    export let icons = false
-    export let noQuickEdit = false
-    export let altKeyPressed = false
-    export let disableThumbnails = false
-    export let centerPreview = false
+    interface Props {
+        showId: string
+        slide: Slide
+        layoutSlide: SlideData
+        layoutSlides?: SlideData[]
+        show: Show
+        color?: string | null
+        index: number
+        columns?: number
+        output?: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null
+        active?: boolean
+        focused?: boolean
+        list?: boolean
+        endIndex?: null | number
+        icons?: boolean
+        noQuickEdit?: boolean
+        altKeyPressed?: boolean
+        disableThumbnails?: boolean
+        centerPreview?: boolean
+    }
+    let { showId, slide, layoutSlide, layoutSlides = [], show, color: layoutColor = slide.color, index, columns = 1, output = null, active = false, focused = false, list = false, endIndex = null, icons = false, noQuickEdit = false, altKeyPressed = false, disableThumbnails = false, centerPreview = false }: Props = $props()
 
-    $: isLessons = show?.reference?.type === "lessons"
+    // the whole show is updated when anything in it is changed (e.g. when typing in one of the slides),
+    // so only strings/numbers/booleans or stable values are derived here, then a slide does not update when nothing in it has changed
 
-    $: viewMode = isLessons ? "grid" : $slidesOptions.mode || "grid"
-    $: background = layoutSlide.background ? show.media[layoutSlide.background] : slide?.settings?.backgroundImage ? { path: slide.settings.backgroundImage } : null
+    const slideId = $derived(layoutSlide.id)
+    const isLessons = $derived(show?.reference?.type === "lessons")
+    const viewMode = $derived(isLessons ? "grid" : $slidesOptions.mode || "grid")
+    const showAsText = $derived(viewMode === "lyrics" && !noQuickEdit)
 
-    let ghostBackground: Media | null = null
+    // OUTPUT
+
+    const currentStyle = $derived($activeOutput.style)
+    const outputId = $derived($activeOutput.enabledOutputId)
+
+    // BACKGROUND
+
+    const keepBackground = createStableValue<Media | { path: string } | null>()
+    const background = $derived(keepBackground(getBackground()))
+    function getBackground() {
+        if (layoutSlide.background) return show.media[layoutSlide.background] || null
+        return slide?.settings?.backgroundImage ? { path: slide.settings.backgroundImage } : null
+    }
+
+    const keepGhostBackground = createStableValue<Media | null>()
     // don't show ghost slides above 40 when using optimized mode
-    $: if (!background && ($isOptimizedMode ? index < 40 : true) && layoutSlides.length) setTimeout(checkGhostBackground)
-    function checkGhostBackground() {
-        ghostBackground = null
-        layoutSlides.forEach((a, i) => {
-            if (i > index) return
+    const ghostBackground = $derived(background || ($isOptimizedMode && index >= 40) ? null : keepGhostBackground(getGhostBackground()))
+    function getGhostBackground() {
+        let ghost: Media | null = null
+        for (let i = 0; i <= index && i < layoutSlides.length; i++) {
+            const a = layoutSlides[i]
+            const mediaData = a.background ? show.media[a.background] : null
 
-            if (slideHasAction(a.actions, "clear_background") && (!a.disabled || i === index)) ghostBackground = null
-            else if (a.background && !a.disabled) {
-                ghostBackground = show.media[a.background]
-            }
+            if (slideHasAction(a.actions, "clear_background") && (!a.disabled || i === index)) ghost = null
+            else if (a.background && !a.disabled) ghost = mediaData || null
 
-            const mediaData = a.background && show.media[a.background]
-            if (mediaData && (mediaData?.loop === false || mediaData?.videoType === "foreground")) ghostBackground = null
-        })
+            if (mediaData && (mediaData.loop === false || mediaData.videoType === "foreground")) ghost = null
+        }
+        return ghost
     }
 
     // show loop icon if many backgrounds
-    $: backgroundCount = layoutSlides.reduce((count, layoutRef) => (count += layoutRef.background ? 1 : 0), 0)
+    const backgroundCount = $derived(layoutSlides.filter((a) => a.background).length)
 
-    let duration = 0
+    let duration = $state(0)
 
     // LOAD BACKGROUND
 
-    let mediaPath = ""
-    let thumbnailPath = ""
-    let mediaStyle: MediaStyle = {}
+    let mediaPath = $state("")
+    let thumbnailPath = $state("")
+    let mediaStyle: MediaStyle = $state.raw({})
 
-    let ghostSize = $isOptimizedMode || index + 1 > 28 ? mediaSize.small : mediaSize.drawerSize
-
-    $: bg = clone(background || ghostBackground)
-    $: bgPath = bg?.path || bg?.id || ""
-    $: if (bgPath && !disableThumbnails) setTimeout(loadBackground)
+    const bg: any = $derived(background || ghostBackground)
+    const bgPath: string = $derived(bg?.path || bg?.id || "")
+    $effect.pre(() => {
+        if (bgPath && !disableThumbnails) setTimeout(loadBackground)
+    })
     async function loadBackground() {
         mediaPath = bgPath
         thumbnailPath = ""
         // thumbnailPath = getThumbnailPath(mediaPath, ghostBackground ? ghostSize : mediaSize.slideSize)
 
         if (bg?.type === "player" || $playerVideos[bgPath]) {
-            const playerVid = $playerVideos[bgPath] || (bg as any)?.data || bg
+            const playerVid = $playerVideos[bgPath] || bg?.data || bg
             if (playerVid?.id) {
                 if (playerVid.type === "youtube") thumbnailPath = `https://i.ytimg.com/vi/${playerVid.id}/sddefault.jpg`
                 else if (playerVid.type === "vimeo") thumbnailPath = `https://vumbnail.com/${playerVid.id}_medium.jpg`
@@ -107,6 +128,7 @@
             await wait(50)
 
             // load ghost thumbnails
+            const ghostSize = $isOptimizedMode || index + 1 > 28 ? mediaSize.small : mediaSize.drawerSize
             const media = await getMediaCached(bgPath, ghostSize)
             if (!media) return
 
@@ -136,54 +158,44 @@
     }
 
     // updater
-    $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+    $effect.pre(() => {
+        if (bgPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+    })
 
-    $: group = slide.group
-    $: if (slide.globalGroup && $groups[slide.globalGroup]) {
-        group = slide.globalGroup === "none" ? "." : $groups[slide.globalGroup].default ? translateText(`groups.${$groups[slide.globalGroup].name}`) : $groups[slide.globalGroup].name
-        color = $groups[slide.globalGroup].color
-        // history({ id: "UPDATE", save: false, newData: { data: group, key: "slides", keys: [layoutSlide.id], subkey: "group" }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
-        // history({ id: "UPDATE", save: false, newData: { data: color, key: "slides", keys: [layoutSlide.id], subkey: "color" }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+    const showBackground = $derived(!!background || !Array.isArray(currentStyle.layers) || currentStyle.layers.includes("background"))
+    const slideFilter = $derived(getSlideFilter(layoutSlide))
+
+    // GROUP
+
+    const globalGroup = $derived(slide.globalGroup && $groups[slide.globalGroup] ? slide.globalGroup : "")
+    const color = $derived(globalGroup ? $groups[globalGroup].color : layoutColor)
+    const group = $derived.by(() => {
+        if (!globalGroup) return slide.group
+        if (globalGroup === "none") return "."
+        return $groups[globalGroup].default ? translateText(`groups.${$groups[globalGroup].name}`) : $groups[globalGroup].name
+    })
+    const name = $derived(getGroupName({ show, showId }, slideId, group, index, true))
+
+    // indexes of the active timers in this slide
+    const keepTimers = createStableValue<number[]>()
+    const timer = $derived(keepTimers(getSlideTimers()))
+    function getSlideTimers() {
+        const timerIds = Array.isArray(slide.items) ? slide.items.filter((item) => item?.type === "timer").map((item) => item.timer?.id) : []
+        if (!timerIds.length || !$activeTimers) return []
+
+        return timerIds.flatMap((id) => $activeTimers.flatMap((a, i) => (a.showId === showId && a.slideId === slideId && a.id === id ? [i] : [])))
     }
 
-    $: name = getGroupName({ show, showId }, layoutSlide.id, group, index, true)
+    const colorStyle = $derived.by(() => {
+        if (showAsText) return "background-color: transparent;"
+        if ($fullColors) return "background-color: black;"
 
-    let timer: number[] = []
-    $: if ($activeTimers) {
-        timer = []
-        if (Array.isArray(slide.items)) slide.items.forEach(checkItem)
-    }
-    function checkItem(item: Item) {
-        if (item?.type !== "timer") return
-
-        $activeTimers.forEach((a, i) => {
-            if (a.showId === showId && a.slideId === layoutSlide.id && a.id === item.timer?.id) timer.push(i)
-        })
-    }
-
-    // slide?.settings?.resolution
-    $: resolution = getResolution(null, { $outputs, $styles })
-
-    $: currentOutput = getFirstActiveOutput($outputs)
-    $: transparentOutput = !!currentOutput?.transparent
-    $: currentStyle = $styles[currentOutput?.style || ""] || {}
-    $: layers = Array.isArray(currentStyle.layers) ? currentStyle.layers : ["background"]
-
-    let colorStyle = ""
-    let style = ""
-    $: {
-        colorStyle = ""
-        style = ""
-        // $fullColors &&
-        if (viewMode !== "lyrics" || noQuickEdit) colorStyle += `background-color: black;` // ${color}
-        if (!$fullColors && (viewMode !== "lyrics" || noQuickEdit)) {
-            const rgb = hexToRgb(color || "")
-            const isBlack = rgb.r < 30 && rgb.g < 30 && rgb.b < 30
-            if (!isBlack) colorStyle += `color: ${color};`
-        }
-        if (viewMode === "lyrics" && !noQuickEdit) colorStyle += "background-color: transparent;"
-        if (viewMode !== "grid" && viewMode !== "simple" && viewMode !== "groups" && viewMode !== "grouped" && !noQuickEdit && viewMode !== "lyrics") style += `width: calc(${100 / columns}% - 6px)`
-    }
+        const rgb = hexToRgb(color || "")
+        const isBlack = rgb.r < 30 && rgb.g < 30 && rgb.b < 30
+        return `background-color: black;${isBlack ? "" : `color: ${color};`}`
+    })
+    const isGridView = $derived(viewMode === "grid" || viewMode === "simple" || viewMode === "groups" || viewMode === "grouped")
+    const style = $derived(!isGridView && !noQuickEdit && viewMode !== "lyrics" ? `width: calc(${100 / columns}% - 6px)` : "")
 
     function fadeColor(hexColor: string | null, alpha = 0.7) {
         if (typeof hexColor !== "string" || !hexColor.startsWith("#")) return hexColor || ""
@@ -191,7 +203,11 @@
         return `rgba(${rgb.r} ${rgb.g} ${rgb.b} / ${alpha})`
     }
 
-    $: slideFilter = getSlideFilter(layoutSlide)
+    const zoomBackground = $derived.by(() => {
+        if (!slide.items?.length || showAsText) return (showAsText ? "" : fadeColor(color)) || "transparent"
+        if ($activeOutput.transparent || $special.transparentSlides) return "var(--primary);"
+        return slide.settings?.color || currentStyle.background || "black"
+    })
 
     function getOutputColor(color: string) {
         if (output?.cached) {
@@ -210,42 +226,61 @@
         activePage.set("edit")
     }
 
-    $: if ($refreshListBoxes >= 0) {
-        setTimeout(() => {
-            refreshListBoxes.set(-1)
-        }, 100)
-    }
+    $effect.pre(() => {
+        if ($refreshListBoxes >= 0) {
+            setTimeout(() => {
+                refreshListBoxes.set(-1)
+            }, 100)
+        }
+    })
 
-    $: refreshListBox = $refreshListBoxes >= 0 && $refreshListBoxes !== index && layoutSlides[$refreshListBoxes]?.id === layoutSlide.id
+    const refreshListBox = $derived($refreshListBoxes >= 0 && $refreshListBoxes !== index && layoutSlides[$refreshListBoxes]?.id === slideId)
 
     let profile = getAccess("shows")
-    $: isFake = layoutSlide?.id === "fake_empty"
-    $: isGroupLocked = isSlideLocked(showId, layoutSlide.id, show)
-    $: isLocked = isFake || show?.locked || isGroupLocked || profile.global === "read" || profile[show?.category || ""] === "read"
+    const isFake = $derived(slideId === "fake_empty")
+    const isGroupLocked = $derived(isSlideLocked(showId, slideId, show))
+    const isLocked = $derived(isFake || !!show?.locked || isGroupLocked || profile.global === "read" || profile[show?.category || ""] === "read")
 
-    // correct view order based on arranged order in Items.svelte (?.reverse())
-    $: itemsList = clone(slide.items) || []
+    // ITEMS
 
     // style template preview
-    $: styleTemplateActive = $special.styleTemplatePreview !== false && allOutputsHasStyleTemplate(show?.reference?.type === "scripture", { $outputs, $styles })
-    $: if (styleTemplateActive) updateItemsList(slide, currentStyle)
-    else itemsList = clone(slide.items) || []
-    function updateItemsList(_updater: any = null, _style: any = null) {
+    const styleTemplateActive = $derived($special.styleTemplatePreview !== false && (show?.reference?.type === "scripture" ? $activeOutput.hasScriptureTemplate : $activeOutput.hasTemplate))
+
+    const keepItems = createStableValue<Item[]>()
+    // correct view order based on arranged order in Items.svelte (?.reverse())
+    const itemsList = $derived.by(() => {
+        const items = getItems()
+        // dynamic values can use anything from the show, so always update those
+        const hasDynamicValues = items.some((item) => getItemText(item).includes("{"))
+        // conditions should be checked again when a slide is shown
+        const hasConditions = items.some((item) => item?.conditions) && !!$outputs
+        return hasDynamicValues || hasConditions ? clone(items) : keepItems(items)
+    })
+    function getItems() {
+        const items = slide.items || []
+        // the template of the style might use items from an overlay
+        if (!styleTemplateActive || !$templates || !$overlays) return items
+
         // WIP show scripture style preview as well
-        itemsList = setTemplateStyle({ id: showId, index }, currentStyle, clone(slide.items) || [], outputId, slide?.customDynamicValues, true)
+        return setTemplateStyle({ id: showId, index }, currentStyle, clone(items), outputId, slide?.customDynamicValues, true)
     }
+
+    // values sent to the items
+    const origin = $derived(show.origin)
+    const itemRef = $derived({ type: "show" as const, showId, slideId, id: slideId || "", origin })
+    const backdropFilter = $derived(layoutSlide["backdrop-filter"] || "")
+    const isOutputted = $derived(!!output?.color)
+    const revealed = $derived(output?.line ?? -1)
+    const clickRevealed = $derived(!!output?.clickRevealed)
 
     // $: styleTemplate = getStyleTemplate(null, currentStyle)
     // || styleTemplate.settings?.backgroundColor
 
-    $: outputId = getActiveOutputs($outputs, false, true)[0]
-
     // slide timer
-    $: slideTimer = active && $slideTimers[outputId] ? $slideTimers[outputId] : null
+    const slideTimerProgress = $derived(active && $slideTimers[outputId] ? ($slideTimers[outputId].time / $slideTimers[outputId].max) * 100 : null)
 
     // "break" slide countdown helper
-    $: isBreakSlide = slide?.globalGroup === "break" && !slide?.items?.length
-    $: breakActiveKey = active && isBreakSlide ? layoutSlide.id : ""
+    const isBreakSlide = $derived(slide?.globalGroup === "break" && !slide?.items?.length)
 
     // function handleOpenInBrowserClick() {
     //     // The props showId and layoutSlide are available in this component's scope.
@@ -259,10 +294,9 @@
     //     sendMain(Main.URL, url)
     // }
 
-    let conditionsUpdater = 0
+    let conditionsUpdater = $state(0)
     onMount(() => {
         const interval = setInterval(() => {
-            if (!Array.isArray(itemsList)) return
             if (itemsList.find((a) => a?.conditions)) conditionsUpdater++
         }, 3000)
 
@@ -271,11 +305,11 @@
         }
     })
 
-    $: isDeleteHighlighted = !!$slideDeleteHighlight?.indexes?.includes(index) && (showId === $activeShow?.id || showId === $activeEdit?.showId)
-    $: highlightColor = $slideDeleteHighlight?.color || "#ff5454"
+    const isDeleteHighlighted = $derived(!!$slideDeleteHighlight?.indexes?.includes(index) && (showId === $activeShow?.id || showId === $activeEdit?.showId))
+    const highlightColor = $derived($slideDeleteHighlight?.color || "#ff5454")
 </script>
 
-<div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || viewMode === 'grouped' || noQuickEdit ? 100 / columns : 100}%;">
+<div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {isGridView || noQuickEdit ? 100 / columns : 100}%;">
     <!-- group box -->
     {#if $fullColors}
         <div class="group_box" style="background-color: {color};" />
@@ -299,25 +333,16 @@
         <div style="width: 100%;height: 100%;">
             <SelectElem style={colorStyle} id="slide" data={{ index, showId }} draggable={!$focusMode && !isLocked} shiftRange={layoutSlides.map((_, index) => ({ index, showId }))} onlyRightClickSelect={$focusMode} selectable={!isLocked} trigger={list ? "column" : "row"}>
                 <!-- TODO: tab select on enter -->
-                {#if viewMode === "lyrics" && !noQuickEdit}
+                {#if showAsText}
                     <!-- border-bottom: 1px dashed {color}; -->
                     <div class="label" data-title={removeTagsAndContent(name || "")} style="color: {color};margin-bottom: 5px;">
                         <span style="color: var(--text);opacity: 0.85;font-size: 0.9em;">{index + 1}</span>
                         <span class="text">{@html name === null || name === "." ? "" : name || "—"}</span>
                     </div>
                 {/if}
-                <Zoomed
-                    background={slide.items?.length && (viewMode !== "lyrics" || noQuickEdit) ? (transparentOutput || $special.transparentSlides ? "var(--primary);" : slide.settings?.color || currentStyle.background || "black") : (viewMode !== "lyrics" || noQuickEdit ? fadeColor(color) : "") || "transparent"}
-                    checkered={viewMode !== "lyrics" && slide.items?.length > 0 && (transparentOutput || $special.transparentSlides) && !bg}
-                    let:ratio
-                    {resolution}
-                    zoom={viewMode !== "lyrics" || noQuickEdit}
-                    aspectRatio={viewMode !== "lyrics" || noQuickEdit}
-                    disableStyle={viewMode === "lyrics" && !noQuickEdit}
-                    relative={viewMode === "lyrics" && !noQuickEdit}
-                >
+                <Zoomed background={zoomBackground} checkered={viewMode !== "lyrics" && !!slide.items?.length && ($activeOutput.transparent || $special.transparentSlides) && !bg} let:ratio resolution={$activeOutput.resolution} zoom={!showAsText} aspectRatio={!showAsText} disableStyle={showAsText} relative={showAsText}>
                     <!-- backgrounds -->
-                    {#if !altKeyPressed && bg && (viewMode !== "lyrics" || noQuickEdit) && (background || layers.includes("background"))}
+                    {#if !altKeyPressed && bg && !showAsText && showBackground}
                         {#key $refreshSlideThumbnails}
                             <div class="background" style="zoom: {1 / ratio};{slideFilter}" class:ghost={!background}>
                                 <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} {mediaStyle} bind:duration getDuration />
@@ -327,7 +352,7 @@
                     {/if}
 
                     <!-- effects -->
-                    {#if !altKeyPressed && layoutSlide.effects?.length && (viewMode !== "lyrics" || noQuickEdit)}
+                    {#if !altKeyPressed && layoutSlide.effects?.length && !showAsText}
                         {#each layoutSlide.effects as id}
                             {#if $effects[id]?.placeUnderSlide === true}
                                 <Effect effect={{ id, ...$effects[id] }} preview />
@@ -336,10 +361,10 @@
                     {/if}
 
                     <!-- "underlays" -->
-                    {#if !altKeyPressed && layoutSlide.overlays?.length && (viewMode !== "lyrics" || noQuickEdit)}
+                    {#if !altKeyPressed && layoutSlide.overlays?.length && !showAsText}
                         {#each layoutSlide.overlays as id}
                             {#if $overlays[id]?.placeUnderSlide === true}
-                                {#each $overlays[id]?.items || [] as item}
+                                {#each clone($overlays[id]?.items || []) as item}
                                     <Textbox {item} ref={{ type: "overlay", id }} preview miniPreview />
                                 {/each}
                             {/if}
@@ -353,36 +378,13 @@
                                 <!-- && (!item.clickReveal || output?.clickRevealed) -->
                                 <!-- filter={layoutSlide.filterEnabled?.includes("foreground") ? layoutSlide.filter : ""} -->
                                 <!-- backdropFilter={layoutSlide.filterEnabled?.includes("foreground") ? layoutSlide["backdrop-filter"] : ""} -->
-                                <Textbox
-                                    backdropFilter={layoutSlide["backdrop-filter"] || ""}
-                                    {item}
-                                    isOutputted={!!output?.color}
-                                    revealed={output?.line ?? -1}
-                                    itemIndex={i}
-                                    {ratio}
-                                    slideIndex={index}
-                                    ref={{
-                                        type: "show",
-                                        showId,
-                                        slideId: layoutSlide.id,
-                                        id: layoutSlide.id,
-                                        origin: show.origin
-                                    }}
-                                    style={viewMode !== "lyrics" || noQuickEdit}
-                                    smallFontSize={viewMode === "lyrics" && !noQuickEdit}
-                                    clickRevealed={!!output?.clickRevealed}
-                                    {centerPreview}
-                                    preview
-                                    outputStyle={styleTemplateActive ? currentStyle : null}
-                                    styleTemplateUsed={styleTemplateActive}
-                                    chords={item.chords?.enabled}
-                                />
+                                <Textbox {backdropFilter} {item} {isOutputted} {revealed} itemIndex={i} {ratio} slideIndex={index} ref={itemRef} style={!showAsText} smallFontSize={showAsText} {clickRevealed} {centerPreview} preview outputStyle={styleTemplateActive ? currentStyle : null} styleTemplateUsed={styleTemplateActive} chords={item.chords?.enabled} />
                             {/if}
                         {/each}
                     {/if}
 
                     <!-- effects -->
-                    {#if !altKeyPressed && layoutSlide.effects?.length && (viewMode !== "lyrics" || noQuickEdit)}
+                    {#if !altKeyPressed && layoutSlide.effects?.length && !showAsText}
                         {#each layoutSlide.effects as id}
                             {#if $effects[id] && !$effects[id]?.placeUnderSlide}
                                 <Effect effect={{ id, ...$effects[id] }} preview />
@@ -391,10 +393,10 @@
                     {/if}
 
                     <!-- overlays -->
-                    {#if !altKeyPressed && layoutSlide.overlays?.length && (viewMode !== "lyrics" || noQuickEdit)}
+                    {#if !altKeyPressed && layoutSlide.overlays?.length && !showAsText}
                         {#each layoutSlide.overlays as id}
                             {#if $overlays[id] && !$overlays[id]?.placeUnderSlide}
-                                {#each $overlays[id]?.items || [] as item}
+                                {#each clone($overlays[id]?.items || []) as item}
                                     <Textbox {item} ref={{ type: "overlay", id }} preview miniPreview />
                                 {/each}
                             {/if}
@@ -403,7 +405,7 @@
 
                     <!-- break slide countdown -->
                     {#if isBreakSlide && layoutSlide.breakDuration}
-                        <BreakCountdown activeKey={breakActiveKey} breakDuration={layoutSlide.breakDuration} {ratio} />
+                        <BreakCountdown activeKey={active ? slideId : ""} breakDuration={layoutSlide.breakDuration} {ratio} />
                     {/if}
                 </Zoomed>
 
@@ -420,7 +422,7 @@
                     {/if}
 
                     <div data-title={name || ""} style="height: 2px;background-color: {color};" />
-                {:else if viewMode !== "lyrics" || noQuickEdit}
+                {:else if !showAsText}
                     <!-- style="width: {resolution.width * zoom}px;" -->
                     <div class="label" data-title={removeTagsAndContent(name || "")} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : `border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
                         {#if name === null && $fullColors && $activePage === "show"}
@@ -432,9 +434,9 @@
                                 <div class="fill" style="width: {((output.line + 1) / output.maxLines) * 100}%;background-color: {getOutputColor(output.color)};" />
                             </div>
                         {/if}
-                        {#if slideTimer && output}
+                        {#if slideTimerProgress !== null && output}
                             <div class="slideTimer" style={output.maxLines ? "top: -3px;" : ""}>
-                                <div class="fill" style="width: {(slideTimer.time / slideTimer.max) * 100}%;background-color: {getOutputColor(output.color)};"></div>
+                                <div class="fill" style="width: {slideTimerProgress}%;background-color: {getOutputColor(output.color)};"></div>
                             </div>
                         {/if}
                         {#if slide.notes && icons}
@@ -472,7 +474,7 @@
                 {#if slide.items}
                     {#each itemsList as item, itemIndex}
                         {#if item?.lines}
-                            <Editbox {item} ref={{ showId, id: layoutSlide.id }} editIndex={index} index={itemIndex} plain />
+                            <Editbox {item} ref={{ showId, id: slideId || "" }} editIndex={index} index={itemIndex} plain />
                         {/if}
                     {/each}
                 {/if}

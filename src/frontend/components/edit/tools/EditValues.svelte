@@ -11,6 +11,7 @@
     import { getFilters, getStyles } from "../../helpers/style"
     import Input from "../../input/Input.svelte"
     import InputRow from "../../input/InputRow.svelte"
+    import { keyframesEnabled } from "../../input/inputs"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
     import MaterialFontDropdown from "../../inputs/MaterialFontDropdown.svelte"
@@ -441,7 +442,7 @@
                             {#if !input.hidden}
                                 {@const value = getValue(input, { styles, item, customValues })}
                                 {@const values = getValues(input)}
-                                {@const hasTimelineAction = $special.slideTimelineActive && $activePage === "edit" && ($activeEdit.type || "show") === "show" && SlideTimeline.hasActionAtTime(input.key || "", type, $activeEdit?.items?.length ? $activeEdit.items : [0], timelineUpdater)}
+                                {@const hasTimelineAction = $keyframesEnabled && SlideTimeline.hasActionAtTime(input.key || "", type, $activeEdit?.items?.length ? $activeEdit.items : [0], timelineUpdater)}
 
                                 {#if input.type === "fontDropdown"}
                                     <MaterialFontDropdown label={values.label} {value} style={values.style} fontStyleValue={input.styleValue} {customLocalFonts} on:change={(e) => changed(e, input)} on:fontStyle={(e) => changed(e, { ...input, key: "font" })} enableFontStyles />

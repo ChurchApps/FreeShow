@@ -136,7 +136,7 @@
         <!-- || $showsCache[show.id || ""]?.layouts[$showsCache[show.id || ""]?.settings?.activeLayout || ""]?.timeline?.actions?.length -->
         {#if $special.timelineActive}
             <Resizeable id="timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
-                {#key $activeShow || layoutId}
+                {#key [$activeShow, layoutId]}
                     <!-- || !$special.timelineActive -->
                     <Timeline type="show" isClosed={$resized.timeline <= 40} />
                 {/key}

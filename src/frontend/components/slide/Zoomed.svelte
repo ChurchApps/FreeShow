@@ -32,62 +32,87 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte"
     import type { Cropping, Resolution } from "../../../types/Settings"
     import { currentWindow, draw, outputs, styles } from "../../stores"
-    import { DEFAULT_BOUNDS, getActiveOutputs, getOutputResolution, getResolution } from "../helpers/output"
+    import { activeOutput } from "../helpers/activeOutput"
+    import { createStableValue } from "../helpers/array"
+    import { DEFAULT_BOUNDS, getOutputResolution, getResolution } from "../helpers/output"
 
-    export let id = ""
-    $: outputId = id || getActiveOutputs($outputs, true, true, true)[0]
+    interface Props {
+        id?: string
+        background?: string
+        backgroundDuration?: number
+        center?: boolean
+        zoom?: boolean
+        mirror?: boolean
+        disableStyle?: boolean
+        isStage?: boolean
+        checkered?: boolean
+        border?: boolean
+        align?: string
+        drawZoom?: number
+        outline?: string
+        disabled?: boolean
+        relative?: boolean
+        aspectRatio?: boolean
+        hideOverflow?: boolean
+        customZoom?: number
+        cropping?: Cropping
+        styleIdOverride?: string
+        resolution?: Resolution
+        ratio?: number
+        style?: string
+    }
+    let { id = "", background, backgroundDuration = 800, center = false, zoom = true, mirror = false, disableStyle = false, isStage = false, checkered = false, border = false, align = "", drawZoom = 1, outline = "", disabled = false, relative = false, aspectRatio = true, hideOverflow = true, customZoom = 1, cropping = { top: 0, right: 0, bottom: 0, left: 0 }, styleIdOverride = "", resolution: customResolution, ratio = $bindable(1), style = "" }: Props = $props()
 
-    export let background: string = $styles[$outputs[outputId]?.style || ""]?.background || "#000000"
-    export let backgroundDuration = 800
-    export let center = false
-    export let zoom = true
-    export let mirror = false
-    export let disableStyle = false
-    export let isStage = false
-    export let checkered = false
-    export let border = false
-    export let align = ""
-    export let drawZoom = 1
+    const outputId = $derived(id || $activeOutput.normalOutputId)
 
-    export let outline = ""
-    export let disabled = false
+    // svelte-ignore state_referenced_locally
+    const defaultBackground = background === undefined ? $styles[$outputs[outputId]?.style || ""]?.background || "#000000" : ""
 
-    export let relative = false
-    export let aspectRatio = true
-    export let hideOverflow = true
-    export let customZoom = 1
-    export let cropping: Cropping | undefined = { top: 0, right: 0, bottom: 0, left: 0 }
-    export let styleIdOverride = ""
-    export let resolution: Resolution = getResolution(null, { $outputs, $styles }, false, outputId, styleIdOverride)
-    $: if (!isStage) resolution = getResolution(resolution, { $outputs, $styles }, false, outputId, styleIdOverride)
-    $: outputRes = isStage ? resolution : getOutputResolution(outputId, $outputs)
+    const keepResolution = createStableValue<Resolution>()
+    const styleResolution = $derived.by(() => {
+        if (!id && !styleIdOverride) return $activeOutput.normalSlideResolution
 
-    $: stylesRatio = isStage ? resolution : getResolution(null, $styles, false, outputId, styleIdOverride)
-    $: styleAspectRatio = stylesRatio.width / stylesRatio.height
+        const [outId, styleId, _updater] = [outputId, styleIdOverride, [$outputs, $styles]]
+        // this reads directly from the stores
+        return keepResolution(untrack(() => getResolution(null, null, false, outId, styleId)))
+    })
+    const resolution = $derived(customResolution?.width || (isStage && customResolution) ? customResolution : styleResolution)
+
+    let elemWidth = $state(0)
+    let elemHeight = $state(0)
+    let slideWidth = $state(0)
+    let slideHeight = $state(0)
+
     const defaultRatio = DEFAULT_BOUNDS.width / DEFAULT_BOUNDS.height
+    const currentRatio = $derived.by(() => {
+        const outputRes = getOutputRes()
+        const stylesRatio = isStage ? resolution : styleResolution
 
-    // cropping affects aspect ratio if "outputResolutionAsRatio"
-    $: currentStyleId = styleIdOverride || $outputs[outputId]?.style || ""
-    $: styleRatioData = ($styles[currentStyleId]?.aspectRatio || $styles[currentStyleId]?.resolution) as any
-    $: outputResolutionAsRatio = !isStage && !!styleRatioData?.outputResolutionAsRatio
+        const shouldUseHeightRatio = outputRes.width < outputRes.height && stylesRatio.width > stylesRatio.height && stylesRatio.width / stylesRatio.height === defaultRatio
+        return Math.max(0.01, shouldUseHeightRatio ? slideHeight / outputRes.height : slideWidth / outputRes.width) / customZoom
+    })
+    $effect.pre(() => {
+        ratio = currentRatio
+    })
 
-    let elemWidth = 0
-    let elemHeight = 0
-    let slideWidth = 0
-    let slideHeight = 0
+    function getOutputRes() {
+        if (isStage) return resolution
+        return id ? getOutputResolution(id, $outputs, false, "", $styles) : $activeOutput.normalOutputResolution
+    }
 
-    export let ratio = 1
-    $: shouldUseHeightRatio = outputRes.width < outputRes.height && stylesRatio.width > stylesRatio.height && styleAspectRatio === defaultRatio
-    $: ratio = Math.max(0.01, shouldUseHeightRatio ? slideHeight / outputRes.height : slideWidth / outputRes.width) / customZoom
+    function getCroppedStyle() {
+        if ($currentWindow !== "output" || !cropping || mirror) return ""
 
-    $: croppedStyle = getCropping(cropping, resolution, outputRes, outputResolutionAsRatio)
+        // cropping affects aspect ratio if "outputResolutionAsRatio"
+        const currentStyle = $styles[styleIdOverride || $outputs[outputId]?.style || ""]
+        const styleRatioData = (currentStyle?.aspectRatio || currentStyle?.resolution) as any
+        return getCropping(cropping, resolution, getOutputRes(), !isStage && !!styleRatioData?.outputResolutionAsRatio)
+    }
     function getCropping(cropping, res, outRes, isOutputResolutionAsRatio = false) {
-        if ($currentWindow !== "output") return ""
-
         let style = ""
-        if (!cropping || mirror) return ""
 
         // values may be stored as strings — parse to numbers to avoid string concatenation
         let top = Number(cropping.top) || 0
@@ -142,14 +167,28 @@
         return style
     }
 
-    $: alignStyle = align ? ($$props.style?.includes("width") ? `align-items: ${align};` : `justify-content: ${align};`) : ""
+    const alignStyle = $derived(align ? (style?.includes("width") ? `align-items: ${align};` : `justify-content: ${align};`) : "")
 
     // DRAW
 
-    $: drawX = $draw ? ($draw.x / outputRes.width - 0.5) * (drawZoom - 1) * -1 * 100 : 0
-    $: drawY = $draw ? ($draw.y / outputRes.height - 0.5) * (drawZoom - 1) * -1 * 100 : 0
+    function getDrawStyle() {
+        if (drawZoom === 1) return ""
 
-    $: canOverflow = false // $special.textCanOverflow !== false
+        let drawStyle = `transform: scale(${drawZoom});position: absolute;width: 100%;height: 100%;`
+        if (!$draw) return drawStyle
+
+        const outputRes = getOutputRes()
+        const drawX = ($draw.x / outputRes.width - 0.5) * (drawZoom - 1) * -1 * 100
+        const drawY = ($draw.y / outputRes.height - 0.5) * (drawZoom - 1) * -1 * 100
+        return drawStyle + `inset-inline-start: ${drawX}%;top: ${drawY}%;`
+    }
+
+    const canOverflow = false // $special.textCanOverflow !== false
+
+    const backgroundStyle = $derived.by(() => {
+        const value = background ?? defaultBackground
+        return typeof value === "string" && value.includes("-gradient") ? `background-image: ${value};` : `background-color: ${value};`
+    })
 </script>
 
 <div
@@ -176,11 +215,11 @@
         class:relative
         class:checkered
         class:border
-        style="{$$props.style || ''}{typeof background === 'string' && background.includes('-gradient') ? `background-image: ${background};` : `background-color: ${background};`}transition: {backgroundDuration}ms background-color;{aspectRatio ? `aspect-ratio: ${resolution.width}/${resolution.height};${croppedStyle}` : ''};"
+        style="{style || ''}{backgroundStyle}transition: {backgroundDuration}ms background-color;{aspectRatio ? `aspect-ratio: ${resolution.width}/${resolution.height};${getCroppedStyle()}` : ''};"
     >
         {#if zoom}
-            <span class="zoom" style="zoom: {ratio};{drawZoom === 1 ? '' : `transform: scale(${drawZoom});position: absolute;width: 100%;height: 100%;` + ($draw ? `inset-inline-start: ${drawX}%;top: ${drawY}%;` : '')}">
-                <slot {ratio} />
+            <span class="zoom" style="zoom: {currentRatio};{getDrawStyle()}">
+                <slot ratio={currentRatio} />
             </span>
         {:else}
             <slot ratio={1} />

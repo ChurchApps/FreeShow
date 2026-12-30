@@ -49,7 +49,7 @@
 
 <main bind:clientHeight={y}>
     {#if $topContextActive}
-        <div class="contextMenu menu" style="inset-inline-start: {x}px; top: {y}px;" transition:fade={{ duration: 50 }}>
+        <div class="contextMenu menu" style="inset-inline-start: {x}px; top: {y}px;" transition:fade|global={{ duration: 50 }}>
             {#key activeMenu}
                 {#each activeMenu as id}
                     {#if id === "SEPARATOR"}
@@ -100,6 +100,7 @@
     }
 
     main {
+        position: relative;
         display: flex;
         justify-content: space-between;
         background-color: var(--primary-darkest);

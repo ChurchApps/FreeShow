@@ -194,6 +194,23 @@ export function clone<T>(object: T): T {
     }
 }
 
+// returns the previous (cloned) value as long as the content is the same
+// use in $derived with store objects, so components depending on the value don't update when something else in the store is changed
+export function createStableValue<T>() {
+    let previous: T
+    let previousStr: string | undefined
+
+    return (value: T): T => {
+        const newStr = JSON.stringify(value)
+        if (newStr === undefined || newStr !== previousStr) {
+            previousStr = newStr
+            previous = clone(value)
+        }
+
+        return previous
+    }
+}
+
 // not currently in use, but could be handy
 // export function slowLoop(array, interval, returnFunc) {
 //     loopFunction(0)

@@ -38,7 +38,7 @@
 {#if hasMessages || $chatOpen}
     <!-- Incoming message pill sliding out to the left of the closed bubble (matching AI SmartAction) -->
     {#if !$chatOpen && $chatToast}
-        <div class="chat-toast" class:ai-offset={aiOffset} transition:fly={{ x: 45 + 62 / 2, duration: 200 }} on:click={toggleChat} role="button" tabindex="0" on:keydown={(e) => e.key === "Enter" && toggleChat()}>
+        <div class="chat-toast" class:ai-offset={aiOffset} transition:fly|global={{ x: 45 + 62 / 2, duration: 200 }} on:click={toggleChat} role="button" tabindex="0" on:keydown={(e) => e.key === "Enter" && toggleChat()}>
             <div class="toast-content">
                 <div class="toast-body">
                     <span class="sender">{$chatToast.sender}:</span>
@@ -66,7 +66,7 @@
                 {/if}
             </button>
         {:else}
-            <div class="modal-view" transition:fade={{ duration: 100 }}>
+            <div class="modal-view" transition:fade|global={{ duration: 100 }}>
                 <div class="card-header">
                     <div class="header-title">
                         <Icon id="message" size={1} white />

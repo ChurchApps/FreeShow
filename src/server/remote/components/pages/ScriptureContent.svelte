@@ -575,7 +575,7 @@
         <div class="books">
             {#if books?.length}
                 {#key books}
-                    {#each books as book, i (book.number || i)}
+                    {#each books as book, i (`${book.number}-${i}`)}
                         <!-- this uses index instead of number! -->
                         {@const bookUiId = i + 1}
                         {@const color = getColorCode(books, i)}
@@ -618,7 +618,7 @@
     {#if depth === 1}
         <div class="chapters context #scripture_chapter" style="text-align: center;" class:center={!chapters?.length}>
             {#if chapters?.length}
-                {#each chapters as chapter, i (chapter.number || i)}
+                {#each chapters as chapter, i (`${chapter.number}-${i}`)}
                     {@const chapterUiId = Number(chapter.number) || i + 1}
                     <span
                         id={chapterUiId.toString()}
@@ -664,7 +664,7 @@
     {#if depth === 2 || tablet || $scriptureViewList}
         <div bind:this={versesContainer} class="verses context #scripture_verse" class:center={!verses.length} class:big={verses.length > 100} class:list={$scriptureViewList} class:collection-list={isCollection && $scriptureViewList}>
             {#if verses.length}
-                {#each verses as verse, i (verse.number || i)}
+                {#each verses as verse, i (`${verse.number}-${i}`)}
                     {@const verseNumber = Number(verse.number) || i + 1}
                     {@const isDisplayed = activeBook === displayedBookIndex && activeChapter === displayedChapterIndex && verseNumber === displayedVerseNumber}
                     {@const isActive = activeVerse === verseNumber}

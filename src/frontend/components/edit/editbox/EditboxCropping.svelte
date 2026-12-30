@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import type { Item } from "../../../../types/Show"
     import { activeShow } from "../../../stores"
     import { startResizing, stopResizing } from "../../../utils/cursor"
+    import { listenToWindow } from "../../../utils/sharedEvents"
     import { clampCrop, clampPan, getCropCenter, getCropValues, isSameCrop, type CropValues } from "../../helpers/cropping"
     import { history } from "../../helpers/history"
 
@@ -182,9 +183,6 @@
     }
 
     $: cropActive = (item?.type === "media" || item?.type === "camera") && cropEditMode && selected && !plain && !isLocked
-    $: cropCenter = getCropCenter(cropPreview)
-    $: cropCenterX = cropCenter.x
-    $: cropCenterY = cropCenter.y
 
     // Keep editbox crop preview in sync with external updates (e.g. BoxStyle values).
     $: if (!cropDragSide && !cropMoveActive) {
@@ -201,14 +199,14 @@
         stopResizing()
     }
 
+    onMount(() => listenToWindow({ mousemove: cropMousemove, mouseup: cropMouseup }))
     onDestroy(() => {
         stopResizing()
     })
 </script>
 
-<svelte:window on:mousemove={cropMousemove} on:mouseup={cropMouseup} />
-
 {#if cropActive}
+    {@const cropCenter = getCropCenter(cropPreview)}
     <div class="cropOverlay" on:mousedown={startCropMove}></div>
 
     <div class="cropMask top" style="height: {cropPreview.top}%;" />
@@ -216,10 +214,10 @@
     <div class="cropMask bottom" style="height: {cropPreview.bottom}%;" />
     <div class="cropMask left" style="width: {cropPreview.left}%;" />
 
-    <div class="cropHandle top" style="top: {cropPreview.top}%;left: {cropCenterX}%;" on:mousedown={(e) => startCropDrag("top", e)} />
-    <div class="cropHandle right" style="right: {cropPreview.right}%;top: {cropCenterY}%;" on:mousedown={(e) => startCropDrag("right", e)} />
-    <div class="cropHandle bottom" style="bottom: {cropPreview.bottom}%;left: {cropCenterX}%;" on:mousedown={(e) => startCropDrag("bottom", e)} />
-    <div class="cropHandle left" style="left: {cropPreview.left}%;top: {cropCenterY}%;" on:mousedown={(e) => startCropDrag("left", e)} />
+    <div class="cropHandle top" style="top: {cropPreview.top}%;left: {cropCenter.x}%;" on:mousedown={(e) => startCropDrag("top", e)} />
+    <div class="cropHandle right" style="right: {cropPreview.right}%;top: {cropCenter.y}%;" on:mousedown={(e) => startCropDrag("right", e)} />
+    <div class="cropHandle bottom" style="bottom: {cropPreview.bottom}%;left: {cropCenter.x}%;" on:mousedown={(e) => startCropDrag("bottom", e)} />
+    <div class="cropHandle left" style="left: {cropPreview.left}%;top: {cropCenter.y}%;" on:mousedown={(e) => startCropDrag("left", e)} />
 
     <div class="cropHandle corner topLeft" style="top: {cropPreview.top}%;left: {cropPreview.left}%;" on:mousedown={(e) => startCropDrag("topLeft", e)} />
     <div class="cropHandle corner topRight" style="top: {cropPreview.top}%;right: {cropPreview.right}%;" on:mousedown={(e) => startCropDrag("topRight", e)} />

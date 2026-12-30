@@ -1,5 +1,6 @@
 import { defineConfig } from "vite"
 import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte"
+import { isIgnoredWarning } from "./svelte.config.mjs"
 
 const production = process.env.NODE_ENV === "production"
 
@@ -11,8 +12,8 @@ export default defineConfig({
                 dev: !production
             },
             onwarn: (warning, handler) => {
-                // disable A11y warnings
-                if (warning.code.startsWith("a11y-")) return
+                // disable A11y & Svelte 4 syntax deprecation warnings
+                if (isIgnoredWarning(warning.code)) return
                 handler(warning)
             }
         })
@@ -32,10 +33,12 @@ export default defineConfig({
               rollupOptions: {
                   output: {
                       assetFileNames: (assetInfo) => {
-                          if (assetInfo.name.endsWith(".css")) {
+                          // Vite 8 / Rollup 4: asset name comes from names[]
+                          const name = assetInfo.names?.[0] ?? ""
+                          if (name.endsWith(".css")) {
                               return "bundle.css"
                           }
-                          return assetInfo.name
+                          return name
                       }
                   }
               }

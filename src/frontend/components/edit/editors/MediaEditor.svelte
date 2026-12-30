@@ -57,7 +57,7 @@
     $: if (mediaId) mediaStyle = getMediaStyle($media[mediaId], outputStyle)
 </script>
 
-<div class="parent" style="display: flex;flex-direction: column;height: 100%;" bind:offsetWidth={width} bind:offsetHeight={height}>
+<div class="parent" style="position: relative;display: flex;flex-direction: column;height: 100%;" bind:offsetWidth={width} bind:offsetHeight={height}>
     <Zoomed background="transparent" {resolution} checkered={mediaStyle.fit === "contain"} border style={widthOrHeight}>
         <Media path={mediaPath} {mediaStyle} bind:videoData bind:videoTime mirror />
     </Zoomed>
