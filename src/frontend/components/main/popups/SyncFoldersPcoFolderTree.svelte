@@ -7,6 +7,7 @@
     export let nodes: PCOFolderTreeNode[]
     export let selectedIds: string[]
     export let depth = 0
+    export let disabled = false
 
     const dispatch = createEventDispatcher()
 
@@ -19,28 +20,33 @@
     //     expanded = expanded
     // }
 
+    let solo = false
+
     function toggleCheck(id: string, checked: boolean) {
-        dispatch("toggleSelect", { id, checked })
+        dispatch("toggleSelect", { id, checked, solo })
+        solo = false
     }
 
-    function forwardToggleSelect(e: CustomEvent<{ id: string; checked: boolean }>) {
+    function forwardToggleSelect(e: CustomEvent<{ id: string; checked: boolean; solo?: boolean }>) {
         dispatch("toggleSelect", e.detail)
     }
 </script>
 
 {#each nodes as node}
     {#if node.type === "folder"}
-        <div class="row" style="margin-left: {depth * 16}px;">
+        <!-- svelte-ignore a11y-click-events-have-key-events -->
+        <!-- svelte-ignore a11y-no-static-element-interactions -->
+        <div class="row" style="margin-left: {depth * 16}px;" on:click|capture={(e) => (solo = e.ctrlKey || e.metaKey)}>
             <!-- <button on:click={() => toggleExpand(node.id)}>
                 <Icon id={expanded.has(node.id) ? "arrow_down" : "arrow_right"} size={0.75} white />
             </button> -->
 
-            <MaterialCheckbox label={node.name} icon="folder" checked={selectedIds.length === 0 || selectedIds.includes(node.id)} on:change={(e) => toggleCheck(node.id, e.detail)} style="width: 100%;height: 32px;min-height: 32px;padding-left: 10px;" small />
+            <MaterialCheckbox label={node.name} icon="folder" checked={selectedIds.length === 0 || selectedIds.includes(node.id)} {disabled} on:change={(e) => toggleCheck(node.id, e.detail)} style="width: 100%;height: 32px;min-height: 32px;padding-left: 10px;" small />
         </div>
 
         <!-- expanded.has(node.id) -->
         {#if node.children.length}
-            <svelte:self nodes={node.children} {selectedIds} depth={depth + 1} on:toggleSelect={forwardToggleSelect} />
+            <svelte:self nodes={node.children} {selectedIds} {disabled} depth={depth + 1} on:toggleSelect={forwardToggleSelect} />
         {/if}
     {:else}
         <div class="row service-row" style="margin-left: {depth * 16}px;">

@@ -71,6 +71,7 @@ import {
     overlays,
     pdfImports,
     popupData,
+    saved,
     presentationData,
     projects,
     projectTemplates,
@@ -94,19 +95,20 @@ import {
     variables,
     windowState
 } from "../stores"
+import type { PCOFolderTreeNode } from "../../electron/contentProviders/planningCenter/request"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
-import { choosePcoFolders } from "../utils/pcoFolders"
 import { startPcoPlanChangeWatcher } from "../utils/pcoPlanSync"
 import { confirmCustom } from "../utils/popup"
 import { getProviderItemLink, hashProviderProjectItem, hashProviderShow, mergeProviderProjectItems, setProviderItemLink, syncProviderItemLinks } from "../utils/providerItemLinks"
 import { initializeClosing, saveComplete } from "../utils/save"
 import { invalidateSearchIndex } from "../utils/searchFast"
+import { contentProviderSync } from "../utils/startup"
 import { updateSettings, updateSyncedSettings, updateThemeValues } from "../utils/updateSettings"
 import type { MainReturnPayloads } from "./../../types/IPC/Main"
 import { Main } from "./../../types/IPC/Main"
-import { sendMain } from "./main"
+import { requestMain, sendMain } from "./main"
 
 type MainHandler<ID extends Main | ToMain> = (data: ID extends keyof ToMainSendPayloads ? ToMainSendPayloads[ID] : ID extends keyof MainReturnPayloads ? Awaited<MainReturnPayloads[ID]> : undefined) => void
 export type MainResponses = {
@@ -370,7 +372,22 @@ export const mainResponses: MainResponses = {
             return c
         })
 
-        if (data.providerId === "planningcenter" && get(contentProviderData).planningcenter?.chooseFolders) choosePcoFolders()
+        if (data.providerId === "planningcenter" && get(contentProviderData).planningcenter?.chooseFolders) {
+            const countPcoFolders = (nodes: PCOFolderTreeNode[]): number => nodes.reduce((count, node) => (node.type === "folder" ? count + 1 + countPcoFolders(node.children || []) : count), 0)
+            requestMain(Main.PROVIDER_FETCH_FOLDERS, { providerId: "planningcenter" }).then((tree) => {
+                if (!get(contentProviderData).planningcenter?.chooseFolders) return
+
+                if (!tree?.length || countPcoFolders(tree) > 1) {
+                    popupData.set(tree?.length ? { folderTree: tree } : {})
+                    activePopup.set("sync_folders")
+                    return
+                }
+
+                contentProviderData.update((a) => ({ ...a, planningcenter: { ...a.planningcenter, chooseFolders: false } }))
+                saved.set(false)
+                contentProviderSync()
+            })
+        }
 
         if (data.isFirstConnection) {
             newToast("main.finished")
