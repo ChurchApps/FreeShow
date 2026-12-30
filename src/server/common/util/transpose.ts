@@ -5,7 +5,7 @@ const SHARP_SCALE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#",
 // Standard chromatic scale with flats
 const FLAT_SCALE = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 
-// Map for enharmonic equivalents
+// Map for enharmonic equivalents (including E#, B#, Cb, Fb)
 const ENHARMONIC: Record<string, string> = {
     Db: "C#",
     Eb: "D#",
@@ -16,17 +16,53 @@ const ENHARMONIC: Record<string, string> = {
     "D#": "Eb",
     "F#": "Gb",
     "G#": "Ab",
-    "A#": "Bb"
+    "A#": "Bb",
+    "E#": "F",
+    "B#": "C",
+    Cb: "B",
+    Fb: "E"
+}
+
+const FLAT_MAJOR_INDICES = new Set([1, 3, 5, 6, 8, 10]) // Db, Eb, F, Gb, Ab, Bb
+const FLAT_MINOR_INDICES = new Set([0, 2, 3, 5, 7, 10]) // Cm, Dm, Ebm, Fm, Gm, Bbm
+
+// Regex matches chords in brackets (including altered extensions like b5, #9, sus4, add9, slash bass)
+const CHORD_IN_BRACKETS = /\[([A-G][b#♭♯]?(?:maj|min|m|aug|dim|sus|add|[b#♭♯]|\d|\(|\)|\/[A-G][b#♭♯]?)*)\]/g
+
+function isSectionLabel(content: string): boolean {
+    return content.length > 8 || /[a-z]{4,}/i.test(content.replace(/^[A-G][b#♭♯]?(maj|min|aug|dim|sus|add)/i, ""))
+}
+
+export function shouldPreferSharps(key: string, step: number): boolean {
+    const match = key.trim().match(/^([A-G][b#♭♯]?)(.*)$/)
+    if (!match) return step >= 0
+    let root = match[1].replace(/♭/g, "b").replace(/♯/g, "#")
+    if (ENHARMONIC[root] && (root === "E#" || root === "B#" || root === "Cb" || root === "Fb")) {
+        root = ENHARMONIC[root]
+    }
+    const rest = match[2].trim().toLowerCase()
+    const isMinor = (rest.startsWith("m") && !rest.startsWith("maj")) || rest.startsWith("min")
+
+    let i = SHARP_SCALE.indexOf(root)
+    if (i === -1) i = FLAT_SCALE.indexOf(root)
+    if (i === -1) return step >= 0
+
+    const targetIndex = (((i + step) % 12) + 12) % 12
+    return isMinor ? !FLAT_MINOR_INDICES.has(targetIndex) : !FLAT_MAJOR_INDICES.has(targetIndex)
 }
 
 function normalizeRoot(root: string, preferSharps: boolean): string {
+    // Normalize edge-case enharmonics first (E#, B#, Cb, Fb)
+    if (root === "E#" || root === "B#" || root === "Cb" || root === "Fb") {
+        return ENHARMONIC[root]
+    }
     // Always convert to sharp or flat
     if (preferSharps && FLAT_SCALE.includes(root)) return ENHARMONIC[root] || root
     if (!preferSharps && SHARP_SCALE.includes(root)) return ENHARMONIC[root] || root
     return root
 }
 
-function transposeChord(chord: string, step: number, preferSharps = true): string {
+export function transposeChord(chord: string, step: number, preferSharps = true): string {
     // Accept both ASCII and Unicode flat/sharp symbols (b, #, ♭, ♯)
     const match = chord.match(/^([A-G][b#♭♯]?)(.*)$/)
     if (!match) return chord
@@ -44,13 +80,13 @@ function transposeChord(chord: string, step: number, preferSharps = true): strin
         i = scale.indexOf(root)
     }
     if (i === -1) return chord
-    const newIndex = (i + step + 12) % 12
+    const newIndex = (((i + step) % 12) + 12) % 12
     return scale[newIndex] + rest
 }
 
-function transposeFullChord(chord: string, step: number, preferSharps = true): string {
+export function transposeFullChord(chord: string, step: number, preferSharps = true): string {
     // Handles slash chords and chords with bass notes
-    // e.g., Bm7/E, C#/G#, etc.
+    // e.g., Bm7/E, Am7/G, C#/G#, etc.
     if (chord.includes("/")) {
         const [main, bass] = chord.split("/")
         return transposeChord(main, step, preferSharps) + "/" + transposeChord(bass, step, preferSharps)
@@ -58,39 +94,29 @@ function transposeFullChord(chord: string, step: number, preferSharps = true): s
     return transposeChord(chord, step, preferSharps)
 }
 
-export function transposeText(text: string, step: number): string {
-    // Prefer sharps when transposing up, flats when down
-    const preferSharps = step >= 0
-    // Regex matches chords in brackets. It should capture a root note with optional
-    // accidental, then any common chord descriptors (maj, min, m, aug, dim, sus,
-    // add, numbers, parenthesis, extensions) and optional slash bass notes.
-    // Examples matched: C, D7, Bm7, Gmaj7, Asus4, F#(add9), Bbmaj7/G
-    // Allow ASCII and Unicode flats/sharps in the root and in slash bass notes
-    // This regex is more specific to avoid matching section labels like [Chorus], [Verse], etc.
-    const chordInBrackets = /\[([A-G][b#♭♯]?(?:maj|min|m|aug|dim|sus|add|\d|\(|\)|\/[A-G][b#♭♯]?)*)\]/g
-    return text.replace(chordInBrackets, (match, p1) => {
-        // Additional validation: check if this looks like a chord vs a section label
-        // Section labels typically have more than 3 characters and contain lowercase letters
-        // that aren't part of chord notation (like "horus", "erse", "ridge")
-        if (p1.length > 3 && /[a-z]{3,}/.test(p1)) {
-            return match // Return unchanged if it looks like a section label
-        }
-        return "[" + transposeFullChord(p1, step, preferSharps) + "]"
+export function detectKey(chords: string[]): string | null {
+    if (!chords.length) return null
+    const counts: Record<string, number> = {}
+    chords.forEach((raw, idx) => {
+        const main = raw.split("/")[0].trim()
+        const match = main.match(/^([A-G][b#♭♯]?)(.*)$/)
+        if (!match) return
+        const root = match[1].replace(/♭/g, "b").replace(/♯/g, "#")
+        const rest = match[2].trim().toLowerCase()
+        const isMinor = (rest.startsWith("m") && !rest.startsWith("maj")) || rest.startsWith("min")
+        const key = root + (isMinor ? "m" : "")
+        // Weight first and last chords slightly higher as a tiebreaker
+        const weight = idx === 0 || idx === chords.length - 1 ? 1.5 : 1
+        counts[key] = (counts[key] || 0) + weight
     })
+    const entries = Object.entries(counts)
+    if (!entries.length) return null
+    entries.sort((a, b) => b[1] - a[1])
+    return entries[0][0]
 }
 
 export function hasChords(text: string): boolean {
-    // Check if text contains chord notation in brackets
-    // This regex is more specific to avoid matching section labels like [Chorus], [Verse], etc.
-    const chordInBrackets = /\[([A-G][b#♭♯]?(?:maj|min|m|aug|dim|sus|add|\d|\(|\)|\/[A-G][b#♭♯]?)*)\]/g
-    const matches = text.match(chordInBrackets)
+    const matches = text.match(CHORD_IN_BRACKETS)
     if (!matches) return false
-
-    // Check if any match looks like a chord (not a section label)
-    return matches.some((match) => {
-        const content = match.slice(1, -1) // Remove brackets
-        // Section labels typically have more than 3 characters and contain lowercase letters
-        // that aren't part of chord notation
-        return !(content.length > 3 && /[a-z]{3,}/.test(content))
-    })
+    return matches.some((match) => !isSectionLabel(match.slice(1, -1)))
 }

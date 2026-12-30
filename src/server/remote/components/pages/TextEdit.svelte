@@ -2,7 +2,7 @@
     import Button from "../../../common/components/Button.svelte"
     import Icon from "../../../common/components/Icon.svelte"
     import Textarea from "../../../common/components/Textarea.svelte"
-    import { hasChords, transposeText } from "../../../common/util/transpose"
+    import { hasChords } from "../../../common/util/transpose"
     import { translate } from "../../util/helpers"
     import { send } from "../../util/socket"
     import { activeShow, dictionary } from "../../util/stores"
@@ -19,11 +19,15 @@
     $: showTransposeButtons = hasChords(value)
 
     function transposeUp() {
-        value = transposeText(value, 1)
+        if (!id) return
+        send("API:transpose_show_up", { id })
+        getText()
     }
 
     function transposeDown() {
-        value = transposeText(value, -1)
+        if (!id) return
+        send("API:transpose_show_down", { id })
+        getText()
     }
 </script>
 

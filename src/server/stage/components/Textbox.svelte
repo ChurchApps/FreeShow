@@ -11,6 +11,7 @@
     import Clock from "../items/Clock.svelte"
     import { _getDynamicValue } from "../util/itemHelpers"
     import { send } from "../util/socket"
+    import { detectKey, shouldPreferSharps, transposeFullChord } from "../../common/util/transpose"
     import { dictionary, media, updateTransposed, variables } from "../util/stores"
     import MediaOutput from "./MediaOutput.svelte"
 
@@ -242,6 +243,17 @@
         transposed[showId] = amountTransposed
         localStorage.transposed = JSON.stringify(transposed)
 
+        const allDefaultChords: string[] = []
+        item.lines?.forEach((line) => {
+            if (!line.chords?.length || !line.text) return
+            line.chords.forEach((chord: any) => {
+                if (!defaultChords[chord.id]) defaultChords[chord.id] = chord.key
+                allDefaultChords.push(defaultChords[chord.id])
+            })
+        })
+        const detectedKey = detectKey(allDefaultChords)
+        const preferSharps = detectedKey ? shouldPreferSharps(detectedKey, amountTransposed) : amountTransposed >= 0
+
         item.lines?.forEach((line) => {
             if (!line.chords?.length || !line.text) return
 
@@ -256,32 +268,13 @@
                     return
                 }
 
-                chord.key = transposeChord(rootNote, amountTransposed)
+                chord.key = transposeFullChord(rootNote, amountTransposed, preferSharps)
             })
 
             line.chords = chords
         })
 
         createChordLines()
-    }
-
-    const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-    function transposeChord(chord: string, semitones: number) {
-        // split the chord into root note, bass note, and chord quality
-        let [rootNote, bassNote, chordQuality] = chord.match(/([A-G]#?)(\/[A-G]#?)?(.*)/)?.slice(1) || []
-
-        const transposedRootNote = transposeNote(rootNote)
-        if (bassNote) bassNote = "/" + transposeNote(bassNote.slice(1))
-
-        function transposeNote(note: string) {
-            let index = notes.indexOf(note.toUpperCase())
-            let transposedIndex = (index + semitones) % 12
-            if (transposedIndex < 0) transposedIndex += 12
-
-            return notes[transposedIndex]
-        }
-
-        return transposedRootNote + (bassNote || "") + chordQuality
     }
 
     // UPDATE DYNAMIC VALUES e.g. {time_} EVERY SECOND
