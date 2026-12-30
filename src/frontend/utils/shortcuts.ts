@@ -34,11 +34,28 @@ import { isTypingTarget } from "./shortcutsHelper"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
 
+function pasteLastCopied() {
+    if (isTypingTarget(document.activeElement)) {
+        paste()
+        return
+    }
+
+    // the native paste event is triggered right after keydown, and is prevented if an image copied outside FreeShow was pasted
+    let imagePasted = false
+    const onPaste = (e: ClipboardEvent) => (imagePasted = e.defaultPrevented)
+    window.addEventListener("paste", onPaste)
+
+    setTimeout(() => {
+        window.removeEventListener("paste", onPaste)
+        if (!imagePasted) paste()
+    })
+}
+
 const ctrlKeys = {
     a: () => selectAll(),
     c: () => copy(),
     f: () => (shouldOpenReplace() ? activePopup.set("find_replace") : null),
-    v: () => paste(),
+    v: () => pasteLastCopied(),
     // give time for drawer to not toggle
     d: () => setTimeout(() => duplicate(get(selected))),
     x: () => cut(),
