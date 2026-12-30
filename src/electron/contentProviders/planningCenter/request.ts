@@ -581,7 +581,7 @@ async function processPlan(plan: Plan, serviceType: ServiceType, placeholderMode
             if (result.downloadableFiles?.length) downloadableFiles.push(...result.downloadableFiles)
         }
 
-        if (type !== "header") {
+        if (type !== "header" && type !== "song") {
             const itemAttachments = await processAttachments(`${itemsEndpoint}/${item.id}/attachments`, serviceType, seenAttachmentIds, item)
             projectItems.push(...itemAttachments.projectItems)
             downloadableFiles.push(...itemAttachments.downloadableFiles)
