@@ -152,7 +152,7 @@ const lastProviderSyncs: Partial<Record<ContentProviderId, number>> = {}
 export async function contentProviderSync(startup = false, remainingOnly = false) {
     const isCloudSyncEnabled = get(cloudSyncData).enabled && get(cloudSyncData).id
 
-    if (isCloudSyncEnabled && !remainingOnly) {
+    if (isCloudSyncEnabled && startup && !remainingOnly) {
         setupCloudSync(startup)
         return
     }
