@@ -3,7 +3,6 @@ import { uid } from "uid"
 import type { Chords, Line } from "../../types/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName } from "../components/helpers/show"
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
 import { activePopup, alertMessage, groups } from "./../stores"
@@ -59,7 +58,7 @@ export function convertOpenLP(data: any) {
         const layoutID = uid()
         let show = new ShowObj(false, categoryId, layoutID)
         show.origin = "openlyrics"
-        show.name = checkName(song.title)
+        show.name = song.title
 
         show.meta = {
             title: song.meta_title || show.name,

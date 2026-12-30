@@ -3,7 +3,7 @@ import { uid } from "uid"
 import type { Item, Layout, Line, Slide, SlideData, Timeline } from "../../types/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { getExtension, getFileName, getMediaType } from "../components/helpers/media"
-import { checkName, getGlobalGroup, initializeMetadata, newSlide } from "../components/helpers/show"
+import { getGlobalGroup, initializeMetadata, newSlide } from "../components/helpers/show"
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
 import { activePopup, alertMessage, groups, shows } from "./../stores"
@@ -65,7 +65,7 @@ function importFile({ content, name, extension }: ImportFile, categoryId: string
     show.origin = "propresenter"
 
     const showId = resolveShowId(song, name, tempShows)
-    show.name = checkName(resolveShowName(song, name), showId)
+    show.name = resolveShowName(song, name)
 
     const converted = runConverter(song, extension)
     if (!Object.keys(converted.slides).length) return null

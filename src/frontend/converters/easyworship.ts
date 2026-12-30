@@ -3,7 +3,7 @@ import { uid } from "uid"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { getSlidesText } from "../components/edit/scripts/textStyle"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
@@ -94,7 +94,7 @@ export function convertEasyWorship(data: any) {
         show.slides = slides
         show.layouts = { [layoutID]: { name: translateText("example.default"), notes: song?.description || "", slides: layout } }
         const allText = trimNameFromString(getSlidesText(slides))
-        show.name = checkName(song?.title || allText || showId, showId)
+        show.name = song?.title || allText || showId
         show.settings.template = "default"
 
         if (allText.length) tempShows.push({ id: showId, show })

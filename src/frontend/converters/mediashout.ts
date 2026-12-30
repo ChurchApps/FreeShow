@@ -2,7 +2,7 @@ import { uid } from "uid"
 import type { Item, Layout, Slide } from "../../types/Show"
 import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
-import { checkName, initializeMetadata, newSlide } from "../components/helpers/show"
+import { initializeMetadata, newSlide } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -110,7 +110,7 @@ export function convertMediaShout(data: any) {
             if (!song) return
 
             const showId = song.SongID || uid()
-            const showName = checkName(song.Title || name, showId)
+            const showName = song.Title || name
             const show = convertToShow(song, { name: showName, categoryId })
             if (show) tempShows.push({ id: showId, show })
         })
@@ -224,7 +224,7 @@ function getSong(song: MDBSong, content: MDBContents, categoryId: string) {
     const showId = song.SongID
     const show = new ShowObj(false, categoryId, layoutId)
     show.origin = "mediashout"
-    show.name = checkName(song.Title, showId)
+    show.name = song.Title
     show.timestamps.modified = new Date(song.ModificationTime).getTime()
 
     show.meta = {

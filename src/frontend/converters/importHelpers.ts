@@ -36,6 +36,13 @@ export function createCategory(name: string, icon = "song", { isDefault, isArchi
 }
 
 export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean; skipActiveProject?: boolean } = {}) {
+    // make sure names in both existing and new shows are not the same
+    const existing = new Map(Object.entries(get(shows) || {}).map(([id, a]) => [a.name?.toLowerCase(), id]))
+    for (const item of tempShows) {
+        item.show.name = checkName(item.show.name, item.id, existing)
+        existing.set(item.show.name.toLowerCase(), item.id)
+    }
+
     if (tempShows.length === 1 && !options.skipActiveProject) {
         const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
         history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
@@ -93,7 +100,7 @@ export async function importShow(files: { content: string; name?: string; extens
         show.category = categoryId
 
         show = await convertOldShowValues(show)
-        tempShows.push({ id, show: { ...show, name: checkName(show.name, id) } })
+        tempShows.push({ id, show })
     }
 
     setTempShows(tempShows)

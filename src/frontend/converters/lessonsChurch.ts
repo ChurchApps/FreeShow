@@ -7,7 +7,7 @@ import { ShowObj } from "../classes/Show"
 import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
 import { getExtension } from "../components/helpers/media"
-import { checkName, formatToFileName, getLabelId } from "../components/helpers/show"
+import { formatToFileName, getLabelId } from "../components/helpers/show"
 import { destroyMain, receiveToMain, sendMain } from "../IPC/main"
 import { activeProject, activeRename, projectView, projects, refreshSlideThumbnails } from "../stores"
 import { newToast } from "../utils/common"
@@ -138,7 +138,7 @@ function convertOpenLessonPlaylist(lesson: OlpLesson) {
 
         let name = lesson.lessonTitle
         if (lesson.lessonName !== name) name = `${name} - ${lesson.lessonName}`
-        show.name = checkName(name, showId)
+        show.name = name
         const studyName = (lesson as any).studyName || ""
         const about = (lesson as any).programAbout || ""
         show.reference = { type: "lessons", data: { about, studyName } }

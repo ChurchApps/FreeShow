@@ -2,7 +2,6 @@ import { uid } from "uid"
 import type { Slide, SlideData } from "../../types/Show"
 import { ShowObj } from "../classes/Show"
 import { getFileName, removeExtension } from "../components/helpers/media"
-import { checkName } from "../components/helpers/show"
 import { createCategory, setTempShows } from "./importHelpers"
 
 export function createImageShow({ images, name }: { images: string[]; name: string }) {
@@ -14,7 +13,7 @@ export function createImageShow({ images, name }: { images: string[]; name: stri
     const showId = uid()
     const show = new ShowObj(false, categoryId, layoutId, new Date().getTime(), false)
 
-    show.name = checkName(name, showId)
+    show.name = name
 
     const backgrounds: any[] = []
     const slides: { [key: string]: Slide } = {}

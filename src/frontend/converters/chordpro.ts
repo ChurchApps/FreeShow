@@ -7,7 +7,7 @@ import type { Slide } from "../../types/Show"
 import { ShowObj } from "../classes/Show"
 import { clone } from "../components/helpers/array"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { activePopup, alertMessage, dictionary, drawerTabsData, groups } from "../stores"
 import { setTempShows } from "./importHelpers"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
@@ -237,7 +237,7 @@ function createShow({ slides, metadata, name, notes }) {
         newSlides[id] = slide
     })
 
-    show.name = checkName(name)
+    show.name = name
     show.slides = newSlides
     show.layouts[layoutID].slides = layouts
     if (notes.trim()) show.layouts[layoutID].notes = notes

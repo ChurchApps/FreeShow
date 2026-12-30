@@ -5,7 +5,7 @@ import { isChordLine, parseChordLine } from "../components/edit/scripts/chords"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { clone } from "../components/helpers/array"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -63,7 +63,7 @@ export function convertQuelea(data: any) {
         const layoutID = uid()
         let show = new ShowObj(false, categoryId, layoutID)
         show.origin = "quelea"
-        show.name = checkName(song.title)
+        show.name = song.title
 
         const { slides, layout }: any = createSlides(song)
 

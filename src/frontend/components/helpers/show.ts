@@ -11,23 +11,25 @@ import { swichProjectItem } from "./showActions"
 import { _show } from "./shows"
 
 // check if name exists and add number
-// "newShows" are shows about to be added, that are not in the store yet
-export function checkName(name = "", showId = "", newShows: { id: string; show: { name: string } }[] = []) {
+export function checkName(name = "", showId = "", existingNames?: Map<string, string>) {
     if (!name || typeof name !== "string") name = translateText("main.unnamed")
     name = formatToFileName(name)
 
-    const showsList = [...Object.entries(get(shows) || {}), ...newShows.map((a) => [a.id, a.show] as const)]
-    const existing = new Set(showsList.filter(([id]) => !showId || id !== showId).map(([, a]) => a.name?.toLowerCase()))
+    const existing = existingNames || new Map(Object.entries(get(shows) || {}).map(([id, a]) => [a.name?.toLowerCase(), id]))
+    const isTaken = (n: string) => {
+        const owner = existing.get(n.toLowerCase())
+        return owner !== undefined && (!showId || owner !== showId)
+    }
 
     // strip trailing space + digits from the name if it exists, so "x 2" becomes "x", and then likely "x 3" instead of "x 2 2"
-    if (existing.has(name.toLowerCase())) name = name.replace(/\s+\d+$/, "")
+    if (isTaken(name)) name = name.replace(/\s+\d+$/, "")
 
-    const nameLower = name.toLowerCase()
     let number = 1
-    while (existing.has(number > 1 ? `${nameLower} ${number}` : nameLower)) number++
+    let candidate = name
+    while (isTaken(candidate)) candidate = `${name} ${++number}`
 
     // add number if existing name, and trim away spaces from the start/end
-    return (number > 1 ? `${name} ${number}` : name).trim()
+    return candidate.trim()
 }
 
 const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i

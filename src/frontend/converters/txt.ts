@@ -6,7 +6,7 @@ import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
 import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, getCustomMetadata, getLabelId } from "../components/helpers/show"
+import { getCustomMetadata, getLabelId } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { linesToTextboxes } from "../components/show/formatTextEditor"
 import { VIRTUAL_BREAK_CHAR } from "../show/slides"
@@ -145,7 +145,7 @@ export function convertText({ id = "", name = "", origin = "", category = null, 
 
     // if (onlySlides) return { slides, layouts }
 
-    show.name = checkName(name, id)
+    show.name = name
     show.slides = slides
     show.layouts[layoutID].slides = layouts
 

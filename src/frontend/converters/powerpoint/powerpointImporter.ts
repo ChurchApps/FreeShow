@@ -2,7 +2,6 @@ import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Show, Slide, SlideData } from "../../../types/Show"
 import { ShowObj } from "../../classes/Show"
-import { checkName } from "../../components/helpers/show"
 import { activePopup, alertMessage, drawerTabsData } from "../../stores"
 import { translateText } from "../../utils/language"
 import { createCategory, setTempShows } from "../importHelpers"
@@ -72,7 +71,7 @@ export function convertPowerpoint(files: any[]) {
             // create show
             const layoutID = uid()
             const show: Show = new ShowObj(false, categoryId, layoutID, 0, false)
-            show.name = checkName(name)
+            show.name = name
             show.origin = "powerpoint"
             show.settings.customFonts = fonts
 

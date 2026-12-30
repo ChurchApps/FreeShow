@@ -5,7 +5,7 @@ import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { history } from "../components/helpers/history"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { activePopup, alertMessage, categories, drawerTabsData, globalTags } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -93,7 +93,7 @@ function convertSongbeamerFileToShow(name: string, text: string, categoryId: str
     const metadata = parseMetadata(sections.shift() || "")
     if (!metadata.title) metadata.title = name
 
-    show.name = checkName(metadata.title)
+    show.name = metadata.title
     show.meta = {
         number: metadata.number,
         title: metadata.title,

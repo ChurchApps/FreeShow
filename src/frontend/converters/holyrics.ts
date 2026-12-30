@@ -1,7 +1,7 @@
 import { uid } from "uid"
 import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
-import { checkName, initializeMetadata } from "../components/helpers/show"
+import { initializeMetadata } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -109,7 +109,7 @@ export function convertHolyrics(data: any) {
                 show.origin = "holyrics"
 
                 const title = song.title?.trim() || name || "Untitled"
-                show.name = checkName(title)
+                show.name = title
 
                 const { slides, layout } = createSlides(song)
 

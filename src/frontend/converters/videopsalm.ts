@@ -2,7 +2,6 @@ import { get } from "svelte/store"
 import { uid } from "uid"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName } from "../components/helpers/show"
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
 import { activePopup, alertMessage, groups } from "./../stores"
@@ -138,7 +137,7 @@ export function convertVideopsalm(data: any) {
             show.origin = "videopsalm"
             const showId = song.Guid || uid()
             const name = title || translateText("main.unnamed")
-            show.name = checkName(name, showId) || ""
+            show.name = name || ""
             show.meta = {
                 number: (song.ID || "").toString(),
                 title: show.name,

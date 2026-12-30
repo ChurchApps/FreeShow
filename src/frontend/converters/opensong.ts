@@ -3,7 +3,7 @@ import { uid } from "uid"
 import type { Chords } from "../../types/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
-import { checkName, formatToFileName } from "../components/helpers/show"
+import { formatToFileName } from "../components/helpers/show"
 import { translateText } from "../utils/language"
 import type { Bible, Book, Chapter, Verse } from "json-bible/lib/Bible"
 import { ShowObj } from "./../classes/Show"
@@ -51,7 +51,7 @@ export function convertOpenSong(data: any) {
             const layoutID = uid()
             let show = new ShowObj(false, categoryId, layoutID)
             show.origin = "opensong"
-            show.name = checkName(song.title)
+            show.name = song.title
             show.meta = {
                 number: song.hymn_number || "",
                 title: song.title || "",

@@ -1,7 +1,7 @@
 import { uid } from "uid"
 import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -44,7 +44,7 @@ export function convertEasyslides(data: any) {
         const layoutID = uid()
         const show = new ShowObj(false, categoryId, layoutID)
         show.origin = "easyslides"
-        show.name = checkName(song.Title1)
+        show.name = song.Title1
 
         const { slides, layout }: any = createSlides(song)
 

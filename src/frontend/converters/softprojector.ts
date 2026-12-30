@@ -1,7 +1,7 @@
 import { uid } from "uid"
 import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
-import { checkName, getGlobalGroup } from "../components/helpers/show"
+import { getGlobalGroup } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -56,7 +56,7 @@ export function convertSoftProjector(data: any) {
         const layoutID = uid()
         const show = new ShowObj(false, categoryId, layoutID)
         show.origin = "softprojector"
-        show.name = checkName(song.title)
+        show.name = song.title
 
         show.meta = {
             number: song.number || "",

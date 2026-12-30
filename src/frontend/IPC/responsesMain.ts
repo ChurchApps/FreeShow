@@ -19,7 +19,7 @@ import { history } from "../components/helpers/history"
 import { captureCanvas, getExtension, getFileName, removeExtension, setMediaTracks } from "../components/helpers/media"
 import { getActiveOutputs } from "../components/helpers/output"
 import { loadShows, saveTextCache } from "../components/helpers/setShow"
-import { checkName, formatToFileName, getGlobalGroup, getLabelId } from "../components/helpers/show"
+import { formatToFileName, getGlobalGroup, getLabelId } from "../components/helpers/show"
 import { joinTimeBig } from "../components/helpers/time"
 import { defaultThemes } from "../components/settings/tabs/defaultThemes"
 import { processTimecodeFrame, updateTimelineStatus, updateTimelineTime } from "../components/timeline/timecode"
@@ -541,7 +541,7 @@ export const mainResponses: MainResponses = {
                 if (show.timestamps) show.timestamps.modified = Date.now()
 
                 delete show.id
-                tempShows.push({ id: showId, show: { ...show, origin, name: checkName(show.name, showId, tempShows) } })
+                tempShows.push({ id: showId, show: { ...show, origin } })
             }
         }
         // in placeholder mode provider shows are never imported

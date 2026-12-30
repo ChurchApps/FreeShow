@@ -1,7 +1,7 @@
 import { uid } from "uid"
 import { ShowObj } from "../classes/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
-import { checkName, initializeMetadata } from "../components/helpers/show"
+import { initializeMetadata } from "../components/helpers/show"
 import { activePopup, alertMessage } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
@@ -84,7 +84,7 @@ export function convertVerseVIEW(data: any) {
                 const show = new ShowObj(false, categoryId, layoutID)
                 show.origin = "verseview"
 
-                show.name = checkName(cdataString(song.name))
+                show.name = cdataString(song.name)
 
                 const { slides, layout }: any = createSlides(song)
 
