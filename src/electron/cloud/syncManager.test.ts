@@ -1565,4 +1565,114 @@ describe("syncManager tests", () => {
             expect(_store.SHOWS?.store[originalId]?.name).toBe("My Song")
         })
     })
+
+    describe("project sync edge cases", () => {
+        const emptyProjects = () => ({ projects: {}, folders: {}, projectTemplates: {} })
+        const getProjectsFile = (deviceId: string) => path.join(h.userDataDir, deviceId, "projects.json")
+
+        function setDeviceProjects(deviceId: string, data: any) {
+            h.currentMachineId = deviceId
+            resetSyncManagerModule()
+            createStores()
+            const file = getProjectsFile(deviceId)
+            fs.mkdirSync(path.dirname(file), { recursive: true })
+            fs.writeFileSync(file, JSON.stringify(data))
+        }
+
+        async function syncDevice(deviceId: string) {
+            h.currentMachineId = deviceId
+            resetSyncManagerModule()
+            createStores()
+            await syncData({ id: "churchApps", churchId: "test-church", teamId: "test-team", method: "merge" })
+            return JSON.parse(fs.readFileSync(getProjectsFile(deviceId), "utf8"))
+        }
+
+        it("should sync a project created on Device A before Device B ever joined (2-device onboarding)", async () => {
+            setDeviceProjects("device-A", { ...emptyProjects(), projects: { "proj-init": { id: "proj-init", name: "Initial Project", modified: 1000 } } })
+            await syncDevice("device-A")
+
+            setDeviceProjects("device-B", emptyProjects())
+            const storeB = await syncDevice("device-B")
+            expect(storeB.projects["proj-init"]).toEqual({ id: "proj-init", name: "Initial Project", modified: 1000 })
+        })
+
+        it("should sync folders and projectTemplates between Device A and Device B", async () => {
+            const now = Date.now()
+            await createCloudState([], { devices: ["device-A", "device-B"], modified: { "device-A": now, "device-B": now } })
+
+            setDeviceProjects("device-A", {
+                projects: {},
+                folders: { "folder-1": { name: "Sunday Services", modified: 1000 } },
+                projectTemplates: { "tpl-1": { name: "Service Template", modified: 1000 } }
+            })
+            await syncDevice("device-A")
+
+            setDeviceProjects("device-B", emptyProjects())
+            const storeB = await syncDevice("device-B")
+            expect(storeB.folders["folder-1"]).toEqual({ name: "Sunday Services", modified: 1000 })
+            expect(storeB.projectTemplates["tpl-1"]).toEqual({ name: "Service Template", modified: 1000 })
+        })
+
+        it("should sync a project missing a modified timestamp when marked as created", async () => {
+            const now = Date.now()
+            await createCloudState([{ name: "PROJECTS.json", content: JSON.stringify({ ...emptyProjects(), projects: { "proj-no-ts": { name: "No Timestamp Project" } } }) }], {
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now },
+                created: { "PROJECTS_projects.proj-no-ts": ["device-A"] }
+            })
+
+            setDeviceProjects("device-B", emptyProjects())
+            const storeB = await syncDevice("device-B")
+            expect(storeB.projects["proj-no-ts"]).toEqual({ name: "No Timestamp Project" })
+        })
+
+        it("should download an unmarked cloud project for an already-registered device instead of silently dropping it", async () => {
+            const now = Date.now()
+            const project = { id: "proj-unmarked", name: "Unmarked Project", modified: now }
+            await createCloudState([{ name: "PROJECTS.json", content: JSON.stringify({ ...emptyProjects(), projects: { "proj-unmarked": project } }) }], {
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now },
+                created: {}
+            })
+
+            setDeviceProjects("device-B", emptyProjects())
+            const storeB = await syncDevice("device-B")
+            expect(storeB.projects["proj-unmarked"]).toEqual(project)
+        })
+
+        it("should still sync cloud projects after changes.json version mismatch resets the ledger", async () => {
+            const now = Date.now()
+            const project = { id: "proj-after-reset", name: "After Reset", modified: now }
+            await createCloudState([{ name: "PROJECTS.json", content: JSON.stringify({ ...emptyProjects(), projects: { "proj-after-reset": project } }) }], {
+                version: "0.0.1",
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now },
+                created: {}
+            })
+
+            setDeviceProjects("device-B", emptyProjects())
+            const storeB = await syncDevice("device-B")
+            expect(storeB.projects["proj-after-reset"]).toEqual(project)
+        })
+
+        it("should not revert a project edited locally with the same modified timestamp as cloud", async () => {
+            const now = Date.now()
+            const lastWeek = { id: "sunday-1", name: "Last Week Service 1", modified: 1000, shows: [] }
+            const thisWeek = { id: "sunday-1", name: "This Week Service 1", modified: 1000, shows: [{ id: "song-1" }] }
+
+            await createCloudState([{ name: "PROJECTS.json", content: JSON.stringify({ ...emptyProjects(), projects: { "sunday-1": lastWeek } }) }], {
+                devices: ["device-A", "device-B"],
+                modified: { "device-A": now, "device-B": now },
+                created: {}
+            })
+
+            setDeviceProjects("device-A", { ...emptyProjects(), projects: { "sunday-1": thisWeek } })
+            const storeA = await syncDevice("device-A")
+            expect(storeA.projects["sunday-1"].name).toBe("This Week Service 1")
+
+            setDeviceProjects("device-B", { ...emptyProjects(), projects: { "sunday-1": lastWeek } })
+            const storeB = await syncDevice("device-B")
+            expect(storeB.projects["sunday-1"].name).toBe("This Week Service 1")
+        })
+    })
 })

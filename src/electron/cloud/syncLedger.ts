@@ -112,7 +112,7 @@ export class SyncLedger {
 
     // Resolves cloud entry status (create/skip/delete/download/upload) based on local existence.
     // Newest copy wins for items with "modified" fields; collections default to upload.
-    resolveCloudEntry(storeId: string, key: string, localExists: boolean, cloudIsNewer = false): { action: EntryAction } {
+    resolveCloudEntry(storeId: string, key: string, localExists: boolean, cloudIsNewer = false, cloudModified?: number): { action: EntryAction } {
         // exists only in cloud
         if (!localExists) {
             if (this.isNewDevice) return { action: "create" }
@@ -130,6 +130,13 @@ export class SyncLedger {
             if (this.isDeleted(storeId, key)) {
                 this.markAsDeleted(storeId, key)
                 return { action: "skip" }
+            }
+            // if a cloud project was modified at or after this device's last sync,
+            // it wasn't deleted by this device before that edit → download it instead of dropping it
+            const lastDeviceSync = Number(this.changes.modified?.[this.deviceId] || 0)
+            if (storeId === "PROJECTS" && cloudModified && lastDeviceSync && cloudModified >= lastDeviceSync) {
+                this.markAsCreated(storeId, key)
+                return { action: "create" }
             }
             // absence with no ledger mark → treat as deleted locally
             this.markAsDeleted(storeId, key)

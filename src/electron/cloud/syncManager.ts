@@ -371,6 +371,10 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
 
                             if (result.action === "delete") delete localData[type][key]
                             else if (result.action === "create" || result.action === "download") localData[type][key] = value
+                            else if (result.action === "upload" && localData[type][key] && (value.modified || 0) === (localData[type][key].modified || 0) && JSON.stringify(localData[type][key]) !== JSON.stringify(value)) {
+                                // Bump modified timestamp on a tie so the other device downloads this change instead of reverting it
+                                localData[type][key].modified = Math.max(Date.now(), (value.modified || 0) + 1)
+                            }
                         })
                     )
 
@@ -694,7 +698,7 @@ async function checkCloudEntry(id: ChangeId, key: string, cloudData: any, getLoc
     const localValue = await getLocalData()
 
     // exists only in cloud → the ledger decides (create / skip)
-    if (!localValue) return ledger.resolveCloudEntry(id, key, false)
+    if (!localValue) return ledger.resolveCloudEntry(id, key, false, false, cloudModTime)
 
     // exists both locally and in cloud → resolve the tie by modified time (newest wins) and let the
     // ledger apply it — it still forces delete/skip first if the item is marked deleted/created.
