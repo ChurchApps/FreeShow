@@ -535,7 +535,8 @@ export class RtmpStreamer {
         relay.process = child
         relay.startedAt = Date.now()
         relay.waitingForKeyframe = true
-        this.setRelayState(streamer, relay, "connecting")
+        // Keep the reconnect reason visible until the replacement relay is live.
+        if (relay.state !== "reconnecting") this.setRelayState(streamer, relay, "connecting")
 
         child.stdin?.on("error", () => {})
         child.stderr?.on("data", (chunk: Buffer) => {
