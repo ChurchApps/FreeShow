@@ -151,9 +151,30 @@ export function hashProviderProjectItem(item: Partial<ProjectShowRef> | null | u
     return hashStr(JSON.stringify({ ...rest, ...(includeId ? { id } : {}) }))
 }
 
-export function mergeProviderProjectItems(existingShows: ProjectShowRef[], cloudShows: ProjectShowRef[]): ProjectShowRef[] {
+// items without any content (e.g. "Welcome") are new in every plan, so their shows get an id based on the name
+export function getEmptyShowId(providerId: ContentProviderId, name = "") {
+    return `${providerId}_empty_${name ? hashStr(name) : ""}`
+}
+
+// the id can have a number at the end
+export function isEmptyShowId(id: string, baseId: string) {
+    return id === baseId || id.startsWith(`${baseId}_`)
+}
+
+// use the first show that is still empty, or a new one
+export function getFreeEmptyShowId(baseId: string) {
+    let index = 1
+    let id = baseId
+    const allShows = get(shows)
+    const cached = get(showsCache)
+    while (allShows[id] && Object.keys(cached[id]?.slides || {}).length) id = `${baseId}_${++index}`
+    return id
+}
+
+// "previousIds" are the provider items from the last sync, any of those no longer in the project has been removed locally
+export function mergeProviderProjectItems(existingShows: ProjectShowRef[], cloudShows: ProjectShowRef[], previousIds: string[] = []): ProjectShowRef[] {
     // don't merge if "legacy" provider project
-    if (!existingShows.some((i) => i.providerItemId)) return cloudShows
+    if (!previousIds.length && !existingShows.some((i) => i.providerItemId)) return cloudShows
 
     const cloudIds = new Set(cloudShows.map((i) => i.providerItemId).filter(Boolean) as string[])
     const existingById = new Map<string, ProjectShowRef[]>()
@@ -169,11 +190,22 @@ export function mergeProviderProjectItems(existingShows: ProjectShowRef[], cloud
         }
     }
 
+    // the same item can be in a project multiple times, so count them
+    const removed = new Map<string, number>()
+    previousIds.forEach((pid) => removed.set(pid, (removed.get(pid) || 0) + 1))
+    existingById.forEach((items, pid) => removed.set(pid, (removed.get(pid) || 0) - items.length))
+
     const merged: ProjectShowRef[] = [...(localAfter.get(null) || [])]
     const emitted = new Set<string>()
     for (const cloudItem of cloudShows) {
         const pid = cloudItem.providerItemId
         const existing = pid ? existingById.get(pid)?.shift() : undefined
+        const removedCount = pid ? removed.get(pid) || 0 : 0
+        if (pid && !existing && removedCount > 0) {
+            removed.set(pid, removedCount - 1)
+            continue
+        }
+
         if (existing?.providerHash && existing.providerHash === cloudItem.providerHash) {
             merged.push((cloudItem.type || "show") === "show" && existing.id !== cloudItem.id ? { ...existing, id: cloudItem.id } : existing)
         } else {
