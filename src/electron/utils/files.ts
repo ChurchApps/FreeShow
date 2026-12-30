@@ -1242,11 +1242,19 @@ export function loadShows(returnShows = false, reCacheNames: string[] = []) {
         if (!show || !show[1]) return
 
         let id = show[0]
-        // handle duplicate IDs across different show files
-        const existingCachedName = cachedShows[id]?.name
-        if (!id || newCachedShows[id] || (existingCachedName && existingCachedName !== name && filesInFolderSet.has(existingCachedName))) {
+        // handle duplicate IDs across different show files (newer modified keeps the original ID)
+        const existingShow = newCachedShows[id] || (cachedShows[id]?.name !== name && filesInFolderSet.has(cachedShows[id]?.name) ? cachedShows[id] : null)
+        if (!id || (existingShow && (show[1]?.timestamps?.modified || 0) <= (existingShow.timestamps?.modified || 0))) {
             id = uid()
             writeFile(showPath, JSON.stringify([id, show[1]]), id)
+        } else if (newCachedShows[id]) {
+            const oldPath = path.join(showsPath, `${newCachedShows[id].name}.show`)
+            const oldParsed = parseShow(readFile(oldPath) || "{}")
+            if (oldParsed?.[1]) {
+                const newOldId = uid()
+                writeFile(oldPath, JSON.stringify([newOldId, oldParsed[1]]), newOldId)
+                newCachedShows[newOldId] = newCachedShows[id]
+            }
         }
 
         const trimmedShow = trimShow({ ...show[1], name })

@@ -369,11 +369,25 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
 
                             const result = await checkCloudEntry(id, type + "." + key, value, getLocalData)
 
+                            const mergeProjectShows = (winner: any, loser: any) => {
+                                if (type !== "projects" || !Array.isArray(winner?.shows) || !Array.isArray(loser?.shows)) return
+                                const existingIds = new Set(winner.shows.map((s: any) => s?.id).filter(Boolean))
+                                for (const s of loser.shows) {
+                                    if (s?.id && !existingIds.has(s.id)) winner.shows.push(s)
+                                }
+                            }
+
                             if (result.action === "delete") delete localData[type][key]
-                            else if (result.action === "create" || result.action === "download") localData[type][key] = value
-                            else if (result.action === "upload" && localData[type][key] && (value.modified || 0) === (localData[type][key].modified || 0) && JSON.stringify(localData[type][key]) !== JSON.stringify(value)) {
-                                // Bump modified timestamp on a tie so the other device downloads this change instead of reverting it
-                                localData[type][key].modified = Math.max(Date.now(), (value.modified || 0) + 1)
+                            else if (result.action === "create" || result.action === "download") {
+                                const merged = clone(value)
+                                mergeProjectShows(merged, localData[type][key])
+                                localData[type][key] = merged
+                            } else if (result.action === "upload" && localData[type][key]) {
+                                mergeProjectShows(localData[type][key], value)
+                                if ((value.modified || 0) === (localData[type][key].modified || 0) && JSON.stringify(localData[type][key]) !== JSON.stringify(value)) {
+                                    // Bump modified timestamp on a tie so the other device downloads this change instead of reverting it
+                                    localData[type][key].modified = Math.max(Date.now(), (value.modified || 0) + 1)
+                                }
                             }
                         })
                     )
@@ -456,6 +470,21 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
     }
 
     if (showsFound) {
+        // Remove local-only show files whose ID duplicates a newly downloaded show (e.g. rename in read_only mode)
+        if (downloadedShowIds.length) {
+            const downloadedIdSet = new Set(downloadedShowIds)
+            const cloudNameLowerSet = new Set(cloudShowNames.map((n) => n.toLowerCase()))
+            const localShowNames = await readFolderAsync(showsFolder)
+            for (const fileName of localShowNames) {
+                if (cloudNameLowerSet.has(fileName.toLowerCase()) || !fileName.toLowerCase().endsWith(".show")) continue
+                const localPath = path.join(showsFolder, fileName)
+                const localParsed = safeParseJSON(await readFileAsync(localPath))
+                if (Array.isArray(localParsed) && downloadedIdSet.has(localParsed[0])) {
+                    deleteFile(localPath)
+                }
+            }
+        }
+
         await reconcileLocalFiles(showsFolder, cloudShowNames, downloadedShowFiles, "SHOWS_CONTENT")
 
         // send to frontend
