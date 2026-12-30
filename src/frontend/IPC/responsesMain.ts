@@ -99,7 +99,7 @@ import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
 import { startPcoPlanChangeWatcher } from "../utils/pcoPlanSync"
 import { confirmCustom } from "../utils/popup"
-import { getEmptyShowId, getFreeEmptyShowId, getProviderItemIds, getProviderItemLink, getShowIdsInUse, hashProviderProjectItem, hashProviderShow, isEmptyShowId, mergeProviderProjectItems, setProviderItemLink, syncProviderItemLinks } from "../utils/providerItemLinks"
+import { getEmptyShowId, getFreeEmptyShowId, getProviderItemLink, hashProviderProjectItem, hashProviderShow, isEmptyShowId, mergeProviderProjectItems, setProviderItemLink, syncProviderItemLinks } from "../utils/providerItemLinks"
 import { initializeClosing, saveComplete } from "../utils/save"
 import { invalidateSearchIndex } from "../utils/searchFast"
 import { updateSettings, updateSyncedSettings, updateThemeValues } from "../utils/updateSettings"
@@ -420,7 +420,6 @@ export const mainResponses: MainResponses = {
         // CREATE SHOWS
         const normalizeShowName = (name?: string) => (name || "").trim().replace(/\s+/g, " ").toLowerCase()
         const tempShows: { id: string; show: Show }[] = []
-        const showIdsInUse = getShowIdsInUse(Object.values(get(projects)))
         const hasSlides = (showId: string) => !!Object.keys(get(showsCache)[showId]?.slides || {}).length
         for (const show of data.shows) {
             const id = show.id
@@ -508,16 +507,14 @@ export const mainResponses: MainResponses = {
                 }
             }
 
-            // reuse an empty show from an earlier service, instead of adding a new one every time
+            // if empty, reuse an existing empty show with the same name
             if (emptyShowId) {
                 await loadShows(Object.keys(get(shows)).filter((a) => isEmptyShowId(a, emptyShowId)))
-                const showExists = (showId: string) => !!get(shows)[showId]
-                const freeId = getFreeEmptyShowId(emptyShowId, showIdsInUse, showExists, (showId) => !!get(showsCache)[showId] && !hasSlides(showId))
+                const freeId = getFreeEmptyShowId(emptyShowId)
 
-                showIdsInUse.add(freeId)
                 replaceIds[id] = freeId
                 setProviderItemLink(data.providerId, id, freeId, undefined, onlineHash)
-                if (!showExists(freeId)) downloadShow(freeId)
+                if (!get(shows)[freeId]) downloadShow(freeId)
                 continue
             }
 
@@ -548,7 +545,6 @@ export const mainResponses: MainResponses = {
             }
         }
         // in placeholder mode provider shows are never imported
-        // the projects are updated below, so don't add to the active project
         if (!placeholderMode) setTempShows(tempShows, { skipActiveProject: true })
 
         function createProviderProject(providerId: ContentProviderId, projectBase: Project) {
@@ -603,7 +599,6 @@ export const mainResponses: MainResponses = {
             const projectBase: Project = {
                 ...(existingProject || { created: currentProject.created }),
                 name: currentProject.name,
-                scheduledTo: currentProject.scheduledTo,
                 used: Date.now(), // show on top in last used list
                 parent: folderId || providerFolderId,
                 // the provider item stays known after its show is replaced, so links follow the item
@@ -615,7 +610,7 @@ export const mainResponses: MainResponses = {
             }
             const project = existingProject ? projectBase : createProviderProject(data.providerId, projectBase)
 
-            project.providerItemIds = getProviderItemIds(projectBase.shows)
+            project.providerItemIds = projectBase.shows.map((i) => i.providerItemId).filter(Boolean) as string[]
 
             // REPLACE IDS
             project.shows = project.shows.map((a) => {

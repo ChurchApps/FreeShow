@@ -153,23 +153,14 @@ export function isEmptyShowId(id: string, baseId: string) {
     return id === baseId || id.startsWith(`${baseId}_`)
 }
 
-// use the first show that is still empty and not in use, or a new one
-export function getFreeEmptyShowId(baseId: string, usedIds: Set<string>, exists: (id: string) => boolean, isEmpty: (id: string) => boolean) {
+// use the first show that is still empty, or a new one
+export function getFreeEmptyShowId(baseId: string) {
     let index = 1
     let id = baseId
-    while (usedIds.has(id) || (exists(id) && !isEmpty(id))) id = `${baseId}_${++index}`
+    const allShows = get(shows)
+    const cached = get(showsCache)
+    while (allShows[id] && Object.keys(cached[id]?.slides || {}).length) id = `${baseId}_${++index}`
     return id
-}
-
-const ONE_DAY_MS = 24 * 60 * 60 * 1000
-// shows in any project, except from services that are over
-export function getShowIdsInUse(projects: Project[], now = Date.now()) {
-    const inUse = projects.filter((a) => !a.deleted && (!a.scheduledTo || a.scheduledTo > now - ONE_DAY_MS))
-    return new Set(inUse.flatMap((a) => (a.shows || []).map((show) => show.id)))
-}
-
-export function getProviderItemIds(items: ProjectShowRef[]): string[] {
-    return items.map((i) => i.providerItemId).filter(Boolean) as string[]
 }
 
 // "previousIds" are the provider items from the last sync, any of those no longer in the project has been removed locally

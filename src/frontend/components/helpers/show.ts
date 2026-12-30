@@ -16,16 +16,15 @@ export function checkName(name = "", showId = "", newShows: { id: string; show: 
     if (!name || typeof name !== "string") name = translateText("main.unnamed")
     name = formatToFileName(name)
 
-    const showsList: [string, { name?: string }][] = [...Object.entries(get(shows) || {}), ...newShows.map((a) => [a.id, a.show] as [string, { name?: string }])]
+    const showsList = [...Object.entries(get(shows) || {}), ...newShows.map((a) => [a.id, a.show] as const)]
+    const existing = new Set(showsList.filter(([id]) => !showId || id !== showId).map(([, a]) => a.name?.toLowerCase()))
 
     // strip trailing space + digits from the name if it exists, so "x 2" becomes "x", and then likely "x 3" instead of "x 2 2"
-    const hasConflict = showsList.some(([id, a]) => (!showId || id !== showId) && a.name?.toLowerCase() === name.toLowerCase())
-    if (hasConflict) name = name.replace(/\s+\d+$/, "")
+    if (existing.has(name.toLowerCase())) name = name.replace(/\s+\d+$/, "")
 
     const nameLower = name.toLowerCase()
-
     let number = 1
-    while (showsList.find(([id, a]) => (!showId || id !== showId) && a.name?.toLowerCase() === (number > 1 ? `${nameLower} ${number}` : nameLower))) number++
+    while (existing.has(number > 1 ? `${nameLower} ${number}` : nameLower)) number++
 
     // add number if existing name, and trim away spaces from the start/end
     return (number > 1 ? `${name} ${number}` : name).trim()

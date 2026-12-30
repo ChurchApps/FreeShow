@@ -36,9 +36,9 @@ export function createCategory(name: string, icon = "song", { isDefault, isArchi
 }
 
 export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean; skipActiveProject?: boolean } = {}) {
-    if (tempShows.length === 1) {
+    if (tempShows.length === 1 && !options.skipActiveProject) {
         const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
-        history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: options.skipActiveProject ? null : get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
+        history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
     } else {
         history({ id: "SHOWS", newData: { data: tempShows, replace: true }, location: { page: "show" } })
     }

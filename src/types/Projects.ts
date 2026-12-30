@@ -19,7 +19,6 @@ export interface Project {
     sectionsLocked?: boolean // if true, sections cannot be edited or removed
     sourcePath?: string // used to save directly to file import location
     origin?: string // provider origin e.g. "pco" | "churchApps"
-    scheduledTo?: number // time of the content provider service
     providerItemIds?: string[] // all content provider items when last synced, used to find locally removed items
 }
 
