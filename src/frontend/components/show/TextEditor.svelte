@@ -2,7 +2,7 @@
     import type { Show } from "../../../types/Show"
     import { getQuickExample } from "../../converters/txt"
     import { activePopup, textEditZoom } from "../../stores"
-    import { transposeText } from "../../utils/chordTranspose"
+    import { transposeShow } from "../../utils/chordTranspose"
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
@@ -51,10 +51,10 @@
 
     // transpose chords
     function transposeUp() {
-        formatText(transposeText(text, 1))
+        transposeShow("", 1, text)
     }
     function transposeDown() {
-        formatText(transposeText(text, -1))
+        transposeShow("", -1, text)
     }
 
     $: showHasChords = Object.values(currentShow?.slides || {}).some((a) => a?.items?.some((a) => a.lines?.some((a) => a.chords)))

@@ -2,7 +2,7 @@
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles, theme, themes } from "../../../stores"
-    import { transposeText } from "../../../utils/chordTranspose"
+    import { transposeShow } from "../../../utils/chordTranspose"
     import { DEFAULT_WIDTH } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
@@ -20,7 +20,6 @@
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
-    import { formatText } from "../../show/formatTextEditor"
     import { getPlainEditorText } from "../../show/getTextEditor"
     import Notes from "../../show/tools/Notes.svelte"
     import Textbox from "../../slide/Textbox.svelte"
@@ -226,12 +225,10 @@
 
     // transpose chords - same as TextEditor
     function transposeUp() {
-        const text = getPlainEditorText("", false)
-        formatText(transposeText(text, 1), currentShowId)
+        transposeShow(currentShowId, 1, getPlainEditorText("", false))
     }
     function transposeDown() {
-        const text = getPlainEditorText("", false)
-        formatText(transposeText(text, -1), currentShowId)
+        transposeShow(currentShowId, -1, getPlainEditorText("", false))
     }
 
     $: slideFilter = getSlideFilter(layoutSlide)

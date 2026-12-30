@@ -1,3 +1,9 @@
+import { get } from "svelte/store"
+import { history } from "../components/helpers/history"
+import { formatText } from "../components/show/formatTextEditor"
+import { getPlainEditorText } from "../components/show/getTextEditor"
+import { activeShow, showsCache } from "../stores"
+
 // https://github.com/ChurchApps/FreeShow/pull/1551
 
 // Standard chromatic scale with sharps
@@ -77,4 +83,24 @@ export function transposeText(text: string, step: number): string {
 
         return "[" + transposeFullChord(p1, step, preferSharps) + "]"
     })
+}
+
+export function transposeShow(showId: string, step: number, text?: string): void {
+    const id = showId || get(activeShow)?.id || ""
+    formatText(transposeText(text ?? getPlainEditorText(id, !showId ? false : true), step), showId)
+    transposeShowMetaKey(id, step)
+}
+
+function transposeShowMetaKey(showId: string = "", step: number): void {
+    const id = showId || get(activeShow)?.id || ""
+    if (!id) return
+    const meta = get(showsCache)[id]?.meta
+    const key = meta?.key?.trim()
+    if (!key) return
+
+    const newKey = transposeChord(key, step, step >= 0)
+    if (newKey === key) return
+
+    const override = `show#${id}_meta`
+    history({ id: "UPDATE", newData: { data: { ...meta, key: newKey }, key: "meta" }, oldData: { id }, location: { page: "show", id: "show_key", override } })
 }
