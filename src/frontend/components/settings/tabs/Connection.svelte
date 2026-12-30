@@ -122,7 +122,11 @@
                 }
             }
 
-            const data = providerId === "planningcenter" ? { syncFolderIds: $contentProviderData.planningcenter?.syncFolderIds || [], songOrigin: $contentProviderData.planningcenter?.songOrigin || "" } : undefined
+            // choose what folders to sync before importing anything
+            const chooseFolders = providerId === "planningcenter" && !$contentProviderData.planningcenter?.syncFolderIds?.length
+            if (chooseFolders) updateProvider("planningcenter", "chooseFolders", true)
+
+            const data = providerId === "planningcenter" ? { syncFolderIds: $contentProviderData.planningcenter?.syncFolderIds || [], songOrigin: $contentProviderData.planningcenter?.songOrigin || "", connectOnly: chooseFolders } : undefined
             sendMain(Main.PROVIDER_LOAD_SERVICES, { providerId, cloudOnly: cloudOnly[providerId] || false, data })
         } else {
             if ($cloudSyncData.enabled && providerId === $cloudSyncData.id) {
@@ -146,6 +150,11 @@
     }
 
     function syncContentProvider() {
+        if ($providerConnections.planningcenter && $contentProviderData.planningcenter?.chooseFolders) {
+            activePopup.set("sync_folders")
+            return
+        }
+
         contentProviderSync()
 
         activeShow.set(null)

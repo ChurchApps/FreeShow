@@ -172,6 +172,8 @@ export async function contentProviderSync(startup = false, remainingOnly = false
 
     providers.forEach(({ providerId, scope, data, autoSync }) => {
         if (startup && autoSync === false) return
+        // wait until the folders to sync are chosen
+        if (providerId === "planningcenter" && get(contentProviderData).planningcenter?.chooseFolders) return
 
         // make sure the same provider does not run multiple times at once
         const now = Date.now()
