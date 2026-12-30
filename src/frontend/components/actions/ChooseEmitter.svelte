@@ -68,7 +68,7 @@
     }
     function removeTemplateValue(index: string) {
         let templateValues = value.templateValues || []
-        templateValues.slice(Number(index), 1)
+        templateValues.splice(Number(index), 1)
         updateValue("templateValues", templateValues)
     }
 
