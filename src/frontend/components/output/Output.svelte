@@ -13,7 +13,7 @@
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
     import { clone } from "../helpers/array"
-    import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
+    import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, prepareOutputSlide } from "../helpers/output"
     import { _show } from "../helpers/shows"
     import Image from "../media/Image.svelte"
     import Zoomed from "../slide/Zoomed.svelte"
@@ -24,6 +24,7 @@
     import Overlays from "./layers/Overlays.svelte"
     import PdfOutput from "./layers/PdfOutput.svelte"
     import SceneMedia from "./layers/SceneMedia.svelte"
+    import type { Carousel } from "./layers/lyricsCarousel"
     import SlideContent from "./layers/SlideContent.svelte"
     import RepaintTick from "./RepaintTick.svelte"
     import Window from "./Window.svelte"
@@ -180,9 +181,13 @@
     let slideData: SlideData | null = null
     let currentSlide: Slide | null = null
 
-    $: updateSlideData(slide, outputId, currentStyle)
+    let carousel: Carousel | null = null
+    let styleTemplate: Template | null = null
+    $: if ($templates) updateSlideData(slide, outputId, currentStyle)
     function updateSlideData(slide, _outputChanged, _styleChanged) {
+        carousel = null
         if (!slide) {
+            styleTemplate = getStyleTemplate(null, currentStyle)
             currentLayout = []
             slideData = null
             currentSlide = null
@@ -192,11 +197,12 @@
         currentLayout = clone(_show(slide.id).layouts([slide.layout]).ref()[0] || [])
         slideData = currentLayout[slide?.index]?.data || null
 
-        // don't refresh content unless it changes
-        let newCurrentSlide = getCurrentSlide()
-        const newSlideFormatStr = JSON.stringify(formatSlide(newCurrentSlide))
-        const curSlideStr = JSON.stringify(currentSlide)
-        if (newSlideFormatStr !== curSlideStr) currentSlide = newCurrentSlide
+        const raw = getCurrentSlide()
+        styleTemplate = getStyleTemplate(slide, currentStyle, raw?.customDynamicValues)
+        const prepared = raw && styleId ? prepareOutputSlide(slide, currentStyle, raw, outputId, currentLayout, styleTemplate) : null
+        carousel = prepared?.carousel || null
+        const next = prepared?.slide || raw
+        if (JSON.stringify(next) !== JSON.stringify(currentSlide)) currentSlide = next
 
         function getCurrentSlide() {
             if (!slide && !outputId) return null
@@ -206,14 +212,6 @@
             let slideId: string = currentLayout[slide?.index]?.id || ""
             return clone(_show(slide.id).slides([slideId]).get()[0] || {})
         }
-
-        // add template item keys to not update item when no changes is made (when custom style template is set)
-        function formatSlide(currentSlide) {
-            if (!currentSlide) return null
-            let newSlide = clone(currentSlide)
-            newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues)
-            return newSlide
-        }
     }
 
     // slide styling
@@ -222,15 +220,6 @@
     $: transitions = getOutputTransitions(slideData, currentStyle.transition, $transitionData, mirror && !preview)
     $: slideFilter = getSlideFilter(slideData)
 
-    // custom template
-    // currentSlide is so the background updates when scripture is removed (if template background on both) - not changed in preview
-    $: if (currentStyle && currentSlide !== undefined) {
-        if (styleId && currentSlide) setTemplateItems()
-        getStyleTemplateData()
-    }
-    const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues))
-    let styleTemplate: Template | null = null
-    const getStyleTemplateData = () => (styleTemplate = getStyleTemplate(slide!, currentStyle))
     $: templateBackground = styleTemplate?.settings?.backgroundPath || ""
 
     // lines
@@ -364,7 +353,9 @@
     $: drawZoom = $drawTool === "zoom" && zoomActive ? ($drawSettings.zoom?.size || 200) / 100 : 1
 
     // CLEARING
-    $: if (slide !== undefined || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()
+    $: if (slide !== undefined || carousel || currentSlide || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()
+    let carouselGeneration = 0
+    let actualCarousel: Carousel | null = null
     let actualSlide: OutSlide | null = null
     let actualSlideData: SlideData | null = null
     let actualCurrentSlide: Slide | null = null
@@ -393,6 +384,9 @@
             () => {
                 // must change together with the slide, as the content is reused if a new slide is set while still fading out
                 isSlideClearing = isClearing
+                // A rapid restore must not reuse a block still running its clearing outro.
+                if (actualCarousel && (!slideActive || !slide)) carouselGeneration++
+                actualCarousel = slideActive ? clone(carousel) : null
                 actualSlide = slideActive ? clone(slide) : null
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)
@@ -441,24 +435,29 @@
     {/if}
 
     <!-- slide -->
-    {#if actualSlide?.type === "pdf" && layers.includes("background")}
-        <span style="zoom: {1 / ratio};">
-            <PdfOutput slide={actualSlide} {currentStyle} transition={slideMediaTransition} />
-        </span>
-    {:else if actualSlide?.type === "ppt" && layers.includes("slide")}
-        <span style="zoom: {1 / ratio};">
-            {#if actualSlide?.screen?.id}
-                <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
-            {/if}
-        </span>
-    {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+    {#key carouselGeneration}
+        {#if actualSlide?.type === "pdf" && layers.includes("background")}
+            <span style="zoom: {1 / ratio};">
+                <PdfOutput slide={actualSlide} {currentStyle} transition={slideMediaTransition} />
+            </span>
+        {:else if actualSlide?.type === "ppt" && layers.includes("slide")}
+            <span style="zoom: {1 / ratio};">
+                {#if actualSlide?.screen?.id}
+                    <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
+                {/if}
+            </span>
+        {:else if actualSlide && actualSlide?.type !== "pdf"}
+            <!-- Keep authored z-indices local to the slide, below metadata and overlays. -->
+            <div style={actualCarousel ? "position:absolute;inset:0;isolation:isolate;" : "display:contents;"}>
+                <SlideContent carousel={actualCarousel} {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+            </div>
 
-        <!-- metadata -->
-        <!-- {#if !layers.includes("!metadata")} -->
-        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
-        <!-- {/if} -->
-    {/if}
+            <!-- metadata -->
+            <!-- {#if !layers.includes("!metadata")} -->
+            <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+            <!-- {/if} -->
+        {/if}
+    {/key}
 
     <!-- effects -->
     {#if effectsOverSlide && !layers.includes("!effects")}

@@ -14,6 +14,8 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import { getItemText } from "../scripts/textStyle"
+    import { inspectSlots, starterBoxes } from "../../output/layers/lyricsCarousel"
     import ItemsList from "./ItemsList.svelte"
 
     $: templateId = $activeEdit?.id || ""
@@ -56,6 +58,11 @@
     ]
     $: mode = template.settings?.mode || "default"
 
+    function createCarousel() {
+        if (template.items?.length) return
+        history({ id: "UPDATE", newData: { key: "items", data: starterBoxes(settings.resolution) }, oldData: { id: templateId }, location: { page: "edit", id: "template_items" } })
+    }
+
     export let allSlideItems: Item[]
 </script>
 
@@ -82,6 +89,20 @@
             <!-- {#if settings.backgroundPath}<MaterialButton title="titlebar.edit" icon="edit" on:click={editBackgroundImage} />{/if} -->
         </InputRow>
     </div>
+
+    {#if mode === "default"}
+        <div>
+            <MaterialToggleSwitch label="edit.lyrics_carousel" checked={settings.lyricsCarousel} defaultValue={false} on:change={(e) => setValue(e.detail, "lyricsCarousel")} />
+            {#if settings.lyricsCarousel}
+                <p class="carousel-help">{translateText("edit.carousel_help")}</p>
+                {#if !template.items?.length}
+                    <MaterialButton on:click={createCarousel}>{translateText("edit.carousel_setup")}</MaterialButton>
+                {:else if !inspectSlots(template.items, getItemText).valid}
+                    <p class="carousel-help" role="alert">{translateText("edit.carousel_invalid")}</p>
+                {/if}
+            {/if}
+        </div>
+    {/if}
 
     {#if mode !== "scripture"}
         <div>
@@ -168,6 +189,14 @@
         display: flex;
         flex-direction: column;
         gap: 5px;
+    }
+
+    .carousel-help {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 6px 10px;
+        font-size: 0.85rem;
+        line-height: 1.4;
     }
 
     /* title */

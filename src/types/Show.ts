@@ -576,6 +576,7 @@ export interface TemplateStyleOverride {
     templateId?: string
 }
 export interface TemplateSettings {
+    lyricsCarousel?: boolean
     mode?: "default" | "scripture" | "item" | "text"
     resolution?: Resolution
     backgroundColor?: string
