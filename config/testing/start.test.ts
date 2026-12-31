@@ -90,6 +90,15 @@ test("Launch electron app", async () => {
         if (didSetup) await skipGuide.waitFor({ timeout: 5 * timeoutMs })
         if ((await skipGuide.count()) > 0) await skipGuide.click({ timeout: timeoutMs })
 
+        // Regression test for #4301: labels must update when the language dictionary finishes loading.
+        const drawer = window.locator(".drawer")
+        await expect(drawer).not.toContainText("category.all", { timeout: 5 * timeoutMs })
+        await expect(drawer).not.toContainText("show.name")
+        await expect(drawer).not.toContainText("info.modified")
+        await expect(drawer).toContainText("All")
+        await expect(drawer).toContainText("Name")
+        await expect(drawer).toContainText("Modified")
+
         // Create a new project, then try creating a new show under the project
         await window.getByText("New project").first().click({ timeout: timeoutMs })
         await window.getByText("New show").first().click({ timeout: timeoutMs })
