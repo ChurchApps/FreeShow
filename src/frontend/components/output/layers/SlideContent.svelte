@@ -10,8 +10,11 @@
     import { getStyleTemplate, itemNeedsAutoSize, slideHasAutoSizeItem } from "../../helpers/output"
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
+    import LyricsCarousel from "./LyricsCarousel.svelte"
+    import type { Carousel } from "./lyricsCarousel"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
 
+    export let carousel: Carousel | null = null
     export let outputId: string
     export let outSlide: OutSlide
     export let isClearing = false
@@ -91,7 +94,7 @@
         updaterInterval = setInterval(
             () => {
                 if (isClearing || !Array.isArray(currentItems)) return
-                if (currentItems.find((a) => a?.conditions)) conditionsUpdater++
+                if (currentItems.find((a) => a?.conditions) || carousel?.lyrics.some((l) => l.item.conditions || l.sources.some((item) => item.conditions))) conditionsUpdater++
             },
             isMic ? 100 : 300
         )
@@ -488,6 +491,12 @@
         }
     })
 </script>
+
+{#if carousel && !isClearing}
+    {#key carousel.scope + refreshCounter}
+        <LyricsCarousel {transition} {transitionEnabled} {carousel} {outputId} showId={outSlide.id} layoutId={outSlide.layout} {origin} outputStyle={currentStyle} {ratio} {mirror} {preview} {styleIdOverride} {conditionsUpdater} />
+    {/key}
+{/if}
 
 <!-- Render all items in original order to maintain z-index layering -->
 {#each currentItems as item, index}

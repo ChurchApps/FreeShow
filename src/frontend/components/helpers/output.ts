@@ -1,3 +1,4 @@
+import { carouselWindow, inspectSlots, type Carousel, type Lyric } from "../output/layers/lyricsCarousel"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../../types/Channels"
@@ -1933,7 +1934,59 @@ export function itemNeedsAutoSize(item: Item) {
     return itemHasAutoSize(item) && !item.autoFontSize
 }
 
-export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false) {
+export function prepareOutputSlide(out: OutSlide, style: Styles, raw: Slide, outputId: string, refs: LayoutRef[], template: Template) {
+    function render(source: Item[], templateItems: Item[], carousel: Carousel | null = null) {
+        const items = setTemplateStyle(out, style, source, outputId, raw.customDynamicValues, false, { ...template, items: templateItems })
+        return { slide: { ...raw, items }, carousel }
+    }
+
+    const items = template.items || []
+    if (!template.settings?.lyricsCarousel || (template.settings.mode || "default") !== "default") return render(raw.items, items)
+
+    // Strip reserved boxes even on fallback, before the ordinary dynamic-value merge.
+    const slots = inspectSlots(items, getItemText)
+    const regular = items.filter((_, i) => !slots.reserved[i])
+    const show = get(showsCache)[out.id]
+    const index = out.index
+    if (!show || show.reference?.type === "scripture" || out.id === "temp" || out.id === "tempText" || (out.type && out.type !== "show") || typeof index !== "number" || !refs[index]) return render(raw.items, regular)
+
+    const layout = out.layout || refs[index].layoutId
+    const occurrences = carouselWindow(refs, index, out.id, layout, (bindings) => isOutputBound(bindings, outputId))
+    if (!occurrences[1]) return render([], regular)
+    if (!slots.valid || style.lines || unsupported(raw) || items.some(hasReveal)) return render(raw.items, regular)
+
+    const boxes = slots.indices.map((i) => items[i])
+    const lyrics: Lyric[] = []
+    occurrences.forEach((ref, slot) => {
+        if (!ref) return
+        const slide = slot === 1 ? raw : show.slides[ref.id]
+        if (!slide || unsupported(slide)) return
+        const sources = slide.items.filter((item) => isLyric(item) && isOutputBound(item.bindings, outputId))
+        lyrics.push({ ...ref, slot, layer: slots.indices[slot], item: boxes[slot], sources })
+    })
+
+    // Keep template stacking order across the two sibling renderers.
+    const decorations = items.flatMap((item, i) => (slots.reserved[i] ? [] : [{ ...item, style: `${item.style || ""};z-index:${i + 1};` }]))
+    const first = index === 0 && get(templates)[style.template || ""]?.settings?.firstSlideTemplate
+    const scope = JSON.stringify([outputId, out.id, layout, first || style.template, items])
+    return render(
+        raw.items.filter((item) => !isLyric(item)),
+        decorations,
+        { scope, index, lyrics }
+    )
+
+    function isLyric(item: Item) {
+        return (item.type || "text") === "text" && !item.decoration
+    }
+    function hasReveal(item: Item) {
+        return item.clickReveal || item.lineReveal
+    }
+    function unsupported(slide: Slide) {
+        return !Array.isArray(slide.items) || slide.timeline?.actions?.length || Object.keys(slide.customDynamicValues || {}).some((key) => key.startsWith("scripture")) || slide.items.some((item) => hasReveal(item) || (isLyric(item) && /\{[^}]+\}/.test(getItemText(item))))
+    }
+}
+
+export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false, resolvedTemplate?: Template) {
     if (!Array.isArray(items)) return []
 
     const isDrawerScripture = outSlide?.id === "temp"
@@ -1941,7 +1994,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     const customDynamicValues = isDrawerScripture ? outSlide.customDynamicValues : slideDynamicValues
 
-    const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues)
+    const template = resolvedTemplate || getStyleTemplate(outSlide, currentStyle, customDynamicValues)
     const templateItems = template.items || []
     const mode = template?.settings?.mode
 
