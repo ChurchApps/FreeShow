@@ -194,6 +194,8 @@ export function isMetadataKey(line: string, delimiter: ":" | "=") {
     if (delimiter === ":" && isHeaderLine(line, true)) return false
 
     const key = line.slice(0, idx).trim()
+    // Repeat markers (/: ... :/) are lyrics, not metadata.
+    if (delimiter === ":" && key === "/") return false
     return !!key && !/[\d\s]/.test(key)
 }
 
