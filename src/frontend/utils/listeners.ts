@@ -126,6 +126,7 @@ export function storeSubscriber() {
         if (await hasNewerUpdate("LISTENER_CATEGORIES", 50)) return
 
         send(OUTPUT, ["CATEGORIES"], data)
+        send(REMOTE, ["CATEGORIES"], data)
     })
 
     groups.subscribe(async (data) => {

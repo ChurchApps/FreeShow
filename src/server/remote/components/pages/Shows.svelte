@@ -3,9 +3,9 @@
     import Center from "../../../common/components/Center.svelte"
     import Checkbox from "../../../common/components/Checkbox.svelte"
     import { dateToString } from "../../../common/util/time"
-    import { translate } from "../../util/helpers"
+    import { buildCategoryData, sortByName, translate } from "../../util/helpers"
     import { send } from "../../util/socket"
-    import { _set, activeShow, createShow, dictionary, quickPlay, shows, showSearchResults, showSearchValue } from "../../util/stores"
+    import { _set, activeCategory, activeShow, categories, createShow, dictionary, quickPlay, shows, showSearchResults, showSearchValue } from "../../util/stores"
     import ShowButton from "../ShowButton.svelte"
     import Button from "../../../common/components/Button.svelte"
     import Icon from "../../../common/components/Icon.svelte"
@@ -20,7 +20,27 @@
     }
     let filteredShows: any[] = []
     let filteredStored: any
-    $: filteredStored = showsSorted
+    $: filteredStored = selectedCategory === "all" ? showsSorted : showsSorted.filter((s: any) => getCategoryId(s, $categories) === selectedCategory)
+
+    // CATEGORIES
+
+    // shows without a category, or with a deleted one, are "unlabeled"
+    const getCategoryId = (show: any, allCategories: any): string => (show.category && allCategories[show.category] ? show.category : "unlabeled")
+
+    $: categoryData = buildCategoryData($shows, $categories || {})
+    $: categoryCounts = categoryData.allItems.reduce((counts: { [key: string]: number }, show: any) => {
+        const id = getCategoryId(show, $categories)
+        counts[id] = (counts[id] || 0) + 1
+        return counts
+    }, {})
+    $: categoryOptions = [{ id: "all", name: "category.all", icon: "all", count: categoryData.allItems.length }, ...[...sortByName(categoryData.unarchivedCategories, "name"), ...sortByName(categoryData.archivedCategories, "name")].map((a: any) => ({ id: a.id, name: a.name || "main.unnamed", icon: a.icon || "folder", count: categoryCounts[a.id] || 0 })), ...(categoryCounts.unlabeled ? [{ id: "unlabeled", name: "category.unlabeled", icon: "noIcon", count: categoryCounts.unlabeled }] : [])]
+    // fall back to all if the selected category no longer exists
+    $: selectedCategory = categoryOptions.some((a) => a.id === $activeCategory) ? $activeCategory : "all"
+
+    function selectCategory(id: string) {
+        _set("activeCategory", id)
+        scrollElem?.scrollTo(0, 0)
+    }
 
     export let firstMatch: null | string = null
 
@@ -58,7 +78,7 @@
             return
         }
 
-        const showsMap = new Map(($shows || []).map((s: any) => [s.id, s]))
+        const showsMap = new Map<string, any>((filteredStored || []).map((s: any) => [s.id, s]))
         const matched: any[] = []
         for (const res of results) {
             const showObj = showsMap.get(res.id)
@@ -214,6 +234,17 @@
     {#if $shows.length}
         {#if $shows.length < 10 || loadingStarted}
             <input id="showSearch" type="text" class="input" placeholder="Search..." value={searchValue} on:input={updateTextValue} on:keydown={showSearchKeydown} on:click={select} bind:this={searchElem} />
+            {#if categoryData.categoriesList.length}
+                <div class="categories">
+                    {#each categoryOptions as category (category.id)}
+                        <button class="category" class:active={selectedCategory === category.id} aria-pressed={selectedCategory === category.id} on:click={() => selectCategory(category.id)}>
+                            <Icon id={category.icon} size={1} white={selectedCategory === category.id} />
+                            <span>{translate(category.name, $dictionary) || category.name}</span>
+                            <span class="count">{category.count}</span>
+                        </button>
+                    {/each}
+                </div>
+            {/if}
             <div class="scroll-wrap">
                 <div class="scroll show-list" bind:this={scrollElem}>
                     {#each visibleShows as show (show.id)}
@@ -233,6 +264,8 @@
             </div>
             {#if searchValue.length > 1 && filteredShows.length === 0}
                 <Center faded>{translate("empty.search", $dictionary)}</Center>
+            {:else if !filteredShows.length}
+                <Center faded>{translate("empty.shows", $dictionary)}</Center>
             {/if}
 
             {#if !$createShow}
@@ -355,6 +388,46 @@
     .input::placeholder {
         color: inherit;
         opacity: 0.4;
+    }
+
+    /* Categories */
+    .categories {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+        padding: 8px;
+        overflow-x: auto;
+        touch-action: pan-x;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+    }
+    .categories::-webkit-scrollbar {
+        display: none;
+    }
+
+    .category {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 14px;
+        border: none;
+        border-radius: 22px;
+        background-color: var(--primary-lighter);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 1em;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .category.active {
+        background-color: var(--secondary);
+        color: var(--secondary-text);
+    }
+    .category .count {
+        font-size: 0.8em;
+        opacity: 0.7;
     }
 
     /* Quick play checkbox */
