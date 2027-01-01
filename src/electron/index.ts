@@ -15,6 +15,7 @@ import { OutputHelper } from "./output/OutputHelper"
 import { callClose, exitApp, saveAndClose } from "./utils/close"
 import { applyCommandLineSwitches } from "./utils/commandLineSwitches"
 import { applyGraphicsDeviceSelection, scheduleGpuHealthCheck } from "./utils/gpu"
+import { watchForHang } from "./utils/hangRecovery"
 import { isDraggableAreaVisible, isWithinDisplayBounds, mainWindowInitialize, openDevTools, parseCommandLineArgs } from "./utils/init"
 import { template } from "./utils/menuTemplate"
 import { spellcheck } from "./utils/spellcheck"
@@ -72,6 +73,7 @@ console.info("Starting FreeShow...")
 if (!isProd) console.info("Building app! (This may take 5-40 seconds)")
 
 // set application menu
+let menuStrings: Dictionary = {}
 setGlobalMenu()
 
 // error reporting
@@ -296,10 +298,16 @@ function setMainListeners() {
     mainWindow.on("close", callClose)
     mainWindow.once("closed", exitApp)
 
-    // mainWindow.on("unresponsive", () => console.warn("[Main] Window became unresponsive"))
-    // mainWindow.on("responsive", () => console.info("[Main] Window became responsive again"))
-
     let lastReload = 0
+    watchForHang(
+        mainWindow,
+        () => menuStrings,
+        () => {
+            // a stuck page ignores reload(), but is reloaded below once its process is gone
+            lastReload = 0
+            mainWindow?.webContents.forcefullyCrashRenderer()
+        }
+    )
     mainWindow.webContents.on("render-process-gone", (_event, details) => {
         if (details.reason === "clean-exit" || !mainWindow || mainWindow.isDestroyed()) return
         console.error(`[Main] Renderer gone (${details.reason}), reloading...`)
@@ -347,6 +355,8 @@ export function maximizeMain() {
 
 // set/update global application menu
 export function setGlobalMenu(strings: Dictionary = {}) {
+    menuStrings = strings
+
     if (isProd && isWindows) {
         // set to null as it is not used on Windows
         Menu.setApplicationMenu(null)

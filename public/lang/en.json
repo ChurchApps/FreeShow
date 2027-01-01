@@ -356,6 +356,8 @@
         "bible_api": "Could not load API scripture. Make sure you have an internet connection.",
         "not_found": "Not found",
         "display": "Could not show output window on current display",
+        "not_responding": "FreeShow is not responding",
+        "not_responding_info": "Outputs keep showing while you wait. Reloading closes them, and unsaved changes are lost.",
         "video_unavailable": "Getting video unavailable? The creator has disabled embeds on the video.",
         "folder_exists": "This folder does already exist",
         "uri": "Could not parse the audio name, please rename the file",
