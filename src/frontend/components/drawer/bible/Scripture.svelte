@@ -22,6 +22,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
+    import { buildReferenceText, parseChapterAndVerses, smartReferenceSearch, type SearchableBook } from "./bibleReferenceSearch"
     import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, sanitizeVerseText, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
@@ -199,6 +200,20 @@
 
     // category color / abbreviation data
     $: booksData = currentBibleData?.bibleData?.getBooksData() || []
+
+    // every name this translation uses for a book, for the smart reference search
+    // (json-bible fills in abbreviations from latin letters only, so very short ones are skipped)
+    $: searchableBooks = getSearchableBooks(books, $customScriptureBooks[previewBibleId])
+    function getSearchableBooks(bookList: typeof books, customNames: string[] | undefined): SearchableBook[] {
+        if (!bookList?.length) return []
+        return bookList.map((book, i) => ({
+            number: Number(book.number),
+            names: [book.name, getUsableAbbreviation((book as any).abbreviation), (book as any).customName, customNames?.[i]]
+        }))
+    }
+    function getUsableAbbreviation(abbreviation: string | undefined) {
+        return abbreviation && /\p{L}{2,}/u.test(abbreviation) ? abbreviation : ""
+    }
 
     // Check if any translation in collection supports splitting for verses
     function checkCollectionSplitSupport(): { [verseNumber: number]: number } {
@@ -493,12 +508,13 @@
     let chaptersScrollElem: HTMLElement | undefined
     let versesScrollElem: HTMLElement | undefined
     $: if (activeScriptureId && activeReference.book) setTimeout(() => scrollToActive(booksScrollElem))
+    $: if (suggestedBooks.length) setTimeout(() => scrollToActive(booksScrollElem, ".bestSuggestion"))
     $: if (activeScriptureId && activeReference.chapters.length) setTimeout(() => scrollToActive(chaptersScrollElem))
     $: if (activeScriptureId && activeReference.verses[0]?.length) setTimeout(() => scrollToActive(versesScrollElem))
-    function scrollToActive(scrollElem) {
+    function scrollToActive(scrollElem, selector = ".isActive") {
         if (!scrollElem || isSelected) return
 
-        let selectedElemTop = scrollElem.querySelector(".isActive")?.offsetTop || 0
+        let selectedElemTop = scrollElem.querySelector(selector)?.offsetTop || 0
 
         // don't scroll if elem is in view
         let visibleElemPos = selectedElemTop - scrollElem.scrollTop
@@ -591,6 +607,63 @@
     /// SEARCH ///
 
     $: if (searchValue.length) referenceSearch()
+    $: if (!searchValue) resetSuggestions()
+
+    // books that look most like the typed book name (highlighted in the books list)
+    let suggestedBooks: string[] = []
+    let lastSearchValue = ""
+    function resetSuggestions() {
+        suggestedBooks = []
+        lastSearchValue = ""
+    }
+
+    // Find the book even with typos, abbreviations in other languages (uk/ru/en), wrong keyboard layout etc.
+    // text: the search text rewritten with this translation's book name, for the regular search
+    // direct: the reference to open directly, when the regular search can't read this book name (e.g. "1-е Иоанна")
+    type SmartSearch = { text?: string; direct?: { book: number; chapter: number; verses: number[] } }
+    function getSmartSearch(value: string): SmartSearch {
+        const isDeleting = value.length < lastSearchValue.length
+        lastSearchValue = value
+
+        const result = smartReferenceSearch(value, searchableBooks)
+        suggestedBooks = result.book ? [] : result.matches.map((a) => a.number.toString())
+        if (!result.book) return {}
+
+        const book = books?.find((a) => Number(a.number) === result.book)
+        if (!book?.name) return {}
+
+        const newValue = buildReferenceText(book.name, result.tail, value)
+        const canRead = (text: string) => Number(currentBibleData?.bibleData?.bookSearch(text.split(";")[0])?.book) === result.book
+
+        let text: string | undefined = undefined
+        if (!isDeleting && newValue !== value) {
+            text = newValue
+            lastSearchValue = newValue
+        }
+
+        if (canRead(text || value)) return { text }
+
+        const reference = parseChapterAndVerses(result.tail)
+        return { text, direct: { book: result.book, chapter: reference?.chapter || 0, verses: reference?.verses || [] } }
+    }
+
+    async function openSmartReference({ book, chapter, verses }: { book: number; chapter: number; verses: number[] }, searchId: number) {
+        const bookChanged = book.toString() !== activeReference.book?.toString()
+        const chapterChanged = !!chapter && (!activeReference.chapters.length || chapter.toString() !== activeReference.chapters[0]?.toString())
+
+        let newVerses: (number | string)[][] | undefined = undefined
+        if (verses.length) {
+            newVerses = !bookChanged && !chapterChanged && splittedVerses ? [splittedVerses.filter((a) => verses.includes(a.number)).map((a) => a.id)] : [verses]
+        }
+
+        let success = true
+        if (bookChanged) success = await openBook(book, chapter ? [chapter] : undefined, newVerses)
+        else if (chapterChanged) success = await openChapter([chapter], newVerses)
+        else if (chapter && newVerses) openVerse(newVerses)
+
+        if (searchId !== currentSearchId || !success) return
+        if (chapter && !newVerses) selectAllTimeout = setTimeout(selectAllVerses)
+    }
 
     let selectAllTimeout: NodeJS.Timeout | null = null
     let freezeTimeout: NodeJS.Timeout | null = null
@@ -608,6 +681,13 @@
             freezeInput = null
         } else if (freezeInput) {
             searchValue = freezeInput
+            return
+        }
+
+        const smartSearch = getSmartSearch(searchValue)
+        if (smartSearch.text) searchValue = smartSearch.text
+        if (smartSearch.direct) {
+            await openSmartReference(smartSearch.direct, searchId)
             return
         }
 
@@ -1106,8 +1186,18 @@
                                 {@const color = booksData[i]?.category?.color || ""}
                                 {@const name = $scriptureMode === "grid" ? booksData[i]?.abbreviation : $customScriptureBooks[previewBibleId]?.[i] || book.name}
                                 {@const isActive = activeReference.book?.toString() === id}
+                                {@const suggestionIndex = suggestedBooks.indexOf(id)}
 
-                                <span {id} class={isApi || isCollection || !Object.values(defaultBibleBookNames).includes(book.name) ? "" : "context #bible_book_local"} class:isActive style="{color ? `border-${$scriptureMode === 'grid' ? 'bottom' : 'left'}: 2px solid ${color};` : ''}{$scriptureMode === 'grid' ? `border-radius: 2px;background-color: ${fadeColor(color, isActive ? 0.35 : 0.15)};color: ${brightenDarkColor(color)};` : ''}" on:click={() => openBook(id)} role="none">
+                                <span
+                                    {id}
+                                    class={isApi || isCollection || !Object.values(defaultBibleBookNames).includes(book.name) ? "" : "context #bible_book_local"}
+                                    class:isActive
+                                    class:suggested={suggestionIndex > -1}
+                                    class:bestSuggestion={suggestionIndex === 0}
+                                    style="{color ? `border-${$scriptureMode === 'grid' ? 'bottom' : 'left'}: 2px solid ${color};` : ''}{$scriptureMode === 'grid' ? `border-radius: 2px;background-color: ${fadeColor(color, isActive ? 0.35 : 0.15)};color: ${brightenDarkColor(color)};` : ''}"
+                                    on:click={() => openBook(id)}
+                                    role="none"
+                                >
                                     {name}
                                 </span>
                             {/each}
@@ -1351,6 +1441,17 @@
         background-color: var(--focus);
         outline: none;
     }
+    /* books similar to the typed reference */
+    .main .books span.suggested:not(.isActive) {
+        outline: 1px dashed var(--secondary);
+        outline-offset: -1px;
+    }
+    .main .books span.bestSuggestion:not(.isActive) {
+        outline: 2px solid var(--secondary);
+        outline-offset: -2px;
+        font-weight: bold;
+    }
+
     .main span:hover:not(.isActive):not(.v),
     .main :global(p):hover:not(.isActive) {
         background-color: var(--hover);
