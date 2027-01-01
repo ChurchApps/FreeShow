@@ -19,11 +19,14 @@ export async function aiHandleLocalSetup(data: AiSetupOptions): Promise<boolean>
 }
 
 const BIN_DIR = path.join(app.getPath("userData"), "bin")
+// engines whose download is a model folder run by the shared sherpa-onnx runtime
+const SHERPA_MODEL_ENGINES = ["nemotron", "parakeet"]
 
 export class LocalModelManager {
     private static getManager(engineId: string) {
         // require lazily to avoid circular imports when models import these helpers
         if (engineId === "nemotron") return require("./models/nemotron").NemotronSetupManager
+        if (engineId === "parakeet") return require("./models/parakeet").ParakeetSetupManager
         return null
     }
 
@@ -55,9 +58,9 @@ export class LocalModelManager {
             return { ready: await manager.verifyModel?.(modelPath), localPath: modelPath }
         }
 
-        if (engineId === "nemotron") {
+        if (SHERPA_MODEL_ENGINES.includes(engineId)) {
             if (manager.isPlatformSupported && !manager.isPlatformSupported()) {
-                return { ready: false, unsupported: true, error: "Nemotron transcription is not supported on this platform" }
+                return { ready: false, unsupported: true, error: "Local transcription is not supported on this platform" }
             }
             const modelDir = this.getModelDir(engineId)
             const integrity = await manager.checkIntegrity(modelDir)
@@ -79,7 +82,7 @@ export class LocalModelManager {
         if (!manager) return false
         if (manager.isPlatformSupported && !manager.isPlatformSupported()) return false
 
-        const outputFolder = engineId === "nemotron" ? this.getModelDir(engineId) : this.getEngineDir(engineId)
+        const outputFolder = SHERPA_MODEL_ENGINES.includes(engineId) ? this.getModelDir(engineId) : this.getEngineDir(engineId)
         createFolder(outputFolder)
 
         const result = await manager.downloadEngine(outputFolder)
@@ -110,7 +113,7 @@ export class LocalModelManager {
     static deleteModel = (engineId: string, modelId: string) => this.removePath(this.getModelPath(engineId, modelId))
     static deleteEngine = (engineId: string) => this.removePath(this.getEngineDir(engineId), true)
 
-    private static ENGINES = ["nemotron", "sherpa-onnx"]
+    private static ENGINES = [...SHERPA_MODEL_ENGINES, "sherpa-onnx"]
     static async getDownloadedBinFiles() {
         const files = this.ENGINES.map((engineFolder) => {
             const filePath = path.join(BIN_DIR, engineFolder)

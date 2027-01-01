@@ -114,7 +114,8 @@ export class Transcript {
         return {
             chunkWithOverlap: words.slice(chunkStartIdx).join(" "),
             newWordsCount,
-            confidence: this.confidenceOfLast(newWordsCount)
+            confidence: this.confidenceOfLast(newWordsCount),
+            textMayContinue: !!unprocessed
         }
     }
 

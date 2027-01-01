@@ -2,12 +2,19 @@ import { get, writable } from "svelte/store"
 import { Main } from "../../../types/IPC/Main"
 import { requestMain, sendMain } from "../../IPC/main"
 import { ai } from "../../stores"
+import { SttVocabulary } from "./vocabulary"
 
 export const audioLevelStore = writable<number>(0.0)
 
-export function resolveSttEngine(): string {
-    return get(ai)?.stt?.engine || "nemotron"
+const STT_ENGINES = ["nemotron", "parakeet"]
+
+// an engine saved by another build (e.g. one that has since been removed) falls back to the default
+export function resolveSttEngine(engine: string | undefined = get(ai)?.stt?.engine): string {
+    return engine && STT_ENGINES.includes(engine) ? engine : "nemotron"
 }
+
+// engines that can be biased towards the book names of the open Bible
+const HOTWORD_ENGINES = ["parakeet"]
 
 type AudioLevelCallback = (level: number) => void
 
@@ -47,12 +54,18 @@ export class SpeechToText {
     static async restartEngine(operationId?: number) {
         const token = operationId ?? ++this.sessionToken
         const engine = resolveSttEngine()
-        const engineOptions = get(ai)?.stt?.engineOptions?.[engine] || {}
+        const engineOptions = { ...(get(ai)?.stt?.engineOptions?.[engine] || {}) }
+
+        const useHotwords = HOTWORD_ENGINES.includes(engine)
+        if (useHotwords) engineOptions.hotwords = await SttVocabulary.current()
+        else SttVocabulary.stop()
 
         const result = await requestMain(Main.AI_LISTEN_START, { engine, engineOptions }, undefined, 60000)
 
         if (token !== this.sessionToken) return { ok: false, aborted: true }
         if (!result?.started) return { ok: false, error: result?.error }
+
+        if (useHotwords) SttVocabulary.watch()
 
         return { ok: true }
     }
@@ -97,6 +110,7 @@ export class SpeechToText {
 
     static disable() {
         this.sessionToken++
+        SttVocabulary.stop()
         sendMain(Main.AI_LISTEN_STOP)
         this.stopCapture()
     }

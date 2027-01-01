@@ -6,6 +6,7 @@
     import MaterialButton from "../../../components/inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../../components/inputs/MaterialDropdown.svelte"
     import { ai, popupData } from "../../../stores"
+    import { getSttEngines } from "../../stt/engines"
     import { resolveSttEngine } from "../../stt/stt"
     import LlmFiles from "./LlmFiles.svelte"
     import LlmOptions from "./LlmOptions.svelte"
@@ -31,11 +32,8 @@
         })
     }
 
-    const sttEngines = [
-        { value: "nemotron", label: "Nemotron", data: "Transcribes as you speak, so references are picked up almost immediately. Supports around 40 languages." }
-        // other models in the future?
-    ]
-    $: selectedSttEngine = sttOptions.engine || resolveSttEngine()
+    const sttEngines = getSttEngines()
+    $: selectedSttEngine = resolveSttEngine(sttOptions.engine)
 
     let showMore = false
 </script>
@@ -61,8 +59,8 @@
 
     <MaterialDropdown label="ai.engine" options={sttEngines} value={selectedSttEngine} on:change={(e) => updateValue("stt.engine", e.detail)} />
 
-    {#if selectedSttEngine === "nemotron"}
-        <NemotronOptions />
+    {#if selectedSttEngine === "nemotron" || selectedSttEngine === "parakeet"}
+        <NemotronOptions engine={selectedSttEngine} />
     {/if}
 {/if}
 

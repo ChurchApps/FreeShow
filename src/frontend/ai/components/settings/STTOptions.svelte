@@ -7,7 +7,9 @@
     import MaterialDropdown from "../../../components/inputs/MaterialDropdown.svelte"
     import Tip from "../../../components/main/Tip.svelte"
     import { ai, mediaDownloads } from "../../../stores"
+    import { engineTakesLanguage, getSttEngines } from "../../stt/engines"
     import { resolveSttEngine, SpeechToText } from "../../stt/stt"
+    import NemotronOptions from "../popups/NemotronOptions.svelte"
 
     $: options = $ai.stt || {}
 
@@ -54,31 +56,52 @@
         })
     }
 
-    // const sttEngines = {
-    //     nemotron: { label: "Nemotron" }
-    // }
-    $: selectedEngine = $ai.stt?.engine || resolveSttEngine()
+    const sttEngines = getSttEngines()
+    $: selectedEngine = resolveSttEngine($ai.stt?.engine)
+
+    // LANGUAGE
+
+    // Nemotron detects the language itself, but setting it gives better results (e.g. Russian or Ukrainian Bible references)
+    const languages = [
+        { value: "", label: "Auto" },
+        { value: "uk", label: "Українська" },
+        { value: "ru", label: "Русский" },
+        { value: "en", label: "English" },
+        { value: "de", label: "Deutsch" },
+        { value: "es", label: "Español" },
+        { value: "fr", label: "Français" },
+        { value: "it", label: "Italiano" },
+        { value: "nl", label: "Nederlands" },
+        { value: "pl", label: "Polski" },
+        { value: "pt", label: "Português" },
+        { value: "nb", label: "Norsk" }
+    ]
+
+    $: engineOptions = $ai.stt?.engineOptions?.[selectedEngine] || {}
+    function updateEngineOption(key: "language", value: string) {
+        ai.update((a) => {
+            if (!a.stt) a.stt = {}
+            if (!a.stt.engineOptions) a.stt.engineOptions = {}
+            if (!a.stt.engineOptions[selectedEngine]) a.stt.engineOptions[selectedEngine] = {}
+            a.stt.engineOptions[selectedEngine][key] = value || undefined
+
+            return a
+        })
+    }
 </script>
 
 <Title label="ai.transcription" icon="microphone" />
 
-<!-- Currently not needed as there's just one engine -->
-<!-- <InputRow>
-    <MaterialButton
-        title="titlebar.edit"
-        icon="edit"
-        style="width: 100%;"
-        on:click={() => {
-            popupData.set({ mode: "transcription" })
-            activePopup.set("ai_model_manager")
-        }}
-    >
-        <T id="ai.engine" />: <span style="font-weight: bold;">{sttEngines[selectedEngine]?.label}</span>
-    </MaterialButton>
-</InputRow> -->
+<MaterialDropdown label="ai.engine" options={sttEngines} value={selectedEngine} on:change={(e) => updateValue("engine", e.detail)} />
+
+<!-- download of the chosen engine -->
+<NemotronOptions engine={selectedEngine} />
 
 {#if status?.ready}
     <MaterialDropdown label="midi.input" options={microphones} value={options.micDeviceId || ""} on:change={(e) => updateValue("micDeviceId", e.detail)} />
-{:else}
-    <Tip type="warning" value={status?.error || "No model available."} />
+    {#if engineTakesLanguage(selectedEngine)}
+        <MaterialDropdown label="captions.language" options={languages} value={engineOptions.language || ""} on:change={(e) => updateEngineOption("language", e.detail)} />
+    {/if}
+{:else if status?.error && status.error !== "The local model is missing"}
+    <Tip type="warning" value={status.error} />
 {/if}

@@ -90,7 +90,7 @@
 
     $: engineId = resolveEngineId($ai.stt?.engine, $language)
     function resolveEngineId(explicit: string | undefined, _locale: string): string {
-        return explicit || resolveSttEngine()
+        return resolveSttEngine(explicit)
     }
 
     let sessionToken = 0

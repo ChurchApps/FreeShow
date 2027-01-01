@@ -11,15 +11,19 @@ import { newToast } from "../../utils/common"
 import { getLLMManager } from "../llm/llmManager"
 import { BibleCacheManager } from "../scripture/BibleCacheManager"
 import { detectBibleVersion } from "../scripture/BibleVersionDetector"
-import { isReferenceWithin } from "../scripture/references"
+import { isReferenceWithin, isUnfinishedReference } from "../scripture/references"
 
 export class AiManager {
     private static lastMatch: number = 0
     private static MAX_LLM_REQUEST_AFTER_MATCH = 5000
     private static latestSearchId: number = 0
 
-    static async processSTTChunk(chunk: { chunkWithOverlap: string; newWordsCount: number; confidence?: number }) {
+    // the chunk ends in a preview of a phrase that is still being spoken
+    private static textMayContinue = false
+
+    static async processSTTChunk(chunk: { chunkWithOverlap: string; newWordsCount: number; confidence?: number; textMayContinue?: boolean }) {
         this.triggerBackgroundPreload()
+        this.textMayContinue = !!chunk.textMayContinue
 
         const searchId = ++this.latestSearchId
         const isCancelled = () => searchId !== this.latestSearchId
@@ -120,7 +124,7 @@ export class AiManager {
         const bibleCache = await BibleCacheManager.getCache(id)
         if (!bibleCache || isCancelled?.()) return null
 
-        const match = await bibleCache.search(textChunk, AiManager.liveContent, isCancelled)
+        const match = await bibleCache.search(textChunk, AiManager.liveContent, isCancelled, this.textMayContinue)
         if (!match) return null
 
         match.scriptureTranslation = id
@@ -245,6 +249,7 @@ export class AiManager {
 
     private static SUGGESTION_MAX_AGE = 5 * 60 * 1000 // 5 minutes
     private static SUGGESTION_LIMIT = 15
+    private static UNFINISHED_REFERENCE_TIME = 20 * 1000 // 20 seconds
     private static addSuggestion(content: AiSuggestion) {
         this.setSmartAction(content)
 
@@ -256,6 +261,9 @@ export class AiManager {
 
             // remove duplicate suggestions
             active = active.filter((a) => a.id !== content.id && a.content !== content.content)
+
+            // replace suggestions made before the speaker finished the reference ("Psalm 100" -> "Psalm 118:5")
+            active = active.filter((a) => a.action === "presented" || now - a.timestamp > this.UNFINISHED_REFERENCE_TIME || !isUnfinishedReference(a.content, content.content))
 
             return [content, ...active].slice(0, this.SUGGESTION_LIMIT)
         })
