@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { BibleCacheData } from "./BibleCacheManager"
 import { normalizeNumbers } from "./numbers"
-import { normalizeReferences } from "./references"
+import { isUnfinishedReference, normalizeReferences } from "./references"
 
 const mockCacheData: BibleCacheData = {
     versePool: [],
@@ -96,5 +96,26 @@ describe("normalizeReferences - Multilingual", () => {
 
         // "Første Johannes 1:4"
         expect(normalizeReferences("Første Johannes 1:4", mockCacheData)).toBe("1 Johannes 1:4")
+    })
+})
+
+describe("isUnfinishedReference", () => {
+    it("replaces a reference suggested before the speaker finished", () => {
+        expect(isUnfinishedReference("Псалом 100:1", "Псалом 118:5")).toBe(true)
+        expect(isUnfinishedReference("Івана 3:1", "Івана 3:16")).toBe(true)
+        expect(isUnfinishedReference("Євреїв 5:1", "Євреїв 5:3")).toBe(true)
+        expect(isUnfinishedReference("2 Коринтян 2:1", "2 Коринтян 2:15")).toBe(true)
+        expect(isUnfinishedReference("Івана 3:20", "Івана 3:25")).toBe(true)
+        expect(isUnfinishedReference("1-е Иоанна 20:1", "1-е Иоанна 24:3")).toBe(true)
+    })
+
+    it("keeps references that were finished", () => {
+        expect(isUnfinishedReference("Івана 3:16", "Івана 3:17")).toBe(false)
+        expect(isUnfinishedReference("2 Коринтян 2:5", "2 Коринтян 2:15")).toBe(false)
+        expect(isUnfinishedReference("Псалом 118:5", "Псалом 118:5")).toBe(false)
+        expect(isUnfinishedReference("Псалом 100:1", "Псалом 200:1")).toBe(false)
+        expect(isUnfinishedReference("Івана 3:1", "Луки 3:16")).toBe(false)
+        expect(isUnfinishedReference("Івана 3:1-4", "Івана 3:16")).toBe(false)
+        expect(isUnfinishedReference("Івана 3:1", "Івана 4:1")).toBe(false)
     })
 })

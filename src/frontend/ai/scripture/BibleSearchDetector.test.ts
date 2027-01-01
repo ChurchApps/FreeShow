@@ -199,3 +199,47 @@ describe("BibleSearchDetector content matching", () => {
         expect(result?.confidence).toBeGreaterThanOrEqual(80)
     })
 })
+
+describe("BibleSearchDetector spoken Ukrainian/Russian references", () => {
+    const chapter = (book: string, chapterNumber: number, count: number) => Array.from({ length: count }, (_, i) => ({ book, chapter: chapterNumber, verse: i + 1, text: `${book} ${chapterNumber} ${i + 1}` }))
+
+    const ruCache = buildMockCache([...chapter("От Иоанна", 3, 36), ...chapter("От Иоанна", 20, 31), ...chapter("1-е Иоанна", 1, 10), ...chapter("Псалтирь", 22, 32)])
+    ruCache.bookNumbers = [43, 62, 19]
+    const ru = new BibleSearchDetector(ruCache)
+
+    const ukCache = buildMockCache([...chapter("Івана", 3, 36), ...chapter("1-е до Коринтян", 13, 13)])
+    ukCache.bookNumbers = [43, 46]
+    const uk = new BibleSearchDetector(ukCache)
+
+    it("finds references said with words", async () => {
+        expect((await ru.search("давайте прочитаем Иоанна три шестнадцать", ""))?.content).toBe("От Иоанна 3:16")
+        expect((await ru.search("Иоанна глава три стих шестнадцать", ""))?.content).toBe("От Иоанна 3:16")
+        expect((await ru.search("Иоанна двадцать двадцать", ""))?.content).toBe("От Иоанна 20:20")
+        expect((await ru.search("первое послание Иоанна первая глава девятый стих", ""))?.content).toBe("1-е Иоанна 1:9")
+        expect((await ru.search("псалом двадцать второй", ""))?.content).toBe("Псалтирь 22:1")
+        expect((await uk.search("Івана третій розділ з шістнадцятого по вісімнадцятий вірш", ""))?.content).toBe("Івана 3:16-18")
+        expect((await uk.search("перше послання до коринтян тринадцятий розділ четвертий вірш", ""))?.content).toBe("1-е до Коринтян 13:4")
+    })
+
+    it("finds the book of this translation when it is said in the other language", () => {
+        expect(uk.findSpokenReferenceMatch("Евангелие от Иоанна три шестнадцать")?.content).toBe("Івана 3:16")
+        expect(uk.findSpokenReferenceMatch("первое Коринфянам тринадцать четыре")?.content).toBe("1-е до Коринтян 13:4")
+    })
+
+    it("suggests the chapter only once the phrase is finished", () => {
+        expect(uk.findSpokenReferenceMatch("Івана три", true)).toBeNull()
+        expect(uk.findSpokenReferenceMatch("Івана три")?.content).toBe("Івана 3:1")
+        expect(uk.findSpokenReferenceMatch("Івана три шістнадцять", true)?.content).toBe("Івана 3:16")
+    })
+
+    it("plays clear names right away and only suggests misheard ones", () => {
+        expect(ru.findSpokenReferenceMatch("Иоанна три шестнадцать")?.confidence).toBe(98)
+        expect(ru.findSpokenReferenceMatch("Иоанна три")?.confidence).toBe(75)
+        expect(ru.findSpokenReferenceMatch("салом двадцать два один")).toMatchObject({ content: "Псалтирь 22:1", confidence: 80 })
+    })
+
+    it("does not suggest verses that don't exist", async () => {
+        expect(ru.findSpokenReferenceMatch("Иоанна три сорок")).toBeNull()
+        expect(ru.findSpokenReferenceMatch("у нас было три человека и двадцать стульев")).toBeNull()
+    })
+})

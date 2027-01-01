@@ -23,6 +23,7 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { parseChapterAndVerses, smartReferenceSearch } from "./bibleReferenceSearch"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -2243,8 +2244,15 @@ export async function resolveScriptureReference(referenceText: string, scripture
         const bible = await loadJsonBible(activeScriptureId)
         if (!bible) return null
 
-        const bookResult = bible.bookSearch(referenceText)
-        if (!bookResult?.book) return null
+        let bookResult = bible.bookSearch(referenceText)
+        // book names json-bible can't read ("1-е Иоанна"), other languages, typos
+        if (!bookResult?.book) {
+            const books = bible.data.books.map((book) => ({ number: Number(book.number), names: [book.name] }))
+            const smart = smartReferenceSearch(referenceText, books)
+            if (!smart.book) return null
+            const reference = parseChapterAndVerses(smart.tail)
+            bookResult = { ...bookResult, book: smart.book, chapter: reference?.chapter || 0, verses: reference?.verses || [] }
+        }
 
         const book = bookResult.book
         const chapter = bookResult.chapter ? Number(bookResult.chapter) : 1
