@@ -27,6 +27,8 @@ const lastSyncRecords = new WeakMap<HTMLVideoElement, SyncRecord>()
 // Track seek latency to compensate when seeking a playing video
 const pendingSeeks = new WeakMap<HTMLVideoElement, number>()
 const seekLatencyEMA = new WeakMap<HTMLVideoElement, number>()
+// seek time to make up for: over 0.25s only if the seeks before were slow too, otherwise a fast seek would overshoot
+const seekCompensation = new WeakMap<HTMLVideoElement, number>()
 const droppedSample = new WeakMap<HTMLVideoElement, { dropped: number; at: number; struggling: boolean }>()
 
 // whether the video dropped frames within about the last second
@@ -47,6 +49,7 @@ export function clearVideoSyncState(vid: HTMLVideoElement | null | undefined): v
     lastSyncRecords.delete(vid)
     pendingSeeks.delete(vid)
     seekLatencyEMA.delete(vid)
+    seekCompensation.delete(vid)
     droppedSample.delete(vid)
 }
 
@@ -81,6 +84,7 @@ export function syncVideoToAudio(vid: HTMLVideoElement | null, targetTime: numbe
             const latency = (performance.now() - pendingSince) / 1000
             const prev = seekLatencyEMA.get(vid) ?? 0
             seekLatencyEMA.set(vid, prev ? prev * 0.5 + latency * 0.5 : latency)
+            seekCompensation.set(vid, Math.min(latency, Math.max(0.25, prev)))
         }
     }
 
@@ -134,12 +138,13 @@ export function syncVideoToAudio(vid: HTMLVideoElement | null, targetTime: numbe
 
         let seekTo = targetTime
         if (!vid.paused) {
-            seekTo += Math.min(seekLatencyEMA.get(vid) ?? 0, 0.25) * rate
+            seekTo += (seekCompensation.get(vid) ?? 0) * rate
             if (loopDuration) seekTo %= loopDuration
             else if (Number.isFinite(vid.duration)) seekTo = Math.min(seekTo, Math.max(targetTime, vid.duration - 0.1))
             pendingSeeks.set(vid, now)
         } else {
             seekLatencyEMA.delete(vid)
+            seekCompensation.delete(vid)
         }
         vid.currentTime = seekTo
         vid.playbackRate = rate
