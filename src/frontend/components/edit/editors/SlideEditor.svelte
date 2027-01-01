@@ -243,7 +243,7 @@
                 activeEdit.update((a) => ({ ...(a || {}), items: [0] }))
                 const elem = document.querySelector(".editItem")?.querySelector(".edit")
                 if (elem && !$special.slideTimelineActive) {
-                    elem.addEventListener("focus", () => setCaretAtEnd(elem))
+                    elem.addEventListener("focus", () => setCaretAtEnd(elem), { once: true })
                     ;(elem as HTMLElement).focus()
                 }
             }
