@@ -17,10 +17,11 @@ export class TimelineActions {
     private ref: { id: string; layoutId?: string; slideId?: string } | null = null
     private actions: TimelineAction[] = []
     private unsubscriber: Unsubscriber | null = null
-    private callback: (s: TimelineAction[], data?: { shouldLoop: boolean }) => void
+    private callback: (s: TimelineAction[], data?: { shouldLoop: boolean; endTime: number | null }) => void
     shouldLoop = false
+    endTime: number | null = null // ms, trim point where playback ends
 
-    constructor(type: TimelineType, actionUpdateCallback: (s: TimelineAction[], data?: { shouldLoop: boolean }) => void) {
+    constructor(type: TimelineType, actionUpdateCallback: (s: TimelineAction[], data?: { shouldLoop: boolean; endTime: number | null }) => void) {
         this.type = type
         this.callback = actionUpdateCallback
 
@@ -110,7 +111,7 @@ export class TimelineActions {
     private hasChanged = false
     private async setChanged() {
         this.hasChanged = true
-        this.callback(this.actions, { shouldLoop: this.shouldLoop })
+        this.callback(this.actions, { shouldLoop: this.shouldLoop, endTime: this.endTime })
 
         // auto save from time to time
         if (await hasNewerUpdate("TIMELINE_CHANGED", 2000)) return
@@ -131,6 +132,7 @@ export class TimelineActions {
 
                 if (!a[showId].layouts[layoutId].timeline) a[showId].layouts[layoutId].timeline = { actions: [] }
                 a[showId].layouts[layoutId].timeline!.actions = clone(this.actions)
+                this.applyEndTime(a[showId].layouts[layoutId].timeline!)
 
                 return a
             })
@@ -142,6 +144,7 @@ export class TimelineActions {
 
                 if (!a[projectId].timeline) a[projectId].timeline = { actions: [] }
                 a[projectId].timeline.actions = clone(this.actions)
+                this.applyEndTime(a[projectId].timeline)
 
                 return a
             })
@@ -155,6 +158,7 @@ export class TimelineActions {
                 if (!a[showId].slides[slideId].timeline) a[showId].slides[slideId].timeline = { actions: [] }
                 a[showId].slides[slideId].timeline!.actions = clone(this.actions)
                 a[showId].slides[slideId].timeline!.loop = this.shouldLoop
+                this.applyEndTime(a[showId].slides[slideId].timeline!)
 
                 return a
             })
@@ -170,17 +174,38 @@ export class TimelineActions {
     private loadActions() {
         if (!this.ref) return
 
+        let endTime: number | undefined
         if (this.type === "show") {
-            this.actions = clone(_show(this.ref.id).layouts([this.ref.layoutId]).get()[0]?.timeline?.actions || [])
+            const timeline = _show(this.ref.id).layouts([this.ref.layoutId]).get()[0]?.timeline
+            this.actions = clone(timeline?.actions || [])
+            endTime = timeline?.endTime
         } else if (this.type === "project") {
-            this.actions = clone(get(projects)[this.ref.id]?.timeline?.actions || [])
+            const timeline = get(projects)[this.ref.id]?.timeline
+            this.actions = clone(timeline?.actions || [])
+            endTime = timeline?.endTime
         } else if (this.type === "slide") {
             const timeline = get(showsCache)[this.ref.id]?.slides?.[this.ref.slideId || ""]?.timeline
             this.actions = clone(timeline?.actions || [])
             this.shouldLoop = !!timeline?.loop
+            endTime = timeline?.endTime
         }
+        this.endTime = typeof endTime === "number" && endTime > 0 ? endTime : null
 
-        this.callback(this.actions, { shouldLoop: this.shouldLoop })
+        this.callback(this.actions, { shouldLoop: this.shouldLoop, endTime: this.endTime })
+    }
+
+    // TRIM (end point)
+
+    setEndTime(time: number | null) {
+        const newTime = typeof time === "number" && time > 0 ? Math.round(time) : null
+        if (newTime === this.endTime) return
+        this.endTime = newTime
+        this.setChanged()
+    }
+
+    private applyEndTime(timeline: { endTime?: number }) {
+        if (this.endTime === null) delete timeline.endTime
+        else timeline.endTime = this.endTime
     }
 
     toggleLoop() {

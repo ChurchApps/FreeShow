@@ -107,6 +107,9 @@ export class TimelinePlayback {
         this.listenerPaused = false
         if (isListener) return
 
+        // restart from the beginning if at/after the trim point
+        if (this.endTime !== null && this.currentTime >= this.endTime) this.setTime(0)
+
         this.playingAudio = []
         this.playingVideoPaths = []
 
@@ -216,6 +219,13 @@ export class TimelinePlayback {
         this.shouldLoop = shouldLoop
     }
 
+    // trim point (ms): playback ends here
+    private endTime: number | null = null
+    setEndTime(time: number | null) {
+        this.endTime = typeof time === "number" && time > 0 ? time : null
+        this.updateDuration()
+    }
+
     private showDurations: Record<string, number> = {}
     private duration: number = MIN_DURATION // s
     updateDuration() {
@@ -238,6 +248,9 @@ export class TimelinePlayback {
                 return false
             })
         }
+
+        // keep the trim point inside the timeline
+        if (this.endTime !== null) duration = Math.max(duration, this.endTime)
 
         this.duration = duration
         for (const callback of this.onDurationCallbacks) callback(this.duration)
@@ -341,7 +354,8 @@ export class TimelinePlayback {
         // loop back when reached last action
         if (this.isPlaying && this.shouldLoop) {
             const lastActionTime = this.actions.length > 0 ? Math.max(...this.actions.map((a) => a.time + (a.duration || 0) * 1000)) : 0
-            if (this.getTimeWithOffset(this.currentTime) >= lastActionTime) {
+            const reachedEnd = this.endTime !== null ? this.currentTime >= this.endTime : this.getTimeWithOffset(this.currentTime) >= lastActionTime
+            if (reachedEnd) {
                 this.currentTime = 0
 
                 this.sendTimecode()
@@ -351,8 +365,9 @@ export class TimelinePlayback {
         }
 
         // check end
-        if (this.currentTime >= this.duration) {
-            this.currentTime = this.duration
+        const endTime = this.endTime ?? this.duration
+        if (this.isPlaying && this.currentTime >= endTime) {
+            this.currentTime = endTime
             this.pause()
         }
 
