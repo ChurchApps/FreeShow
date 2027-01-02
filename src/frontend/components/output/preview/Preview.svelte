@@ -36,6 +36,8 @@
     $: backgroundOutputId = getFirstOutputIdWithBackground(allOutputsWithBackground) || allOutputsWithBackground[0] || outputId
     $: currentBgOutput = backgroundOutputId ? $outputs[backgroundOutputId] || null : null
 
+    let previewFullscreen = false
+
     let numberKeyTimeout: NodeJS.Timeout | null = null
     let previousNumberKey = ""
     function keydown(e: KeyboardEvent) {
@@ -50,6 +52,13 @@
 
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
         if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return
+
+        // close the fullscreen preview first, without clearing the outputs (ignore repeat so holding the key does not clear after closing)
+        if (e.key === "Escape" && (previewFullscreen || e.repeat)) {
+            previewFullscreen = false
+            e.preventDefault()
+            return
+        }
 
         // start action with custom shortcut key
         // /^[A-Z]{1}$/i.test(e.key) &&
@@ -256,7 +265,7 @@
         <div class="top">
             <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
             <!-- disable before hiding: disableTransitions={!enablePreview} -->
-            <MultiOutputs />
+            <MultiOutputs bind:fullscreen={previewFullscreen} />
             <div class="preview-meter">
                 <AudioMeter channelId="main" preview />
             </div>

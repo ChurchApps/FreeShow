@@ -352,8 +352,6 @@ let lastF2Time = 0
 export const previewShortcuts = {
     // presenter controller keys
     Escape: () => {
-        // WIP if (allCleared) fullscreen = false
-
         setTimeout(clearAll)
     },
     ".": () => {
