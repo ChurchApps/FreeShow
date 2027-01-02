@@ -26,6 +26,7 @@ interface Window {
         removeListener: (channel: string, id: string) => void
         getListeners: () => [string, number][]
         showFilePath: (file: File) => string
+        clearMemoryCache?: () => void
     }
     queryLocalFonts: () => Promise<FontData[]>
 }

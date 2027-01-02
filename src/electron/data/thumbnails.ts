@@ -1,6 +1,7 @@
 import type { NativeImage, ResizeOptions } from "electron"
 import { app, BrowserWindow, nativeImage } from "electron"
 import fs from "fs"
+import os from "os"
 import path from "path"
 import { loadWindowContent } from ".."
 import { OUTPUT } from "../../types/Channels"
@@ -203,8 +204,9 @@ async function generate(input: string, output: string, size: string, config: Con
 let mediaBeingCaptured = 0
 const captureTimeouts = new Map<string, NodeJS.Timeout>()
 const CAPTURE_TIMEOUT = 15000
-const maxAmount = 20
-const refillMargin = maxAmount * 0.6
+// Cap concurrent canvas thumbnail captures on <=16 GB machines to avoid renderer/GPU RAM spikes when opening media folders
+const maxAmount = os.totalmem() <= 16.5 * 1024 * 1024 * 1024 ? 4 : 8
+const refillMargin = Math.max(1, Math.floor(maxAmount * 0.6))
 async function captureWithCanvas(data: { input: string; output: string; size: ResizeOptions; extension: string; config: Config; id: string }) {
     if (!(await doesPathExistAsync(data.input))) {
         generationFinished(data.id)

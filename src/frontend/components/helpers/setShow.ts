@@ -81,7 +81,7 @@ export async function setShow(id: string, value: "delete" | Show): Promise<Show>
         return a
     })
 
-    console.info("SHOW UPDATED: ", id, value)
+    console.info("SHOW UPDATED:", id)
 
     if (value && value !== "delete") {
         cachedShowsData.update((a) => {
