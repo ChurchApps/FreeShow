@@ -24,7 +24,7 @@ function checkLesson(lesson: LessonsData) {
     sendToMain(ToMain.LESSONS_DONE, { showId: lesson.showId, status: { finished: 0, failed: 0 } })
 
     const folderName = getValidFileName(lesson.name)
-    const lessonFolder = getDataFolderPath("lessons", folderName)
+    const lessonFolder = getDataFolderPath(type, folderName)
     makeDir(lessonFolder)
 
     return lesson.files
