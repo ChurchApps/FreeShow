@@ -17,6 +17,7 @@
     import PreviewOutput from "./PreviewOutput.svelte"
 
     export let disableTransitions = false
+    export let fullscreen = false
 
     $: allEnabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
     $: outs = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => !a.hideFromPreview) : allEnabledOuts
@@ -46,7 +47,6 @@
         }, 300)
     }
 
-    let fullscreen = false
     let fullscreenId = ""
     function toggleFullscreen(e: any) {
         // open output style settings
