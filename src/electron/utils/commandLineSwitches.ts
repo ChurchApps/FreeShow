@@ -1,4 +1,5 @@
 // Chromium command-line switches applied before app "ready"
+import os from "os"
 import { app } from "electron"
 import { config } from "../data/store"
 
@@ -8,9 +9,25 @@ function appendEnableFeatures(features: string) {
     app.commandLine.appendSwitch("enable-features", merged)
 }
 
+function appendJsFlag(flag: string) {
+    const existing = app.commandLine.getSwitchValue("js-flags").trim()
+    const flagKey = flag.split("=")[0]
+    if (existing.includes(flagKey)) return
+    app.commandLine.appendSwitch("js-flags", existing ? `${existing} ${flag}` : flag)
+}
+
 export function applyCommandLineSwitches() {
     // Prevent Chromium from suspending muted background media in offscreen capture windows
     app.commandLine.appendSwitch("disable-background-media-suspend")
+
+    // Bound Chromium HTTP and media caches so long services do not accumulate unbounded cache RAM
+    if (!app.commandLine.hasSwitch("disk-cache-size")) app.commandLine.appendSwitch("disk-cache-size", String(64 * 1024 * 1024))
+    if (!app.commandLine.hasSwitch("media-cache-size")) app.commandLine.appendSwitch("media-cache-size", String(64 * 1024 * 1024))
+
+    // Prompt V8 GC to sweep dead JS objects earlier on <=16 GB machines without constraining high-RAM rigs
+    const totalGB = os.totalmem() / (1024 * 1024 * 1024)
+    if (totalGB <= 8.5) appendJsFlag("--max-old-space-size=768")
+    else if (totalGB <= 16.5) appendJsFlag("--max-old-space-size=1024")
 
     if (process.platform === "linux") applyLinuxSwitches()
 }

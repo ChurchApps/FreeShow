@@ -1,6 +1,7 @@
 // ----- FreeShow -----
 // This is the electron entry point
 
+import os from "os"
 import type { Rectangle } from "electron"
 import { BrowserWindow, Menu, app, ipcMain, powerSaveBlocker, protocol, screen } from "electron"
 import { AUDIO, BLACKMAGIC, CLOUD, EXPORT, MAIN, NDI, OMT, OUTPUT, STARTUP } from "../types/Channels"
@@ -22,9 +23,12 @@ import { loadingOptions, mainOptions } from "./utils/windowOptions"
 
 // ----- STARTUP -----
 
-// enlarge the libuv thread pool before any worker inherits the env: capture readbacks and NDI sends
-// run as async work on this pool, and the default of 4 threads serializes concurrent 4K outputs
-if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "32"
+// scale libuv thread pool to available cores (8–32): avoids serializing concurrent 4K outputs
+// on high-core broadcast rigs without reserving 32 native worker stacks on 4-core laptops
+if (!process.env.UV_THREADPOOL_SIZE) {
+    const cpuCount = os.cpus()?.length || 4
+    process.env.UV_THREADPOOL_SIZE = String(Math.min(32, Math.max(8, cpuCount * 2)))
+}
 
 // check if app's in production or not
 export const isProd: boolean = process.env.NODE_ENV === "production" || !/[\\/]electron/.exec(process.execPath)

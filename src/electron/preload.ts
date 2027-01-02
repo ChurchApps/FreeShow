@@ -2,7 +2,7 @@
 // Expose protected methods that allow the renderer process to use the ipcRenderer without exposing the entire object
 
 import type { IpcRendererEvent } from "electron"
-import { contextBridge, ipcRenderer, webUtils } from "electron"
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron"
 import type { ValidChannels } from "../types/Channels"
 import { installStreamLinks } from "./streamLink"
 
@@ -57,6 +57,9 @@ contextBridge.exposeInMainWorld("api", {
     // https://www.electronjs.org/blog/electron-32-0#breaking-changes
     showFilePath(file: File) {
         return webUtils.getPathForFile(file)
+    },
+    clearMemoryCache() {
+        webFrame.clearCache()
     }
 })
 

@@ -102,9 +102,9 @@ async function startupMain() {
     // CHECK LISTENERS
     // console.log(window.api.getListeners())
 
-    // RAM MONITOR (every 10 minutes)
+    // RAM MONITOR (every 5 minutes)
     setTimeout(() => checkRamUsage(), 10000)
-    setInterval(() => checkRamUsage(), 600000)
+    setInterval(() => checkRamUsage(), 300000)
 }
 
 // window focus state
@@ -126,6 +126,12 @@ async function checkRamUsage() {
     const ram = await requestMain(Main.CHECK_RAM_USAGE)
     performanceMode = ram?.performanceMode ?? performanceMode
     checkOptimizedMode()
+
+    // Evict unreferenced decoded images/fonts from Blink's MemoryCache when system RAM is under pressure
+    const usedRatio = ram?.total ? (ram.total - ram.free) / ram.total : 0
+    if (performanceMode || usedRatio > 0.72) {
+        window.api?.clearMemoryCache?.()
+    }
 }
 
 export function checkOptimizedMode() {
