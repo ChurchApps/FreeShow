@@ -12,7 +12,7 @@ import type { Project } from "../../../types/Projects"
 import type { Chords, Show, Slide, SlideData } from "../../../types/Show"
 import { downloadLessonsMedia } from "../../data/downloadMedia"
 import { sendToMain } from "../../IPC/main"
-import { getDataFolderPath } from "../../utils/files"
+import { getDataFolderPath, getValidFileName } from "../../utils/files"
 import { httpsRequest } from "../../utils/requests"
 import { PCO_API_URL, pcoConnect, type PCOScopes } from "./connect"
 import { filterPlanningCenterKeywordLines, isPlanningCenterKeywordLine } from "./songKeywords"
@@ -368,6 +368,10 @@ export async function pcoLoadSinglePlan(serviceTypeId: string, planId: string): 
     if (!result) {
         sendToMain(ToMain.ALERT, "No items found in the selected Planning Center service.")
         return
+    }
+
+    if (result.downloadableMedia.length > 0) {
+        downloadLessonsMedia(result.downloadableMedia)
     }
 
     sendToMain(ToMain.PROVIDER_PROJECTS, {
@@ -1062,7 +1066,7 @@ async function processAttachments(endpoint: string, serviceType: ServiceType, se
     const downloadableFiles: { name: string; url: string }[] = []
     if (!attachments?.length) return { projectItems, downloadableFiles }
 
-    const mediaFolderPath = getDataFolderPath("planningcenter", serviceType.attributes.name)
+    const mediaFolderPath = getDataFolderPath("planningcenter", getValidFileName(serviceType.attributes.name))
 
     for (const attachment of attachments) {
         const filename: string = attachment?.attributes?.filename
