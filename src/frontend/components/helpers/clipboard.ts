@@ -118,6 +118,7 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
 
     if (copyData.data) {
         clipboard.set(copyData)
+        clearCopiedImage()
         setStatus("copied", 5)
     }
 
@@ -125,6 +126,18 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     console.info("CLIPBOARD:", get(clipboard))
 
     return copyObj
+}
+
+// remove any image copied outside FreeShow, so it isn't pasted instead of what was just copied (any copied text is kept)
+async function clearCopiedImage() {
+    try {
+        const text = await navigator.clipboard.readText()
+        // copied image files are not listed in the clipboard items, but they have no text
+        const hasImage = !text || (await navigator.clipboard.read()).some((item) => item.types.some((type) => type.startsWith("image/")))
+        if (hasImage) await navigator.clipboard.writeText(text)
+    } catch (err) {
+        console.warn("Could not clear copied image:", err)
+    }
 }
 
 // pasting text in editbox is it's own function

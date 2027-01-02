@@ -6,6 +6,7 @@
     import { DEFAULT_WIDTH } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
+    import { isTypingTarget } from "../../../utils/shortcutsHelper"
     import { slideHasAction } from "../../actions/actions"
     import MediaLoader from "../../drawer/media/MediaLoader.svelte"
     import Icon from "../../helpers/Icon.svelte"
@@ -191,6 +192,10 @@
 
     // paste any images in clipboard
     async function paste(e: ClipboardEvent) {
+        const hasImage = [...(e.clipboardData?.items || [])].some((item) => item.type.startsWith("image/"))
+        // don't also paste any previously copied slide/item
+        if (hasImage && !isTypingTarget(document.activeElement)) e.preventDefault()
+
         const mediaData = await getMediaFileFromClipboard(e)
         if (mediaData) addItem("media", null, { src: mediaData })
     }
